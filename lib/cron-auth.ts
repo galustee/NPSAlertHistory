@@ -10,6 +10,29 @@ export function isAuthorizedCron(authHeader: string | null, secret = process.env
   return timingSafeEqual(digest(authHeader), digest(`Bearer ${secret}`))
 }
 
+type TokenChecker = (token: string) => Promise<boolean>
+
+/**
+ * Accept either the CRON_SECRET env var (GitHub Actions) or the token pg_cron
+ * generated and keeps in Supabase Vault, checked by the service-role-only
+ * check_poll_token() function. Only well-formed bearer tokens reach the database.
+ */
+export async function isAuthorizedPoll(
+  authHeader: string | null,
+  checkDbToken: TokenChecker,
+  secret = process.env.CRON_SECRET
+): Promise<boolean> {
+  if (isAuthorizedCron(authHeader, secret)) return true
+  const m = /^Bearer ([0-9a-f]{64})$/.exec(authHeader ?? '')
+  if (!m) return false
+  try {
+    return await checkDbToken(m[1])
+  } catch (err) {
+    console.warn('Poll token check failed:', err instanceof Error ? err.message : err)
+    return false
+  }
+}
+
 /**
  * Ping the dead-man's-switch monitor (healthchecks.io or similar) when
  * HEALTHCHECK_PING_URL is set. A missing ping is what raises the alarm, so a

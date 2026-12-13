@@ -12,12 +12,9 @@ You need, from Supabase > Project Settings: the **database connection string**
 
 1. **Back up.** `DATABASE_URL=... ./scripts/backup-db.sh`, then copy the file
    in `backups/` somewhere outside Supabase.
-2. **Schedule polls from Supabase.** In the SQL editor:
-   ```sql
-   select vault.create_secret('https://landlog.io/api/poll', 'poll_url');
-   select vault.create_secret('<CRON_SECRET>', 'cron_secret');
-   ```
-   Then run `supabase/migrations/20261213000000_schedule_poll_with_pg_cron.sql`.
+2. **Schedule polls from Supabase.** Run
+   `supabase/migrations/20261213000000_schedule_poll_with_pg_cron.sql` in the SQL
+   editor. It generates its own token in Vault, so no secret is pasted.
    Check after 30 minutes:
    ```sql
    select status, start_time from cron.job_run_details order by start_time desc limit 5;
