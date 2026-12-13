@@ -37,3 +37,12 @@ export function safeExternalUrl(url: string | null | undefined): string | null {
     return null
   }
 }
+
+/**
+ * CDN cache header for public read endpoints. Vercel's edge serves repeats
+ * without touching Postgres; polls run every 15 minutes, so a few minutes of
+ * staleness is invisible.
+ */
+export function publicCache(seconds: number): Record<string, string> {
+  return { 'Cache-Control': `public, s-maxage=${seconds}, stale-while-revalidate=${seconds * 2}` }
+}
