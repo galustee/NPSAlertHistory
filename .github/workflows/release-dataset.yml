@@ -1,0 +1,58 @@
+name: Release dataset
+
+# Monthly export of the era 2 tables to Kaggle and a GitHub release (plan 2, D3).
+# Needs secrets: DATABASE_URL (read-only role is enough), KAGGLE_USERNAME, KAGGLE_KEY.
+# Without the Kaggle secrets it still builds the files and the GitHub release.
+
+on:
+  schedule:
+    - cron: '0 6 2 * *' # 06:00 UTC on the 2nd of each month
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      KAGGLE_ENABLED: ${{ secrets.KAGGLE_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: dataset/requirements.txt
+      - run: pip install -r dataset/requirements.txt
+
+      - name: Export (runs the invariant checks first)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          python dataset/export.py --out dist/dataset
+          cp dataset/starter.ipynb dist/dataset/
+
+      - name: Publish to Kaggle
+        if: env.KAGGLE_ENABLED == 'true'
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+        run: |
+          sed -i "s/KAGGLE_USERNAME/${KAGGLE_USERNAME}/" dist/dataset/dataset-metadata.json
+          slug="${KAGGLE_USERNAME}/nps-alert-history"
+          if kaggle datasets status "$slug" >/dev/null 2>&1; then
+            kaggle datasets version -p dist/dataset -m "Monthly update $(date -u +%F)"
+          else
+            kaggle datasets create -p dist/dataset
+          fi
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="dataset-$(date -u +%Y-%m-%d)"
+          (cd dist && zip -qr "../nps-alert-history-$tag.zip" dataset)
+          gh release create "$tag" "nps-alert-history-$tag.zip" \
+            --title "Dataset $(date -u +%Y-%m-%d)" \
+            --notes "Monthly export. See README.md inside the archive for the dataset card."
