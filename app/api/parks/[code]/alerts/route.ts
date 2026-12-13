@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase'
+import { ALERT_ROWS } from '@/lib/data-model'
 import { fetchAllRows } from '@/lib/supabase-paging'
 
 interface Params {
@@ -30,7 +31,7 @@ export async function GET(
     // Paged past Supabase's 1,000-row cap; id is a tiebreaker for stable pages.
     const alerts = await fetchAllRows<{ nps_alert_id: string; is_active: boolean }>((from, to) =>
       supabase
-        .from('alerts')
+        .from(ALERT_ROWS)
         .select('*')
         .eq('park_id', park.id)
         .order('nps_alert_id')

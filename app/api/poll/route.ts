@@ -3,6 +3,9 @@ import parkNameMapping from '@/park-names-mapping.json'
 import parkDesignationMapping from '@/park-designations-mapping.json'
 import { fetchAllNpsAlerts } from '@/lib/nps'
 import { fetchAllRows } from '@/lib/supabase-paging'
+import { ERA2 } from '@/lib/data-model'
+import { runPoll } from '@/lib/poller'
+import { supabasePollStore } from '@/lib/poll-store-supabase'
 
 // Skip deactivation when the feed is much smaller than the set we believe is
 // live. A sudden drop is far more likely to be an NPS outage than a mass removal.
@@ -47,12 +50,41 @@ function getParkDesignation(parkCode: string): string | null {
 }
 
 export async function GET(req: Request) {
-  // Verify this is a cron request from Vercel
+  // Verify this is a request from one of our schedulers
   const authHeader = req.headers.get('authorization')
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!process.env.CRON_SECRET || authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
     return Response.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
+  if (ERA2) return era2Poll(req)
+  return legacyPoll()
+}
+
+const TRIGGERS = new Set(['pg_cron', 'github_actions', 'cloud_scheduler', 'manual'])
+
+/** Era 2: diff the feed against known state and apply it atomically. */
+async function era2Poll(req: Request) {
+  const header = req.headers.get('x-poll-trigger') ?? ''
+  const trigger = TRIGGERS.has(header) ? header : 'unknown'
+  const result = await runPoll(
+    supabasePollStore(supabase),
+    () => fetchAllNpsAlerts(process.env.NPS_API_KEY!),
+    parkCode => ({
+      park_code: parkCode,
+      name: getParkFullName(parkCode),
+      designation: getParkDesignation(parkCode),
+    }),
+    trigger
+  )
+  if (result.status === 'failed') {
+    console.error('Polling error:', result.error)
+    return Response.json({ ok: false, ...result }, { status: 500 })
+  }
+  return Response.json({ ok: true, ...result })
+}
+
+/** Era 1: the original upsert-based poller, used until cutover. */
+async function legacyPoll() {
   try {
     // Fetch every page and verify the count matches NPS's reported total.
     // Throws (and changes nothing) on any failure or a partial feed.

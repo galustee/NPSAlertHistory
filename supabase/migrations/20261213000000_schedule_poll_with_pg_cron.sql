@@ -26,7 +26,8 @@ select cron.schedule(
     url := (select decrypted_secret from vault.decrypted_secrets where name = 'poll_url'),
     headers := jsonb_build_object(
       'Authorization',
-      'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')
+      'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret'),
+      'X-Poll-Trigger', 'pg_cron'
     ),
     timeout_milliseconds := 60000
   );
