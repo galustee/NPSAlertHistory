@@ -79,7 +79,7 @@ export default async function AlertPage({ params }: Params) {
         </p>
       </TitleBand>
 
-      <main id="main" className="mx-auto max-w-3xl px-5 py-8 sm:px-8">
+      <main id="main" className="mx-auto max-w-5xl px-5 py-8 sm:px-8 *:max-w-3xl">
         <section aria-labelledby="current-heading" className="border border-rule">
           <Overbar category={current.category}>{alert.isActive ? 'posted now' : 'no longer posted'}</Overbar>
           <div className="px-5 pb-5 pt-3">

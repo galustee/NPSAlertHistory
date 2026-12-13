@@ -85,7 +85,7 @@ export default async function DatePage(props: Props) {
         <p>Alerts posted {range ? 'during these dates' : 'on this day'}, as worded then.</p>
       </TitleBand>
 
-      <main id="main" className="mx-auto max-w-3xl px-5 py-8 sm:px-8">
+      <main id="main" className="mx-auto max-w-5xl px-5 py-8 sm:px-8 *:max-w-3xl">
         <nav aria-label="Other dates" className="mb-6 flex flex-wrap gap-x-5 gap-y-2 text-sm">
           {lastYear.to >= RECORD_START_DAY && <Link href={href(lastYear.from, lastYear.to)}>Same dates in {lastYear.from.slice(0, 4)}</Link>}
           {nextYear.from <= today && <Link href={href(nextYear.from, nextYear.to)}>Same dates in {nextYear.from.slice(0, 4)}</Link>}

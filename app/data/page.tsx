@@ -33,7 +33,7 @@ export default function DataPage() {
   return (
     <>
       <TitleBand title={title} size="sm" />
-      <main id="main" className="mx-auto max-w-3xl px-5 py-8 sm:px-8">
+      <main id="main" className="mx-auto max-w-5xl px-5 py-8 sm:px-8 *:max-w-3xl">
         <Section id="method" heading="How it is recorded">
           <p>
             A collector asks the <a href="https://www.nps.gov/subjects/developer/api-documentation.htm" rel="noopener noreferrer">NPS alerts API</a>{' '}

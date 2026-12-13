@@ -67,7 +67,7 @@ export default async function ParkPage({ params }: Params) {
         </p>
       </TitleBand>
 
-      <main id="main" className="mx-auto max-w-4xl px-5 py-8 sm:px-8">
+      <main id="main" className="mx-auto max-w-5xl px-5 py-8 sm:px-8 *:max-w-4xl">
         <section aria-labelledby="current-heading">
           <h2 id="current-heading" className="border-b-2 border-rule-strong pb-2 text-2xl font-bold">
             Posted now

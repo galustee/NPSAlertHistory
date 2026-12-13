@@ -46,7 +46,7 @@ export default async function SearchPage({ searchParams }: Props) {
     <>
       <TitleBand title="Search" size="sm" />
 
-      <main id="main" className="mx-auto max-w-4xl px-5 py-6 sm:px-8">
+      <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8 *:max-w-4xl">
         <form action="/search" role="search" className="flex max-w-2xl gap-2">
           <label htmlFor="q" className="sr-only">
             Words or phrase
