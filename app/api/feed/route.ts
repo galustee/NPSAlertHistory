@@ -1,7 +1,7 @@
 import { supabase } from '@/lib/supabase'
 import { ALERT_ROWS, ERA2 } from '@/lib/data-model'
 import { NextResponse } from 'next/server'
-import { parsePaging, safeExternalUrl } from '@/lib/validation'
+import { parsePaging, safeExternalUrl, publicCache } from '@/lib/validation'
 
 export async function GET(request: Request) {
   try {
@@ -56,7 +56,7 @@ export async function GET(request: Request) {
       alerts: activityFeed,
       total: activityFeed.length,
       hasMore: activityFeed.length === limit
-    })
+    }, { headers: publicCache(120) })
   } catch (err) {
     console.error('Error fetching alert feed:', err)
     return NextResponse.json(
