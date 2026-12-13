@@ -64,3 +64,16 @@ test('throws when total is missing', async () => {
   const fn = async () => Response.json({ data: [alert(1)] })
   await assert.rejects(fetchAllNpsAlerts('k', fn), /valid total/)
 })
+
+test('sends the API key in a header, never in the URL', async () => {
+  const seen: { url: string; key: string | null }[] = []
+  const fn = async (url: string, init?: RequestInit) => {
+    seen.push({ url, key: new Headers(init?.headers).get('x-api-key') })
+    return Response.json({ data: [alert(0)], total: '1' })
+  }
+  await fetchAllNpsAlerts('secret-key', fn)
+  assert.equal(seen.length, 1)
+  assert.equal(seen[0].key, 'secret-key')
+  assert.ok(!seen[0].url.includes('secret-key'))
+  assert.ok(!seen[0].url.includes('api_key'))
+})

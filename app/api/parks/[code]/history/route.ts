@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase'
 import { ALERT_ROWS } from '@/lib/data-model'
+import { alertIdSchema, parkCodeSchema, safeExternalUrl } from '@/lib/validation'
 
 interface Params {
   code: string
@@ -19,6 +20,9 @@ export async function GET(
         { error: 'alertId parameter required' },
         { status: 400 }
       )
+    }
+    if (!parkCodeSchema.safeParse(code).success || !alertIdSchema.safeParse(alertId).success) {
+      return Response.json({ error: 'Invalid park code or alertId' }, { status: 400 })
     }
 
     // Get park
@@ -47,7 +51,7 @@ export async function GET(
 
     return Response.json({
       alertId,
-      history,
+      history: (history ?? []).map(row => ({ ...row, url: safeExternalUrl(row.url) })),
     })
   } catch (err) {
     console.error('Error fetching alert history:', err)

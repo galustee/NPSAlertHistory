@@ -1,6 +1,7 @@
 import { supabase } from '@/lib/supabase'
 import { ALERT_ROWS } from '@/lib/data-model'
 import { fetchAllRows } from '@/lib/supabase-paging'
+import { parkCodeSchema, safeExternalUrl } from '@/lib/validation'
 
 interface Params {
   code: string
@@ -12,6 +13,9 @@ export async function GET(
 ) {
   try {
     const { code } = await params
+    if (!parkCodeSchema.safeParse(code).success) {
+      return Response.json({ error: 'Invalid park code' }, { status: 400 })
+    }
 
     // Get park
     const { data: park, error: parkError } = await supabase
@@ -29,7 +33,7 @@ export async function GET(
 
     // Get current alerts (most recent per alert ID)
     // Paged past Supabase's 1,000-row cap; id is a tiebreaker for stable pages.
-    const alerts = await fetchAllRows<{ nps_alert_id: string; is_active: boolean }>((from, to) =>
+    const rows = await fetchAllRows<{ nps_alert_id: string; is_active: boolean; url: string | null }>((from, to) =>
       supabase
         .from(ALERT_ROWS)
         .select('*')
@@ -39,6 +43,8 @@ export async function GET(
         .order('id')
         .range(from, to)
     )
+
+    const alerts = rows.map(row => ({ ...row, url: safeExternalUrl(row.url) }))
 
     // Group by nps_alert_id and get only the most recent
     const allAlertsMap = new Map()

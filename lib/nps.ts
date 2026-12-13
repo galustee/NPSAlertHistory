@@ -43,8 +43,9 @@ export async function fetchAllNpsAlerts(
     if (pages >= MAX_PAGES) {
       throw new Error(`NPS feed exceeded ${MAX_PAGES} pages (total=${total})`)
     }
-    const url = `${NPS_ALERTS_URL}?limit=${PAGE_SIZE}&start=${start}&api_key=${encodeURIComponent(apiKey)}`
-    const res = await fetchFn(url, { cache: 'no-store' })
+    // The key goes in a header, not the query string, so it never lands in URL logs.
+    const url = `${NPS_ALERTS_URL}?limit=${PAGE_SIZE}&start=${start}`
+    const res = await fetchFn(url, { cache: 'no-store', headers: { 'X-Api-Key': apiKey } })
     if (!res.ok) {
       throw new Error(`NPS API error: HTTP ${res.status} at start=${start}`)
     }
