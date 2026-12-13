@@ -88,6 +88,8 @@ export default function DataPage() {
               {DOWNLOADS.map((d) => (
                 <tr key={d.href} className="border-b border-rule align-baseline">
                   <th scope="row" className="whitespace-nowrap py-2 pr-5 font-semibold">
+                    {/* Route handlers, not pages: a plain link is right here. */}
+                    {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
                     <a href={d.href}>{d.label}</a>
                   </th>
                   <td className="py-2 text-ink-muted">{d.what}</td>
