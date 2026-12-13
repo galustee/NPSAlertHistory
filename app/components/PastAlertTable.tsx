@@ -11,7 +11,7 @@ import { alertSpan } from '@/lib/timeline'
  */
 export default function PastAlertTable({ records, parkCode, now }: { records: AlertRecord[]; parkCode: string; now: string }) {
   return (
-    <table className="w-full border-t-2 border-rule-strong text-sm">
+    <table className="w-full border-t border-rule-strong text-sm">
       <thead className="sr-only">
         <tr>
           <th scope="col">Type</th>

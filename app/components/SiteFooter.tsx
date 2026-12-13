@@ -2,7 +2,7 @@ import Link from 'next/link'
 
 export default function SiteFooter() {
   return (
-    <footer className="mt-20 border-t-2 border-rule-strong">
+    <footer className="mt-20 border-t border-rule-strong">
       <div className="mx-auto max-w-5xl px-5 py-8 text-sm text-ink-muted sm:px-8">
         <p>
           Alert text from the{' '}

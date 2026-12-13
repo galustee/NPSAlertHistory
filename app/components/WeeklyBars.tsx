@@ -10,12 +10,14 @@ export default function WeeklyBars({
   color,
   label,
   max,
+  unit = 'new alerts',
 }: {
   weeks: string[]
   counts: number[]
   color: string
   label: string
   max: number
+  unit?: string
 }) {
   const W = 600
   const H = 120
@@ -37,7 +39,7 @@ export default function WeeklyBars({
       viewBox={`0 0 ${W} ${H}`}
       className="block h-auto w-full"
       role="img"
-      aria-label={`${label}: ${total} new alerts over ${n} weeks; busiest week of ${formatDayKey(weeks[peak] ?? '')} with ${counts[peak] ?? 0}.`}
+      aria-label={`${label}: ${total} ${unit} over ${n} weeks; busiest week of ${formatDayKey(weeks[peak] ?? '')} with ${counts[peak] ?? 0}.`}
     >
       <line x1={0} x2={W} y1={H - bottom} y2={H - bottom} stroke="var(--rule-strong)" strokeWidth={1} />
       <text x={0} y={13} fontSize={14} fill="var(--ink-muted)">

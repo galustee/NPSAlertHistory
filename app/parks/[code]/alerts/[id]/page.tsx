@@ -8,7 +8,9 @@ import DiffText from '@/app/components/DiffText'
 import { getAlert } from '@/lib/queries'
 import { alertPath, parkPath } from '@/lib/paths'
 import { SITE_URL } from '@/lib/site'
-import { formatInstantDay } from '@/lib/time'
+import { formatInstant, formatInstantDay } from '@/lib/time'
+import { versionLanes } from '@/lib/version-lanes'
+import VersionStrip from '@/app/components/VersionStrip'
 import { alertIdSchema, parkCodeSchema, safeExternalUrl } from '@/lib/validation'
 import { diffStats, wordDiff } from '@/lib/word-diff'
 
@@ -56,7 +58,8 @@ export default async function AlertPage({ params }: Params) {
   const total = versions.length
   const sourceUrl = safeExternalUrl(current.url)
   const permalink = SITE_URL + alertPath(park.park_code, alert.npsAlertId)
-  const npsDates = versions.map((v) => v.npsDate).filter((d): d is string => !!d).sort()
+
+  const lanes = total > 2 ? versionLanes(versions) : []
 
   return (
     <>
@@ -64,7 +67,7 @@ export default async function AlertPage({ params }: Params) {
         size="md"
         title={current.title}
         kicker={
-          <Link href={parkPath(park.park_code)} className="text-band-ink/80 no-underline hover:underline">
+          <Link href={parkPath(park.park_code)} className="text-band-ink/85">
             {park.name}
           </Link>
         }
@@ -76,107 +79,110 @@ export default async function AlertPage({ params }: Params) {
         </p>
       </TitleBand>
 
-      <main id="main" className="mx-auto max-w-5xl px-5 py-10 sm:px-8">
-        <div className="grid gap-10 lg:grid-cols-[1fr_16rem]">
-          <section aria-labelledby="current-heading">
-            <h2 id="current-heading" className="mb-3 flex flex-wrap items-center gap-3 border-b-2 border-rule-strong pb-2 text-2xl font-bold">
-              {alert.isActive ? 'Current text' : 'Last recorded text'}
-              <CategoryBadge category={current.category} />
-            </h2>
-            <p className="whitespace-pre-line font-serif text-lg leading-relaxed">{current.description || current.title}</p>
-          </section>
-
-          <aside aria-label="Alert facts" className="text-sm">
-            <dl className="divide-y divide-rule border-y-2 border-rule-strong">
-              <Fact label="Status">{alert.isActive ? 'Posted now' : 'No longer posted'}</Fact>
-              {alert.removedAt && (
-                <Fact label="Taken down">
-                  <Timestamp kind="seen" value={alert.removedAt} label="By" />
-                </Fact>
-              )}
-              <Fact label="First seen">
-                <Timestamp kind="seen" value={alert.firstSeenAt} label="" />
-              </Fact>
-              <Fact label="Versions">
-                <span className="tabular">{total}</span>
-              </Fact>
-              {npsDates.length > 0 && (
-                <Fact label="NPS dates">
-                  <Timestamp kind="nps" value={npsDates[0]} label="" />
-                  {npsDates.length > 1 && npsDates[npsDates.length - 1] !== npsDates[0] && (
-                    <>
-                      {' to '}
-                      <Timestamp kind="nps" value={npsDates[npsDates.length - 1]} label="" />
-                    </>
-                  )}
-                </Fact>
-              )}
-              {sourceUrl && (
-                <Fact label="Source">
-                  <a href={sourceUrl} rel="noopener noreferrer">
-                    NPS.gov page
-                  </a>
-                </Fact>
-              )}
-            </dl>
-          </aside>
-        </div>
-
-        <section aria-labelledby="history-heading" className="mt-14">
-          <h2 id="history-heading" className="mb-1 text-2xl font-bold">
-            Versions
+      <main id="main" className="mx-auto max-w-3xl px-5 py-8 sm:px-8">
+        <section aria-labelledby="current-heading">
+          <h2 id="current-heading" className="mb-1 text-2xl font-bold">
+            {alert.isActive ? 'Current text' : 'Last recorded text'}
           </h2>
-          <p className="mb-4 text-sm text-ink-muted">
-            Changes from the previous version: <ins className="diff-add">added</ins>, <del className="diff-del">removed</del>.
+          <p className="mb-3 flex flex-wrap gap-x-2 text-sm text-ink-muted">
+            <CategoryBadge category={current.category} />
+            <span aria-hidden="true">·</span>
+            <Timestamp kind="seen" value={current.seenAt} label={total > 1 ? 'Version seen' : 'First seen'} />
+            {current.npsDate && (
+              <>
+                <span aria-hidden="true">·</span>
+                <Timestamp kind="nps" value={current.npsDate} />
+              </>
+            )}
+            {sourceUrl && (
+              <>
+                <span aria-hidden="true">·</span>
+                <a href={sourceUrl} rel="noopener noreferrer">
+                  Source on NPS.gov
+                </a>
+              </>
+            )}
           </p>
-          <ol className="border-t-2 border-rule-strong">
-            {versions.map((v, i) => {
-              const n = total - i
-              const prev = versions[i + 1]
-              const titleDiff = prev && prev.title !== v.title ? wordDiff(prev.title, v.title) : null
-              const bodyDiff = prev ? wordDiff(prev.description, v.description) : null
-              const stats = bodyDiff ? diffStats([...bodyDiff, ...(titleDiff ?? [])]) : null
-              return (
-                <li key={v.id} id={`v${n}`} className="scroll-mt-6 border-b border-rule py-5">
-                  <div className="mb-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-ink-muted">
-                    <a href={`#v${n}`} className="font-semibold text-ink no-underline hover:underline">
-                      Version {n}
-                    </a>
-                    <Timestamp kind="seen" value={v.seenAt} />
-                    {v.npsDate && <Timestamp kind="nps" value={v.npsDate} />}
-                    {v.category !== prev?.category && prev && <CategoryBadge category={v.category} />}
-                    {stats && (
-                      <span className="tabular">
-                        <span style={{ color: 'var(--diff-add)' }}>+{stats.added}</span>{' '}
-                        <span style={{ color: 'var(--diff-del)' }}>−{stats.removed}</span> words
-                      </span>
-                    )}
-                    {!prev && <span>First recorded</span>}
-                  </div>
-                  {titleDiff && (
-                    <p className="mb-1 font-semibold">
-                      <DiffText segments={titleDiff} />
-                    </p>
-                  )}
-                  <p className="max-w-3xl whitespace-pre-line font-serif leading-relaxed">
-                    {bodyDiff ? <DiffText segments={bodyDiff} /> : v.description}
-                  </p>
-                </li>
-              )
-            })}
-          </ol>
+          <p className="whitespace-pre-line font-serif text-lg leading-relaxed">{current.description || current.title}</p>
         </section>
 
-        <section aria-labelledby="cite-heading" className="mt-14 border-t-2 border-rule-strong pt-4">
+        {total > 1 && (
+          <section aria-labelledby="history-heading" className="mt-12">
+            <h2 id="history-heading" className="mb-3 border-b-2 border-rule-strong pb-2 text-2xl font-bold">
+              {total} versions
+            </h2>
+            {lanes.length > 0 && <VersionStrip lanes={lanes} start={alert.firstSeenAt} end={alert.isActive ? nowIso() : current.seenAt} />}
+            <p className="mb-2 text-sm text-ink-muted">
+              Newest first. Open a version to see what changed: <ins className="diff-add">added</ins>, <del className="diff-del">removed</del>.
+            </p>
+            <ol className="border-t border-rule">
+              {versions.map((v, i) => {
+                const n = total - i
+                const prev = versions[i + 1]
+                const titleDiff = prev && prev.title !== v.title ? wordDiff(prev.title, v.title) : null
+                const bodyDiff = prev ? wordDiff(prev.description, v.description) : null
+                const stats = bodyDiff ? diffStats([...bodyDiff, ...(titleDiff ?? [])]) : null
+                return (
+                  <li key={v.id} id={`v${n}`} className="scroll-mt-6 border-b border-rule">
+                    <details open={i === 0}>
+                      <summary className="flex min-h-11 flex-wrap items-center gap-x-3 py-2 text-sm">
+                        <span className="font-semibold">Version {n}</span>
+                        <time dateTime={new Date(v.seenAt).toISOString()} className="text-ink-muted tabular">
+                          {formatInstant(v.seenAt)}
+                        </time>
+                        {stats ? (
+                          <span className="tabular text-ink-muted">
+                            +{stats.added} −{stats.removed} words{titleDiff ? ', new title' : ''}
+                          </span>
+                        ) : (
+                          <span className="text-ink-muted">First recorded</span>
+                        )}
+                      </summary>
+                      <div className="pb-5 pl-[1.1em]">
+                        <p className="mb-2 flex flex-wrap gap-x-2 text-sm text-ink-muted">
+                          {v.npsDate && <Timestamp kind="nps" value={v.npsDate} />}
+                          {prev && v.category !== prev.category && (
+                            <>
+                              <span aria-hidden="true">·</span> Category now <CategoryBadge category={v.category} />
+                            </>
+                          )}
+                          <span aria-hidden="true">·</span>
+                          <a href={`#v${n}`}>Link to this version</a>
+                        </p>
+                        {titleDiff && (
+                          <p className="mb-1 font-semibold">
+                            <DiffText segments={titleDiff} />
+                          </p>
+                        )}
+                        <p className="whitespace-pre-line font-serif leading-relaxed">
+                          {bodyDiff ? <DiffText segments={bodyDiff} /> : v.description}
+                        </p>
+                        {bodyDiff && (
+                          <details className="mt-3 text-sm">
+                            <summary className="min-h-11 py-2 text-ink-muted sm:min-h-0">Text of version {n} as published</summary>
+                            <p className="mt-1 font-semibold">{v.title}</p>
+                            <p className="mt-1 whitespace-pre-line font-serif text-base leading-relaxed">{v.description}</p>
+                          </details>
+                        )}
+                      </div>
+                    </details>
+                  </li>
+                )
+              })}
+            </ol>
+          </section>
+        )}
+
+        <section aria-labelledby="cite-heading" className="mt-12">
           <h2 id="cite-heading" className="mb-2 text-lg font-bold">
             Cite
           </h2>
-          <p className="max-w-3xl bg-paper-raised p-4 font-serif text-sm leading-relaxed">
+          <p className="bg-paper-raised p-4 font-serif text-sm leading-relaxed">
             National Park Service, &ldquo;{current.title},&rdquo; alert for {park.name}, first seen{' '}
             {formatInstantDay(alert.firstSeenAt)}. Recorded by Landlog: {permalink}
           </p>
-          <p className="mt-3 max-w-3xl text-sm text-ink-muted">
-            &ldquo;First seen&rdquo; is when Landlog captured a version. The change was made at or before then.
+          <p className="mt-3 text-sm text-ink-muted">
+            Times are when Landlog captured a version, in US Eastern time. The change was made at or before then.
           </p>
         </section>
       </main>
@@ -184,11 +190,6 @@ export default async function AlertPage({ params }: Params) {
   )
 }
 
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="py-2.5">
-      <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{label}</dt>
-      <dd className="mt-0.5">{children}</dd>
-    </div>
-  )
+function nowIso() {
+  return new Date().toISOString()
 }

@@ -1,41 +1,48 @@
 import Link from 'next/link'
 import type { AlertRecord } from '@/lib/alert-history'
 import CategoryBadge from '@/app/components/CategoryBadge'
-import Timestamp from '@/app/components/Timestamp'
 import { alertPath } from '@/lib/paths'
-import { safeExternalUrl } from '@/lib/validation'
+import { formatInstantDay } from '@/lib/time'
 
 /**
- * One alert as a ruled entry in a list: category, title, wording, when it
- * was dated and first captured, and a link to its full history.
+ * One alert in a list: a meta line (category, one date, versions), the title,
+ * and the NPS wording in full. Every other date is on the alert page.
  */
 export default function AlertCard({
   alert,
   parkCode,
-  timeZone,
   headingLevel = 3,
 }: {
   alert: AlertRecord
   parkCode: string
-  timeZone?: string | null
   headingLevel?: 2 | 3
 }) {
   const { current, versions } = alert
   const href = alertPath(parkCode, alert.npsAlertId)
-  const sourceUrl = safeExternalUrl(current.url)
   const Heading = headingLevel === 2 ? 'h2' : 'h3'
+  const edited = versions.length > 1
 
   return (
-    <article id={`alert-${alert.npsAlertId}`} className="scroll-mt-6 border-b border-rule py-6 first:border-t-2 first:border-t-rule-strong">
-      <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-muted">
+    <article id={`alert-${alert.npsAlertId}`} className="scroll-mt-6 border-b border-rule py-5">
+      <p className="mb-1 flex flex-wrap items-center gap-x-2 text-sm text-ink-muted">
         <CategoryBadge category={current.category} />
-        {!alert.isActive && (
-          <span className="rounded-sm border border-rule px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wide">
-            No longer posted
-          </span>
+        <span aria-hidden="true">·</span>
+        <span className="tabular" title="When Landlog captured it, US Eastern time">
+          {edited ? 'Changed' : 'First seen'} {formatInstantDay(current.seenAt)}
+        </span>
+        {edited && (
+          <>
+            <span aria-hidden="true">·</span>
+            <Link href={`${href}#history-heading`}>{versions.length} versions</Link>
+          </>
         )}
-        {current.npsDate && <Timestamp kind="nps" value={current.npsDate} />}
-      </div>
+        {!alert.isActive && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span>No longer posted</span>
+          </>
+        )}
+      </p>
 
       <Heading className="text-xl font-semibold leading-snug">
         <Link href={href} className="no-underline hover:underline">
@@ -43,34 +50,7 @@ export default function AlertCard({
         </Link>
       </Heading>
 
-      {current.description && (
-        <p className="mt-2 max-w-3xl whitespace-pre-line font-serif text-[1.0625rem] leading-relaxed text-ink">
-          {current.description}
-        </p>
-      )}
-
-      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink-muted">
-        <Timestamp
-          kind="seen"
-          value={current.seenAt}
-          timeZone={timeZone}
-          label={versions.length > 1 ? 'Latest version seen' : 'First seen'}
-        />
-        {versions.length > 1 && (
-          <Timestamp kind="seen" value={alert.firstSeenAt} timeZone={timeZone} label="First seen" />
-        )}
-        {sourceUrl && (
-          <a href={sourceUrl} rel="noopener noreferrer" className="text-ink">
-            Source on NPS.gov
-          </a>
-        )}
-      </div>
-
-      {versions.length > 1 && (
-        <p className="mt-2 text-sm">
-          <Link href={href}>{versions.length} versions</Link>
-        </p>
-      )}
+      {current.description && <p className="mt-2 whitespace-pre-line font-serif text-[1.0625rem] leading-relaxed text-ink">{current.description}</p>}
     </article>
   )
 }

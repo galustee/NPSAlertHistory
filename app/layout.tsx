@@ -21,7 +21,7 @@ const sourceSerif = Source_Serif_4({
 });
 
 const description =
-  "Track historical alerts and conditions for U.S. National Parks. See what alerts have affected each park over time.";
+  "Every version of every National Park Service alert since January 2, 2026, word for word, with what changed.";
 
 // Pages set their own title and canonical URL; this is the homepage default.
 export const metadata: Metadata = {
@@ -51,8 +51,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className={`${publicSans.variable} ${sourceSerif.variable} flex min-h-screen flex-col`}>
+    <html lang="en" className={`${publicSans.variable} ${sourceSerif.variable}`}>
+      <body className="flex min-h-screen flex-col">
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}

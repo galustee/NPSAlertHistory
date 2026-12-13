@@ -25,6 +25,8 @@ import { categoryKey, type CategoryKey } from '@/lib/categories'
 import { designationGroup } from '@/lib/designation'
 import { CATEGORY_NAMES, formatCursor, parseCursor, type ChangeFilters } from '@/lib/filters'
 import { dayKey } from '@/lib/time'
+import { firstNpsDay, monthsBetween, RECORD_START_DAY } from '@/lib/timeline'
+import { hazardCalendar, type HazardCalendar } from '@/lib/hazards'
 
 const REVALIDATE_SECONDS = 300
 
@@ -42,6 +44,10 @@ export interface AlertSummary {
   firstSeenAt: string
   latestSeenAt: string
   versionCount: number
+  /** NPS date of the earliest recorded version (YYYY-MM-DD), if NPS gave one. */
+  firstNpsDate: string | null
+  /** When each edit (every version after the first) was captured, oldest first. */
+  editSeenAt: string[]
 }
 
 export interface ParkSummary {
@@ -57,6 +63,8 @@ export interface SiteIndex {
   parks: ParkSummary[]
   alerts: AlertSummary[]
   activeByCategory: Record<CategoryKey, number>
+  /** New alerts per month mentioning each hazard. */
+  hazards: HazardCalendar
 }
 
 /** One pass over every row: per-park and per-alert summaries for the directory and home page. */
@@ -82,6 +90,8 @@ export const getSiteIndex = cached(async (): Promise<SiteIndex> => {
       firstSeenAt: r.firstSeenAt,
       latestSeenAt: r.current.seenAt,
       versionCount: r.versions.length,
+      firstNpsDate: firstNpsDay(r),
+      editSeenAt: r.versions.slice(0, -1).map((v) => v.seenAt).reverse(),
     })
     const stat = perPark.get(r.parkId) ?? { active: 0, last: '' }
     if (r.isActive) {
@@ -92,7 +102,10 @@ export const getSiteIndex = cached(async (): Promise<SiteIndex> => {
     perPark.set(r.parkId, stat)
   }
 
+  const hazards = hazardCalendar(records, monthsBetween(RECORD_START_DAY.slice(0, 7), dayKey(new Date()).slice(0, 7)))
+
   return {
+    hazards,
     parks: parks
       .filter((p) => p.park_code)
       .map((p) => ({

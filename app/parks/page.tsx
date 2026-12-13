@@ -1,7 +1,9 @@
 import type { Metadata } from 'next'
 import TitleBand from '@/app/components/TitleBand'
 import ParkDirectory from '@/app/components/ParkDirectory'
+import { redirect } from 'next/navigation'
 import { getSiteIndex } from '@/lib/queries'
+import { parkPath } from '@/lib/paths'
 
 // Rendered per request; data comes from the five-minute cache in lib/queries.ts.
 export const dynamic = 'force-dynamic'
@@ -19,12 +21,16 @@ export const metadata: Metadata = {
 
 export default async function ParksPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const [{ parks }, { q }] = await Promise.all([getSiteIndex(), searchParams])
+  // A name picked from the home page suggestions goes straight to the park.
+  const query = typeof q === 'string' ? q.trim().toLowerCase() : ''
+  const exact = query ? parks.filter((p) => p.name.toLowerCase() === query || p.code === query) : []
+  if (exact.length === 1) redirect(parkPath(exact[0].code))
   return (
     <>
-      <TitleBand title="Parks">
+      <TitleBand title="Parks" size="sm">
         <p className="tabular">{parks.length.toLocaleString('en-US')} National Park Service units</p>
       </TitleBand>
-      <main id="main" className="mx-auto max-w-5xl px-5 py-10 sm:px-8">
+      <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8">
         <ParkDirectory parks={parks} initialQuery={typeof q === 'string' ? q.slice(0, 80) : ''} />
       </main>
     </>

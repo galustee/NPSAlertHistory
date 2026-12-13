@@ -16,7 +16,7 @@ const nation = path(feature(topo, topo.objects.nation))
 const borders = path(mesh(topo, topo.objects.states, (a, b) => a !== b))
 
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 975 610">
-<style>.n{fill:#ece8dd;stroke:#c9c3b4;stroke-width:1}.s{fill:none;stroke:#fffdf8;stroke-width:1}@media (prefers-color-scheme:dark){.n{fill:#2a2925;stroke:#45423b}.s{stroke:#1a1916}}</style>
+<style>.n{fill:#ebebeb;stroke:#cfcfcf;stroke-width:1}.s{fill:none;stroke:#fafafa;stroke-width:1}@media (prefers-color-scheme:dark){.n{fill:#2a2925;stroke:#45423b}.s{stroke:#1a1916}}</style>
 <path class="n" d="${nation}"/>
 <path class="s" d="${borders}"/>
 </svg>

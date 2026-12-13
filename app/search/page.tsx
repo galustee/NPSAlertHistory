@@ -5,7 +5,9 @@ import CategoryBadge from '@/app/components/CategoryBadge'
 import { searchAlerts, type SearchHit } from '@/lib/queries'
 import { alertPath, parkPath } from '@/lib/paths'
 import { snippet } from '@/lib/snippet'
-import { formatInstantDay } from '@/lib/time'
+import { dayKey, formatInstantDay } from '@/lib/time'
+import MonthCounts from '@/app/components/MonthCounts'
+import { firstNpsDay, monthsBetween, postedDay, RECORD_START_DAY } from '@/lib/timeline'
 
 // Rendered per request; data comes from the five-minute cache in lib/queries.ts.
 export const dynamic = 'force-dynamic'
@@ -33,12 +35,18 @@ export default async function SearchPage({ searchParams }: Props) {
   const q = readQuery((await searchParams).q)
   const hits = q.length >= 2 ? await searchAlerts(q) : null
   const shown = hits?.slice(0, 200) ?? []
+  const months = monthsBetween(RECORD_START_DAY.slice(0, 7), dayKey(new Date()).slice(0, 7))
+  const byMonth = months.map(() => 0)
+  for (const h of hits ?? []) {
+    const i = months.indexOf(postedDay(h.alert.firstSeenAt, firstNpsDay(h.alert)).slice(0, 7))
+    if (i >= 0) byMonth[i]++
+  }
 
   return (
     <>
-      <TitleBand title="Search" />
+      <TitleBand title="Search" size="sm" />
 
-      <main id="main" className="mx-auto max-w-5xl px-5 py-10 sm:px-8">
+      <main id="main" className="mx-auto max-w-4xl px-5 py-6 sm:px-8">
         <form action="/search" role="search" className="flex max-w-2xl gap-2">
           <label htmlFor="q" className="sr-only">
             Words or phrase
@@ -51,9 +59,9 @@ export default async function SearchPage({ searchParams }: Props) {
             minLength={2}
             maxLength={100}
             placeholder="Word or phrase"
-            className="block w-full rounded-none border border-rule-strong bg-paper-raised px-3 py-2 text-base text-ink placeholder:text-ink-muted"
+            className="block min-h-11 w-full rounded-none border-2 border-rule-strong bg-paper-raised px-3 text-base text-ink placeholder:text-ink-muted"
           />
-          <button type="submit" className="bg-band px-4 py-2 font-semibold text-band-ink">
+          <button type="submit" className="min-h-11 bg-band px-4 font-semibold text-band-ink">
             Search
           </button>
         </form>
@@ -69,13 +77,18 @@ export default async function SearchPage({ searchParams }: Props) {
 
         {hits && (
           <section aria-labelledby="results-heading" className="mt-10">
-            <h2 id="results-heading" className="border-b-2 border-rule-strong pb-2 text-lg font-bold tabular" aria-live="polite">
+            <h2 id="results-heading" className="border-b border-rule-strong pb-2 text-lg font-bold tabular" aria-live="polite">
               {hits.length === 0
                 ? `No alerts mention “${q}”`
                 : `${hits.length.toLocaleString('en-US')} ${hits.length === 1 ? 'alert mentions' : 'alerts mention'} “${q}”`}
               {hits.length > shown.length && <span className="font-normal text-ink-muted">, showing the first {shown.length}</span>}
             </h2>
-            <ol>
+            {hits.length >= 5 && (
+              <div className="mt-4">
+                <MonthCounts months={months} counts={byMonth} label={`Matching alerts by month posted. Alerts posted before ${formatInstantDay('2026-01-02T17:00:00Z')} are not counted.`} />
+              </div>
+            )}
+            <ol className="mt-4">
               {shown.map((hit) => (
                 <Result key={hit.parkCode + hit.alert.npsAlertId} hit={hit} q={q} />
               ))}
@@ -94,24 +107,26 @@ function Result({ hit, q }: { hit: SearchHit; q: string }) {
   const parts = snippet(source.description, q) ?? snippet(source.title, q)
   return (
     <li className="border-b border-rule py-4">
-      <div className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-muted">
+      <p className="mb-1 flex flex-wrap items-center gap-x-2 text-sm text-ink-muted">
         <CategoryBadge category={alert.current.category} />
-        <span className="text-xs font-semibold uppercase tracking-wide">{alert.isActive ? 'Posted now' : 'No longer posted'}</span>
+        <span aria-hidden="true">·</span>
         <Link href={parkPath(hit.parkCode)} className="text-ink-muted">
           {hit.parkName}
         </Link>
-      </div>
+        <span aria-hidden="true">·</span>
+        <span>{alert.isActive ? 'Posted now' : 'No longer posted'}</span>
+      </p>
       <Link href={alertPath(hit.parkCode, alert.npsAlertId)} className="font-semibold no-underline hover:underline">
         {alert.current.title}
       </Link>
       {parts && (
-        <p className="mt-1 max-w-3xl font-serif text-ink-muted">
-          {parts.map((p, i) => (p.match ? <mark key={i} className="bg-[var(--cat-caution-bg)] text-ink">{p.text}</mark> : <span key={i}>{p.text}</span>))}
+        <p className="mt-1 max-w-3xl font-serif text-ink">
+          {parts.map((p, i) => (p.match ? <mark key={i} className="bg-[var(--mark)] text-ink">{p.text}</mark> : <span key={i}>{p.text}</span>))}
         </p>
       )}
-      <p className="mt-1 text-xs text-ink-muted tabular">
-        {hit.matching > 0 && `${hit.matching} of ${alert.versions.length} versions · `}
-        first seen {formatInstantDay(alert.firstSeenAt)}
+      <p className="mt-1 text-sm text-ink-muted tabular">
+        First seen {formatInstantDay(alert.firstSeenAt)}
+        {alert.versions.length > 1 && ` · phrase in ${hit.matching} of ${alert.versions.length} versions`}
       </p>
     </li>
   )

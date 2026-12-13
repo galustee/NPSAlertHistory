@@ -2,10 +2,35 @@
 // a date, and weekly counts. No I/O, so they can be unit tested.
 
 import type { AlertRecord, AlertVersion } from '@/lib/alert-history'
-import { dayKey } from '@/lib/time'
+import { dayKey, npsDateIso } from '@/lib/time'
 
-/** Collection began on this day; anything live then has an unknown real start. */
-export const RECORD_START_DAY = '2026-01-03'
+/**
+ * Collection began on this day (US Eastern; the first capture was 11:54 PM).
+ * Anything live then has an unknown real start.
+ */
+export const RECORD_START_DAY = '2026-01-02'
+
+/** NPS date of the earliest recorded version, as YYYY-MM-DD. */
+export function firstNpsDay(a: AlertRecord): string | null {
+  const v = a.versions[a.versions.length - 1]
+  return v?.npsDate ? npsDateIso(v.npsDate) : null
+}
+
+/**
+ * The day an alert was posted, as best the record shows: the NPS date of its
+ * earliest recorded version when that is no later than first capture (late
+ * captures were common while the collector ran rarely), otherwise the day of
+ * first capture.
+ */
+export function postedDay(firstSeenAt: string, firstNpsDate: string | null): string {
+  const seen = dayKey(firstSeenAt)
+  return firstNpsDate && firstNpsDate <= seen ? firstNpsDate : seen
+}
+
+/** Posted before the record began, so its real start is unknown. */
+export function postedBeforeRecord(firstSeenAt: string, firstNpsDate: string | null): boolean {
+  return postedDay(firstSeenAt, firstNpsDate) < RECORD_START_DAY
+}
 
 export interface Span {
   start: string
@@ -20,7 +45,7 @@ export interface Span {
 }
 
 export function alertSpan(a: AlertRecord, now: string): Span {
-  const startCensored = dayKey(a.firstSeenAt) <= RECORD_START_DAY
+  const startCensored = postedBeforeRecord(a.firstSeenAt, firstNpsDay(a))
   if (a.isActive) return { start: a.firstSeenAt, end: now, ongoing: true, endKnown: true, startCensored }
   if (a.removedAt) return { start: a.firstSeenAt, end: a.removedAt, ongoing: false, endKnown: true, startCensored }
   return { start: a.firstSeenAt, end: a.current.seenAt, ongoing: false, endKnown: false, startCensored }
@@ -96,4 +121,20 @@ export function isValidDay(day: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false
   const t = new Date(day + 'T12:00:00Z')
   return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === day
+}
+
+/** Every month from `from` to `to` inclusive, as YYYY-MM. */
+export function monthsBetween(from: string, to: string): string[] {
+  const out: string[] = []
+  let [y, m] = from.split('-').map(Number)
+  const [ty, tm] = to.split('-').map(Number)
+  while (y < ty || (y === ty && m <= tm)) {
+    out.push(`${y}-${String(m).padStart(2, '0')}`)
+    m++
+    if (m > 12) {
+      m = 1
+      y++
+    }
+  }
+  return out
 }

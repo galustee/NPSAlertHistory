@@ -45,6 +45,9 @@ const nextConfig: NextConfig = {
     const legacyAlertLinks = [
       // The activity feed became /changes (U2); query strings carry over.
       { source: "/feed", destination: "/changes", permanent: true },
+      // Insights was renamed Numbers; its CSV files moved with it.
+      { source: "/insights", destination: "/numbers", permanent: true },
+      { source: "/insights/data/:name", destination: "/numbers/data/:name", permanent: true },
       {
         source: "/parks/:code",
         has: [{ type: "query" as const, key: "alertId", value: "(?<alertId>[A-Za-z0-9-]{1,64})" }],

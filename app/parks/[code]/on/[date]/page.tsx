@@ -77,7 +77,7 @@ export default async function DatePage(props: Props) {
         size="md"
         title={label(from, to)}
         kicker={
-          <Link href={parkPath(code)} className="text-band-ink/80 no-underline hover:underline">
+          <Link href={parkPath(code)} className="text-band-ink/85">
             {park.name}
           </Link>
         }
@@ -85,21 +85,20 @@ export default async function DatePage(props: Props) {
         <p>Alerts posted {range ? 'during these dates' : 'on this day'}, as worded then.</p>
       </TitleBand>
 
-      <main id="main" className="mx-auto max-w-5xl px-5 py-10 sm:px-8">
+      <main id="main" className="mx-auto max-w-3xl px-5 py-8 sm:px-8">
         <nav aria-label="Other dates" className="mb-6 flex flex-wrap gap-x-5 gap-y-2 text-sm">
-          <Link href={href(lastYear.from, lastYear.to)}>Same dates in {lastYear.from.slice(0, 4)}</Link>
+          {lastYear.to >= RECORD_START_DAY && <Link href={href(lastYear.from, lastYear.to)}>Same dates in {lastYear.from.slice(0, 4)}</Link>}
           {nextYear.from <= today && <Link href={href(nextYear.from, nextYear.to)}>Same dates in {nextYear.from.slice(0, 4)}</Link>}
           <Link href={parkPath(code)}>Back to {park.name}</Link>
         </nav>
 
-        <div className="mb-10 border-y-2 border-rule-strong py-4">
+        <div className="mb-10 border-y border-rule py-4">
           <DateLookupForm parkCode={code} from={from} to={range ? to : ''} />
         </div>
 
         {beforeRecord ? (
           <p className="max-w-3xl">
-            Landlog&rsquo;s record begins {short(RECORD_START_DAY)}.{' '}
-            <Link href={href(shiftYears(from, 1), shiftYears(to, 1))}>Same dates a year later</Link>
+            Landlog&rsquo;s record begins {short(RECORD_START_DAY)}.
           </p>
         ) : from > today ? (
           <p>These dates are in the future.</p>
@@ -126,26 +125,27 @@ function Results({ heading, note, items, code, empty }: { heading: string; note?
     <section className="mb-12">
       <h2 className="mb-1 text-2xl font-bold">{heading}</h2>
       {note && <p className="mb-2 max-w-3xl text-sm text-ink-muted">{note}</p>}
-      {items.length === 0 && empty && <p className="border-t-2 border-rule-strong py-6 text-ink-muted">{empty}</p>}
+      {items.length === 0 && empty && <p className="border-t border-rule-strong py-6 text-ink-muted">{empty}</p>}
       <ol>
         {items.map(({ alert, wording }) => {
           const n = alert.versions.length - alert.versions.indexOf(wording)
           return (
-            <li key={alert.npsAlertId} className="border-b border-rule py-5 first:border-t-2 first:border-t-rule-strong">
-              <div className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-muted">
-                <CategoryBadge category={wording.category} />
-                <Timestamp kind="seen" value={wording.seenAt} label="Version first seen" />
-                {wording.npsDate && <Timestamp kind="nps" value={wording.npsDate} />}
-              </div>
+            <li key={alert.npsAlertId} className="border-b border-rule py-5 first:border-t first:border-t-rule-strong">
               <h3 className="text-lg font-semibold">
                 <Link href={`${alertPath(code, alert.npsAlertId)}#v${n}`} className="no-underline hover:underline">
                   {wording.title}
                 </Link>
               </h3>
-              <p className="mt-1 max-w-3xl whitespace-pre-line font-serif leading-relaxed">{wording.description}</p>
-              <p className="mt-2 text-xs text-ink-muted">
-                Version {n} of {alert.versions.length} · {alert.isActive ? 'still posted' : 'no longer posted'}
+              <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-ink-muted">
+                <CategoryBadge category={wording.category} />
+                <span aria-hidden="true">·</span>
+                <Timestamp kind="seen" value={wording.seenAt} label="Version seen" />
+                <span aria-hidden="true">·</span>
+                <span>
+                  Version {n} of {alert.versions.length}, {alert.isActive ? 'still posted' : 'no longer posted'}
+                </span>
               </p>
+              <p className="mt-1 max-w-3xl whitespace-pre-line font-serif leading-relaxed">{wording.description}</p>
             </li>
           )
         })}

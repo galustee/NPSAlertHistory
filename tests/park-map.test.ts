@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { monthsBetween, parkMapData, projectPark } from '../lib/park-map'
+import { parkMapData, projectPark } from '../lib/park-map'
+import { monthsBetween } from '../lib/timeline'
 import type { AlertSummary, ParkSummary } from '../lib/queries'
 
 test('monthsBetween crosses a year', () => {
@@ -14,21 +15,19 @@ test('projectPark places Yosemite and leaves out Puerto Rico', () => {
 })
 
 const park = (code: string, activeAlerts: number): ParkSummary => ({ code, name: code, designation: null, group: 'Other', activeAlerts, lastChangeAt: null })
-const alert = (parkCode: string, firstSeenAt: string): AlertSummary => ({
-  parkCode, parkName: parkCode, npsAlertId: parkCode + firstSeenAt, title: 't', category: 'Caution',
-  isActive: true, firstSeenAt, latestSeenAt: firstSeenAt, versionCount: 1,
+const alert = (parkCode: string, category: string, isActive = true): AlertSummary => ({
+  parkCode, parkName: parkCode, npsAlertId: parkCode + category, title: 't', category,
+  isActive, firstSeenAt: '2026-02-01T00:00:00Z', latestSeenAt: '2026-02-01T00:00:00Z', versionCount: 1, firstNpsDate: null, editSeenAt: [],
 })
 
-test('parkMapData counts new alerts by month and skips the first day', () => {
+test('parkMapData keeps parks with alerts posted now and their worst category', () => {
   const data = parkMapData(
     [park('yose', 2), park('viis', 1), park('zion', 0)],
-    [alert('yose', '2026-01-03T12:00:00Z'), alert('yose', '2026-02-10T12:00:00Z'), alert('viis', '2026-03-01T12:00:00Z')],
-    new Map([['yose', { lat: 37.85, lon: -119.56 }], ['viis', { lat: 18.34, lon: -64.73 }]]),
-    '2026-03-15T00:00:00Z'
+    [alert('yose', 'Information'), alert('yose', 'Danger'), alert('yose', 'Park Closure', false), alert('viis', 'Caution')],
+    new Map([['yose', { lat: 37.85, lon: -119.56 }], ['viis', { lat: 18.34, lon: -64.73 }]])
   )
-  assert.deepEqual(data.months, ['2026-01', '2026-02', '2026-03'])
-  assert.deepEqual(data.parks.map((p) => [p.code, p.newByMonth, p.xy === null]), [
-    ['yose', [0, 1, 0], false],
-    ['viis', [0, 0, 1], true],
+  assert.deepEqual(data.map((p) => [p.code, p.worst, p.xy === null]), [
+    ['yose', 'danger', false],
+    ['viis', 'caution', true],
   ])
 })

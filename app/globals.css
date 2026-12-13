@@ -6,32 +6,30 @@
  * always paired with a label or icon.
  */
 :root {
-  --paper: #f7f5ef;
-  --paper-raised: #fffdf8;
-  --ink: #1b1a17;
-  --ink-muted: #5c5850;
-  --rule: #d9d4c7;
-  --rule-strong: #1b1a17;
-  --band: #121210;
-  --band-ink: #f7f5ef;
-  --link: #1b1a17;
+  --paper: #fafafa;
+  --paper-raised: #ffffff;
+  --ink: #1a1a1a;
+  --ink-muted: #595959;
+  --rule: #dcdcdc;
+  --rule-strong: #1a1a1a;
+  --band: #161616;
+  --band-ink: #fafafa;
+  --link: #1a1a1a;
   --focus: #b45309;
 
-  --cat-closure: #9f1d1d;
-  --cat-closure-bg: #f6e3e0;
-  --cat-danger: #b4410f;
-  --cat-danger-bg: #f8e7d9;
-  --cat-caution: #8a6100;
-  --cat-caution-bg: #f5ecd2;
+  /* Closed is a state, not a warning: closures are ink. Danger is the only red. */
+  --cat-closure: #1a1a1a;
+  --cat-danger: #b42318;
+  --cat-caution: #8a5a00;
   --cat-info: #24507a;
-  --cat-info-bg: #e2eaf2;
-  --cat-other: #5c5850;
-  --cat-other-bg: #ebe7dd;
+  --cat-other: #595959;
+
+  --mark: #fbeeb0;
 
   --diff-add: #1f6b3a;
-  --diff-add-bg: #dff0e2;
-  --diff-del: #9f1d1d;
-  --diff-del-bg: #f6e3e0;
+  --diff-add-bg: #dcefe0;
+  --diff-del: #8f1d1d;
+  --diff-del-bg: #f6e1de;
 
   color-scheme: light;
 }
@@ -49,16 +47,13 @@
     --link: #ece8df;
     --focus: #f0a64a;
 
-    --cat-closure: #f19a8f;
-    --cat-closure-bg: #3b1f1c;
-    --cat-danger: #f3a774;
-    --cat-danger-bg: #3a2618;
+    --cat-closure: #ece8df;
+    --cat-danger: #f28b82;
     --cat-caution: #e3c06a;
-    --cat-caution-bg: #352c15;
     --cat-info: #9cc2e8;
-    --cat-info-bg: #1c2a38;
     --cat-other: #a8a397;
-    --cat-other-bg: #2c2a25;
+
+    --mark: #4d4214;
 
     --diff-add: #8fd3a2;
     --diff-add-bg: #1b3323;
@@ -96,8 +91,10 @@ time,
   font-variant-numeric: tabular-nums;
 }
 
+/* Links are underlined unless a component says otherwise (list titles). */
 a {
   color: var(--link);
+  text-decoration-line: underline;
   text-underline-offset: 0.18em;
   text-decoration-thickness: 1px;
 }
@@ -107,7 +104,7 @@ a {
   outline-offset: 2px;
 }
 
-/* <details> disclosure without the default marker. */
+/* <details> disclosure with a chevron that turns when open. */
 details > summary {
   list-style: none;
   cursor: pointer;
@@ -115,15 +112,24 @@ details > summary {
 details > summary::-webkit-details-marker {
   display: none;
 }
-details[open] > summary .disclosure-icon {
+details > summary::before {
+  content: "▸";
+  display: inline-block;
+  width: 1.1em;
+  transition: transform 0.15s;
+}
+details[open] > summary::before {
   transform: rotate(90deg);
 }
 
 ins.diff-add {
   background: var(--diff-add-bg);
   color: var(--diff-add);
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
+  text-decoration: none;
+}
+/* A replaced word reads "old new", not "oldnew". */
+del.diff-del + ins.diff-add {
+  margin-left: 0.25em;
 }
 del.diff-del {
   background: var(--diff-del-bg);

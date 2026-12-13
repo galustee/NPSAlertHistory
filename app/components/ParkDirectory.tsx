@@ -80,17 +80,17 @@ export default function ParkDirectory({ parks, initialQuery = '' }: { parks: Par
 
       <table className="w-full border-collapse text-left">
         <thead>
-          <tr className="border-b-2 border-rule-strong text-xs uppercase tracking-wide text-ink-muted">
-            <th scope="col" className="py-2 pr-4 font-semibold">
+          <tr className="border-b border-rule-strong text-sm text-ink-muted">
+            <th scope="col" className="py-2 pr-4 font-normal">
               Park
             </th>
-            <th scope="col" className="hidden py-2 pr-4 font-semibold md:table-cell">
+            <th scope="col" className="hidden py-2 pr-4 font-normal md:table-cell">
               Type
             </th>
-            <th scope="col" className="py-2 pr-4 text-right font-semibold">
-              Current alerts
+            <th scope="col" className="py-2 pr-4 text-right font-normal">
+              Posted now
             </th>
-            <th scope="col" className="hidden py-2 text-right font-semibold sm:table-cell">
+            <th scope="col" className="hidden py-2 text-right font-normal sm:table-cell">
               Last change seen
             </th>
           </tr>
@@ -99,7 +99,7 @@ export default function ParkDirectory({ parks, initialQuery = '' }: { parks: Par
           {visible.map((p) => (
             <tr key={p.code} className="border-b border-rule">
               <td className="py-2.5 pr-4">
-                <Link href={`/parks/${p.code}`} className="font-medium no-underline hover:underline">
+                <Link href={`/parks/${p.code}`} className="block py-1 font-medium no-underline hover:underline">
                   {p.name}
                 </Link>
               </td>
