@@ -9,8 +9,8 @@ import { formatInstantDay } from '@/lib/time'
  * Every park unit, filterable in the browser. The full list is rendered on
  * the server, so it is there for crawlers and readers without JavaScript.
  */
-export default function ParkDirectory({ parks }: { parks: ParkSummary[] }) {
-  const [query, setQuery] = useState('')
+export default function ParkDirectory({ parks, initialQuery = '' }: { parks: ParkSummary[]; initialQuery?: string }) {
+  const [query, setQuery] = useState(initialQuery)
   const [group, setGroup] = useState('all')
   const [withAlerts, setWithAlerts] = useState(false)
 
@@ -32,9 +32,9 @@ export default function ParkDirectory({ parks }: { parks: ParkSummary[] }) {
 
   return (
     <section aria-labelledby="directory-heading">
-      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="directory-heading" className="text-2xl font-bold">
-          All park units
+      <div className="mb-2 flex justify-end">
+        <h2 id="directory-heading" className="sr-only">
+          Park units
         </h2>
         <p className="text-sm text-ink-muted tabular" aria-live="polite">
           Showing {visible.length} of {parks.length}

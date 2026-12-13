@@ -1,7 +1,7 @@
 import Link from 'next/link'
 
 const NAV = [
-  { href: '/', label: 'Parks' },
+  { href: '/parks', label: 'Parks' },
   { href: '/feed', label: 'Changes' },
 ]
 
@@ -13,10 +13,13 @@ export default function TitleBand({
   title,
   kicker,
   children,
+  size = 'lg',
 }: {
   title: string
   kicker?: React.ReactNode
   children?: React.ReactNode
+  /** 'md' for long titles such as alert headlines. */
+  size?: 'lg' | 'md'
 }) {
   return (
     <header className="bg-band text-band-ink">
@@ -36,8 +39,10 @@ export default function TitleBand({
           </ul>
         </nav>
         <div className="pb-7 pt-8 sm:pb-9 sm:pt-12">
-          {kicker && <p className="mb-2 text-sm font-medium uppercase tracking-[0.12em] text-band-ink/70">{kicker}</p>}
-          <h1 className="text-4xl font-bold leading-[1.05] tracking-tight sm:text-6xl">{title}</h1>
+          {kicker && <div className="mb-2 text-sm font-medium uppercase tracking-[0.12em] text-band-ink/70">{kicker}</div>}
+          <h1 className={`font-bold leading-[1.08] tracking-tight ${size === 'lg' ? 'text-4xl sm:text-6xl' : 'max-w-4xl text-3xl sm:text-5xl'}`}>
+            {title}
+          </h1>
           {children && <div className="mt-4 max-w-3xl text-base text-band-ink/85 sm:text-lg">{children}</div>}
         </div>
       </div>

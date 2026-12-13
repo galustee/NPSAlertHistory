@@ -2,7 +2,8 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import TitleBand from '@/app/components/TitleBand'
 import AlertCard from '@/app/components/AlertCard'
-import OpenAlertFromQuery from '@/app/components/OpenAlertFromQuery'
+import Link from 'next/link'
+import { alertPath } from '@/lib/paths'
 import { getPark } from '@/lib/queries'
 import { parkCodeSchema } from '@/lib/validation'
 
@@ -35,7 +36,7 @@ export default async function ParkPage({ params }: Params) {
   const { code } = await params
   const data = await load(code)
   if (!data) notFound()
-  const { park, current, past } = data
+  const { park, current, past, stats } = data
 
   return (
     <>
@@ -53,7 +54,26 @@ export default async function ParkPage({ params }: Params) {
       </TitleBand>
 
       <main id="main" className="mx-auto max-w-5xl px-5 py-10 sm:px-8">
-        <OpenAlertFromQuery />
+        <dl className="mb-12 grid grid-cols-2 border-y-2 border-rule-strong sm:grid-cols-4">
+          <Stat label="Posted now" value={current.length} />
+          <Stat label="Alerts recorded" value={stats.recorded} />
+          <Stat label={`First seen in ${new Date().getUTCFullYear()}`} value={stats.firstSeenThisYear} />
+          <div className="col-span-2 border-t border-rule py-4 sm:col-span-1 sm:border-t-0 sm:pl-4">
+            <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Most edited</dt>
+            <dd className="mt-1 text-sm leading-snug">
+              {stats.mostEdited ? (
+                <>
+                  <Link href={alertPath(park.park_code, stats.mostEdited.npsAlertId)} className="font-semibold">
+                    {stats.mostEdited.current.title}
+                  </Link>{' '}
+                  <span className="text-ink-muted tabular">({stats.mostEdited.versions.length} wordings)</span>
+                </>
+              ) : (
+                <span className="text-ink-muted">No edits recorded</span>
+              )}
+            </dd>
+          </div>
+        </dl>
 
         <section aria-labelledby="current-heading">
           <h2 id="current-heading" className="mb-3 text-2xl font-bold">
@@ -66,7 +86,7 @@ export default async function ParkPage({ params }: Params) {
           ) : (
             <div>
               {current.map((alert) => (
-                <AlertCard key={alert.npsAlertId} alert={alert} />
+                <AlertCard key={alert.npsAlertId} alert={alert} parkCode={park.park_code} />
               ))}
             </div>
           )}
@@ -82,7 +102,7 @@ export default async function ParkPage({ params }: Params) {
             </p>
             <div>
               {past.map((alert) => (
-                <AlertCard key={alert.npsAlertId} alert={alert} />
+                <AlertCard key={alert.npsAlertId} alert={alert} parkCode={park.park_code} />
               ))}
             </div>
           </section>
@@ -98,5 +118,14 @@ export default async function ParkPage({ params }: Params) {
         </aside>
       </main>
     </>
+  )
+}
+
+function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="border-r border-rule py-4 pr-4 [&:nth-child(2)]:pl-4 [&:nth-child(3)]:pl-4">
+      <dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{label}</dt>
+      <dd className="mt-1 text-3xl font-bold tabular">{value.toLocaleString('en-US')}</dd>
+    </div>
   )
 }

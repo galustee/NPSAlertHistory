@@ -41,12 +41,21 @@ const nextConfig: NextConfig = {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
   async redirects() {
-    return NON_CANONICAL_HOSTS.map((host) => ({
+    // Old links opened an alert inside the park page; alerts now have their own URL.
+    const legacyAlertLinks = [
+      {
+        source: "/parks/:code",
+        has: [{ type: "query" as const, key: "alertId", value: "(?<alertId>[A-Za-z0-9-]{1,64})" }],
+        destination: "/parks/:code/alerts/:alertId",
+        permanent: true,
+      },
+    ];
+    return [...legacyAlertLinks, ...NON_CANONICAL_HOSTS.map((host) => ({
       source: "/:path((?!api/).*)",
       has: [{ type: "host" as const, value: host }],
       destination: "https://landlog.io/:path*",
       permanent: true,
-    }));
+    }))];
   },
 };
 

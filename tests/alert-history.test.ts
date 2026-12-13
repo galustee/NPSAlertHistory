@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { activeAlertsByPark, classifyChanges, groupAlerts } from '../lib/alert-history'
+import { classifyChanges, groupAlerts } from '../lib/alert-history'
 import type { AlertRow } from '../lib/alert-rows'
 
 function row(id: string, alert: string, fetched: string, description: string, active = true): AlertRow {
@@ -37,7 +37,6 @@ test('groupAlerts drops identical re-indexed copies and orders newest first', ()
 test('the newest row decides whether an alert is active', () => {
   const b = groupAlerts(rows).find((r) => r.npsAlertId === 'b')!
   assert.equal(b.isActive, false)
-  assert.equal(activeAlertsByPark(rows).get('p1')!.active, 1)
 })
 
 test('classifyChanges labels posts and edits and skips identical rows', () => {

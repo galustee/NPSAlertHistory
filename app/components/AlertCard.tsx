@@ -1,23 +1,27 @@
+import Link from 'next/link'
 import type { AlertRecord } from '@/lib/alert-history'
 import CategoryBadge from '@/app/components/CategoryBadge'
 import Timestamp from '@/app/components/Timestamp'
+import { alertPath } from '@/lib/paths'
 import { safeExternalUrl } from '@/lib/validation'
 
 /**
  * One alert as a ruled entry in a list: category, title, wording, when it
- * was dated and first captured, and every earlier wording on demand.
+ * was dated and first captured, and a link to its full history.
  */
 export default function AlertCard({
   alert,
+  parkCode,
   timeZone,
   headingLevel = 3,
 }: {
   alert: AlertRecord
+  parkCode: string
   timeZone?: string | null
   headingLevel?: 2 | 3
 }) {
   const { current, versions } = alert
-  const earlier = versions.slice(1)
+  const href = alertPath(parkCode, alert.npsAlertId)
   const sourceUrl = safeExternalUrl(current.url)
   const Heading = headingLevel === 2 ? 'h2' : 'h3'
 
@@ -33,7 +37,11 @@ export default function AlertCard({
         {current.npsDate && <Timestamp kind="nps" value={current.npsDate} />}
       </div>
 
-      <Heading className="text-xl font-semibold leading-snug text-ink">{current.title}</Heading>
+      <Heading className="text-xl font-semibold leading-snug">
+        <Link href={href} className="no-underline hover:underline">
+          {current.title}
+        </Link>
+      </Heading>
 
       {current.description && (
         <p className="mt-2 max-w-3xl whitespace-pre-line font-serif text-[1.0625rem] leading-relaxed text-ink">
@@ -58,29 +66,13 @@ export default function AlertCard({
         )}
       </div>
 
-      {earlier.length > 0 && (
-        <details className="group mt-4">
-          <summary className="inline-flex items-center gap-2 text-sm font-semibold text-ink">
-            <span aria-hidden="true" className="disclosure-icon inline-block transition-transform">
-              ▸
-            </span>
-            {earlier.length === 1 ? '1 earlier wording' : `${earlier.length} earlier wordings`}
-          </summary>
-          <ol className="mt-3 border-l-2 border-rule pl-5">
-            {earlier.map((v) => (
-              <li key={v.id} className="py-3">
-                <div className="mb-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-muted">
-                  <Timestamp kind="seen" value={v.seenAt} timeZone={timeZone} />
-                  {v.npsDate && <Timestamp kind="nps" value={v.npsDate} />}
-                  {v.category !== current.category && <CategoryBadge category={v.category} />}
-                </div>
-                {v.title !== current.title && <p className="font-semibold text-ink">{v.title}</p>}
-                <p className="max-w-3xl whitespace-pre-line font-serif leading-relaxed text-ink">{v.description}</p>
-              </li>
-            ))}
-          </ol>
-        </details>
-      )}
+      <p className="mt-3 text-sm font-semibold">
+        <Link href={href}>
+          {versions.length > 1
+            ? `All ${versions.length} wordings and what changed`
+            : 'Permanent link and history'}
+        </Link>
+      </p>
     </article>
   )
 }

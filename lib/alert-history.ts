@@ -86,26 +86,6 @@ export function groupAlerts(rows: AlertRow[]): AlertRecord[] {
   return records
 }
 
-/** Current status per alert from lightweight rows: the newest row decides. */
-export function activeAlertsByPark(
-  rows: Pick<AlertRow, 'park_id' | 'nps_alert_id' | 'fetched_at' | 'is_active'>[]
-): Map<string, { active: number; lastSeenChange: string }> {
-  const newest = new Map<string, (typeof rows)[number]>()
-  const lastChange = new Map<string, string>()
-  for (const r of rows) {
-    const prev = newest.get(r.nps_alert_id)
-    if (!prev || r.fetched_at >= prev.fetched_at) newest.set(r.nps_alert_id, r)
-    const lc = lastChange.get(r.park_id)
-    if (!lc || r.fetched_at > lc) lastChange.set(r.park_id, r.fetched_at)
-  }
-  const out = new Map<string, { active: number; lastSeenChange: string }>()
-  for (const [parkId, at] of lastChange) out.set(parkId, { active: 0, lastSeenChange: at })
-  for (const r of newest.values()) {
-    if (r.is_active) out.get(r.park_id)!.active++
-  }
-  return out
-}
-
 export type ChangeKind = 'posted' | 'edited'
 
 export interface Change {

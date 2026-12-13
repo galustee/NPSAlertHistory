@@ -64,19 +64,12 @@ export async function fetchParkByCode(code: string): Promise<ParkRow | null> {
   return data
 }
 
-/** Lightweight rows for every alert version: enough to work out current status per alert. */
-export async function fetchAllStatusRows(): Promise<
-  Pick<AlertRow, 'park_id' | 'nps_alert_id' | 'fetched_at' | 'is_active'>[]
-> {
+/** Every version row of every alert. Several thousand rows; callers cache the result they derive. */
+export async function fetchEveryRow(): Promise<AlertRow[]> {
   if (USE_FIXTURES) return (await fixtures()).ALERT_ROWS
   const supabase = await db()
-  return fetchAllRows((from, to) =>
-    supabase
-      .from(ALERT_ROWS)
-      .select('park_id, nps_alert_id, fetched_at, is_active')
-      .order('fetched_at')
-      .order('id')
-      .range(from, to)
+  return fetchAllRows<AlertRow>((from, to) =>
+    supabase.from(ALERT_ROWS).select(ROW_COLUMNS).order('fetched_at').order('id').range(from, to)
   )
 }
 

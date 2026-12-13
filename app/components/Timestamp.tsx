@@ -30,7 +30,7 @@ export default function Timestamp(props: Props) {
   if (props.kind === 'nps') {
     return (
       <span className={props.className} title={NPS_NOTE}>
-        {props.label ?? 'NPS date'}{' '}
+        {prefix(props.label, 'NPS date')}
         <time dateTime={npsDateIso(props.value)}>{formatNpsDate(props.value)}</time>
       </span>
     )
@@ -38,8 +38,13 @@ export default function Timestamp(props: Props) {
   const tz = props.timeZone || DEFAULT_TIME_ZONE
   return (
     <span className={`whitespace-nowrap ${props.className ?? ""}`} title={SEEN_NOTE}>
-      {props.label ?? 'First seen'}{' '}
+      {prefix(props.label, 'First seen')}
       <time dateTime={new Date(props.value).toISOString()}>{formatInstant(props.value, tz)}</time>
     </span>
   )
+}
+
+function prefix(label: string | undefined, fallback: string): string {
+  const text = label ?? fallback
+  return text ? text + ' ' : ''
 }
