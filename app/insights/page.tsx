@@ -121,7 +121,7 @@ export default async function InsightsPage() {
                   <td className="py-2 pr-4">
                     <Link href={parkPath(p.code)}>{p.name}</Link>
                   </td>
-                  <td className="py-2 pr-4 text-right">{p.wordings.toLocaleString('en-US')}</td>
+                  <td className="py-2 pr-4 text-right">{p.versions.toLocaleString('en-US')}</td>
                   <td className="py-2 pr-4 text-right">{p.alerts.toLocaleString('en-US')}</td>
                   <td className="py-2 text-right">{p.current}</td>
                 </tr>

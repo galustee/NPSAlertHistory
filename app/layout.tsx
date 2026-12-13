@@ -33,7 +33,7 @@ export const metadata: Metadata = {
   description,
   applicationName: SITE_NAME,
   openGraph: { siteName: SITE_NAME, type: "website", url: "/", description },
-  twitter: { card: "summary" },
+  twitter: { card: "summary_large_image" },
 };
 
 const websiteJsonLd = {

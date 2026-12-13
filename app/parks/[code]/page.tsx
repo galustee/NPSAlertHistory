@@ -5,6 +5,7 @@ import AlertCard from '@/app/components/AlertCard'
 import Link from 'next/link'
 import { alertPath } from '@/lib/paths'
 import ParkTimeline from '@/app/components/ParkTimeline'
+import PastAlertTable from '@/app/components/PastAlertTable'
 import DateLookupForm from '@/app/components/DateLookupForm'
 import { getPark } from '@/lib/queries'
 import { parkCodeSchema } from '@/lib/validation'
@@ -111,11 +112,7 @@ export default async function ParkPage({ params }: Params) {
               No longer posted
             </h2>
 
-            <div>
-              {past.map((alert) => (
-                <AlertCard key={alert.npsAlertId} alert={alert} parkCode={park.park_code} />
-              ))}
-            </div>
+            <PastAlertTable records={past} parkCode={park.park_code} now={nowIso()} />
           </section>
         )}
 

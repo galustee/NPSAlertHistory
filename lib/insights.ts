@@ -44,22 +44,22 @@ export interface ParkActivity {
   code: string
   name: string
   alerts: number
-  wordings: number
+  versions: number
   current: number
 }
 
-/** Parks ranked by recorded wordings (new alerts plus edits). */
+/** Parks ranked by recorded versions (new alerts plus edits). */
 export function busiestParks(alerts: AlertSummary[], parks: ParkSummary[], n = 10): ParkActivity[] {
   const by = new Map<string, ParkActivity>()
   const names = new Map(parks.map((p) => [p.code, p.name]))
   for (const a of alerts) {
-    const p = by.get(a.parkCode) ?? { code: a.parkCode, name: names.get(a.parkCode) ?? a.parkName, alerts: 0, wordings: 0, current: 0 }
+    const p = by.get(a.parkCode) ?? { code: a.parkCode, name: names.get(a.parkCode) ?? a.parkName, alerts: 0, versions: 0, current: 0 }
     p.alerts++
-    p.wordings += a.versionCount
+    p.versions += a.versionCount
     if (a.isActive) p.current++
     by.set(a.parkCode, p)
   }
-  return [...by.values()].sort((a, b) => b.wordings - a.wordings || b.alerts - a.alerts).slice(0, n)
+  return [...by.values()].sort((a, b) => b.versions - a.versions || b.alerts - a.alerts).slice(0, n)
 }
 
 function csvCell(v: unknown): string {

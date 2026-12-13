@@ -23,7 +23,7 @@ test('weeklyNew skips the censored first week', () => {
 test('rankings', () => {
   assert.equal(mostEdited(alerts, 1)[0].npsAlertId, 'z')
   const parks = busiestParks(alerts, [])
-  assert.deepEqual(parks.map((p) => [p.code, p.wordings, p.current]), [['yose', 9, 0], ['mora', 6, 2]])
+  assert.deepEqual(parks.map((p) => [p.code, p.versions, p.current]), [['yose', 9, 0], ['mora', 6, 2]])
 })
 
 test('csv quoting', () => {

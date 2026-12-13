@@ -40,7 +40,7 @@ export async function insightCsv(name: InsightFile, now: string): Promise<string
     case 'busiest-parks':
       return toCsv(
         ['park_code', 'park_name', 'alerts', 'versions', 'posted_now'],
-        busiestParks(alerts, parks, 1000).map((p) => [p.code, p.name, p.alerts, p.wordings, p.current])
+        busiestParks(alerts, parks, 1000).map((p) => [p.code, p.name, p.alerts, p.versions, p.current])
       )
   }
 }

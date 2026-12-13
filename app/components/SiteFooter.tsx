@@ -1,3 +1,5 @@
+import Link from 'next/link'
+
 export default function SiteFooter() {
   return (
     <footer className="mt-20 border-t-2 border-rule-strong">
@@ -8,6 +10,13 @@ export default function SiteFooter() {
             National Park Service API
           </a>
           , unedited. Landlog is not affiliated with the National Park Service.
+        </p>
+        <p className="mt-2">
+          <Link href="/data">Data and methods</Link>
+          {' · '}
+          <a href="https://github.com/galustee/NPSAlertHistory" rel="noopener noreferrer">
+            Source code
+          </a>
         </p>
       </div>
     </footer>
