@@ -1,23 +1,12 @@
 import { supabase } from '@/lib/supabase'
 import parkNameMapping from '@/park-names-mapping.json'
 import parkDesignationMapping from '@/park-designations-mapping.json'
+import { fetchAllNpsAlerts } from '@/lib/nps'
+import { fetchAllRows } from '@/lib/supabase-paging'
 
-interface NPSAlert {
-  parkCode: string
-  title: string
-  description: string
-  category: string
-  url: string
-  lastIndexedDate: string
-  id: string
-}
-
-interface NPSResponse {
-  data: NPSAlert[]
-  total?: string
-  limit?: string
-  start?: string
-}
+// Skip deactivation when the feed is much smaller than the set we believe is
+// live. A sudden drop is far more likely to be an NPS outage than a mass removal.
+const MIN_FEED_RATIO = 0.8
 
 // Cache for park names to avoid repeated lookups
 const parkNameCache: Map<string, string> = new Map()
@@ -65,36 +54,11 @@ export async function GET(req: Request) {
   }
 
   try {
-    // Fetch alerts from NPS API with pagination (limited for Vercel free tier 10s timeout)
-    let allAlerts: NPSAlert[] = []
-    let start = 0
-    const limit = 500 // Try larger batches to reduce pagination calls
-    const maxPages = 2 // With 500 per page, 2 pages = 1000 alerts (covers all ~661)
-    let pagesFetched = 0
-    let hasMore = true
-
-    while (hasMore && pagesFetched < maxPages) {
-      const npsRes = await fetch(
-        `https://developer.nps.gov/api/v1/alerts?limit=${limit}&start=${start}&api_key=${process.env.NPS_API_KEY}`,
-        { cache: 'no-store' }
-      )
-
-      if (!npsRes.ok) {
-        throw new Error(`NPS API error: ${npsRes.status}`)
-      }
-
-      const npsData: NPSResponse = await npsRes.json()
-      allAlerts = allAlerts.concat(npsData.data)
-      pagesFetched++
-
-      // Check if there are more results
-      const total = parseInt(npsData.total || '0')
-      start += limit
-      hasMore = start < total
-    }
-
-    // Create a response object matching the expected format
-    const npsData = { data: allAlerts, total: String(allAlerts.length) }
+    // Fetch every page and verify the count matches NPS's reported total.
+    // Throws (and changes nothing) on any failure or a partial feed.
+    const { alerts: allAlerts, total: npsTotal, pages: npsPages } =
+      await fetchAllNpsAlerts(process.env.NPS_API_KEY!)
+    const npsData = { data: allAlerts }
 
     let parksInserted = 0
     let alertsInserted = 0
@@ -126,29 +90,28 @@ export async function GET(req: Request) {
     }
 
     // Step 2: Get all park IDs in one query
-    const { data: parks, error: parksError } = await supabase
-      .from('parks')
-      .select('id, park_code')
-
-    if (parksError) {
-      console.error('Parks query error:', parksError)
-      throw parksError
-    }
+    const parks = await fetchAllRows<{ id: string; park_code: string }>((from, to) =>
+      supabase.from('parks').select('id, park_code').order('id').range(from, to)
+    )
 
     const parkCodeToId = new Map<string, string>()
     parks?.forEach(park => parkCodeToId.set(park.park_code, park.id))
-    const parkIds = Array.from(parkCodeToId.values())
 
     // Step 3: Get ALL existing active alerts to deactivate those not in current feed
-    const { data: existingAlerts, error: alertsError } = await supabase
-      .from('alerts')
-      .select('id, park_id, nps_alert_id, is_active')
-      .eq('is_active', true)
-
-    if (alertsError) {
-      console.error('Existing alerts query error:', alertsError)
-      throw alertsError
-    }
+    // Paged: the active set is already past Supabase's 1,000-row default cap.
+    const existingAlerts = await fetchAllRows<{
+      id: string
+      park_id: string
+      nps_alert_id: string
+      is_active: boolean
+    }>((from, to) =>
+      supabase
+        .from('alerts')
+        .select('id, park_id, nps_alert_id, is_active')
+        .eq('is_active', true)
+        .order('id')
+        .range(from, to)
+    )
 
     // Track which alert IDs are in the current NPS feed
     const npsAlertsByPark = new Map<string, Set<string>>()
@@ -159,16 +122,30 @@ export async function GET(req: Request) {
       npsAlertsByPark.get(alert.parkCode)!.add(alert.id)
     }
 
+    // Guard against a short feed: compare with the number of distinct alerts
+    // we currently believe are live.
+    const activeAlertIds = new Set(existingAlerts.map(a => a.nps_alert_id))
+    const skipDeactivation =
+      activeAlertIds.size > 0 && npsData.data.length < activeAlertIds.size * MIN_FEED_RATIO
+    if (skipDeactivation) {
+      console.warn(
+        `Feed has ${npsData.data.length} alerts but ${activeAlertIds.size} are active; skipping deactivation`
+      )
+    }
+
+    let alertsDeactivated = 0
+    const parkCodeById = new Map(parks.map(p => [p.id, p.park_code]))
+
     // Mark ALL active alerts as inactive if they're not in the current NPS feed
-    if (existingAlerts && existingAlerts.length > 0 && parks && parks.length > 0) {
+    if (!skipDeactivation && existingAlerts.length > 0 && parks.length > 0) {
       const alertsToDeactivate: string[] = []
-      
+
       for (const alert of existingAlerts) {
         // Get the park code for this alert
-        const park = parks.find(p => p.id === alert.park_id)
-        if (!park) continue
-        
-        const npsAlertIds = npsAlertsByPark.get(park.park_code) || new Set()
+        const parkCode = parkCodeById.get(alert.park_id)
+        if (!parkCode) continue
+
+        const npsAlertIds = npsAlertsByPark.get(parkCode) || new Set()
         
         // If this alert is not in the current NPS feed, mark it for deactivation
         if (!npsAlertIds.has(alert.nps_alert_id)) {
@@ -176,18 +153,20 @@ export async function GET(req: Request) {
         }
       }
 
-      // Batch deactivate all alerts not in current feed
-      if (alertsToDeactivate.length > 0) {
+      // Batch deactivate all alerts not in current feed. Chunked so the
+      // id list stays well inside URL length limits.
+      for (let i = 0; i < alertsToDeactivate.length; i += 200) {
         const { error: deactivateError } = await supabase
           .from('alerts')
           .update({ is_active: false })
-          .in('id', alertsToDeactivate)
-        
+          .in('id', alertsToDeactivate.slice(i, i + 200))
+
         if (deactivateError) {
           console.error('Deactivation error:', deactivateError)
           throw deactivateError
         }
       }
+      alertsDeactivated = alertsToDeactivate.length
     }
 
     // Step 4: Prepare alerts for batch insert
@@ -245,7 +224,11 @@ export async function GET(req: Request) {
         alertsInserted,
         alertsUpdated,
         alertsSkipped,
+        alertsDeactivated,
+        deactivationSkipped: skipDeactivation,
         totalAlerts: npsData.data.length,
+        npsTotal,
+        npsPages,
       },
     })
   } catch (err) {
