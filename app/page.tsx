@@ -1,184 +1,97 @@
-'use client'
-
-import { useState, useEffect } from 'react'
+import type { Metadata } from 'next'
 import Link from 'next/link'
-import { AlertCircle, MapPin } from 'lucide-react'
-import { BG_GRADIENT, CONTAINER_STYLES, CARD_STYLES, API_ENDPOINTS, ERROR_MESSAGES } from '@/lib/constants'
-import Header from '@/app/components/Header'
-import type { Park } from '@/lib/api'
+import TitleBand from '@/app/components/TitleBand'
+import ChangeList from '@/app/components/ChangeList'
+import { getRecentChanges, getSiteIndex } from '@/lib/queries'
+import { CATEGORY_ORDER } from '@/lib/categories'
+import { RECORD_START_DAY } from '@/lib/timeline'
+import { formatDayKey } from '@/lib/time'
 
-export default function Home() {
-  const [parks, setParks] = useState<Park[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [search, setSearch] = useState('')
-  const [selectedDesignation, setSelectedDesignation] = useState<string>('National Park')
+// Rendered per request; data comes from the five-minute cache in lib/queries.ts.
+export const dynamic = 'force-dynamic'
 
-  useEffect(() => {
-    const fetchParks = async () => {
-      try {
-        const response = await fetch(API_ENDPOINTS.PARKS)
-        if (!response.ok) throw new Error(ERROR_MESSAGES.FAILED_TO_FETCH_PARKS)
-        const data = await response.json()
-        setParks(data)
-      } catch (err) {
-        setError(err instanceof Error ? err.message : ERROR_MESSAGES.UNKNOWN_ERROR)
-      } finally {
-        setLoading(false)
-      }
-    }
-    fetchParks()
-  }, [])
+export const metadata: Metadata = { alternates: { canonical: '/' } }
 
-  const filteredParks = parks.filter((park) => {
-    const matchesSearch = park.name.toLowerCase().includes(search.toLowerCase())
-    // Treat various National Park designations as equivalent
-    const matchesDesignation = selectedDesignation === 'all' || 
-      park.designation === selectedDesignation ||
-      (selectedDesignation === 'National Park' && (
-        park.designation === 'National Parks' || 
-        park.designation === 'National and State Parks' ||
-        park.designation === 'National Park & Preserve'
-      ))
-    return matchesSearch && matchesDesignation
-  })
+const DAY_MS = 24 * 60 * 60 * 1000
+const fmt = (n: number) => n.toLocaleString('en-US')
+const SHORT = { closure: 'Closure', danger: 'Danger', caution: 'Caution', info: 'Information', other: 'Other' } as const
 
-  // Get unique designations for filter (combine National Park variations)
-  const designations = Array.from(new Set(parks.map(p => p.designation).filter(Boolean))).sort()
-  
-  // Count parks for National Park category (includes all variations)
-  const nationalParksCount = parks.filter(p => 
-    p.designation === 'National Park' || 
-    p.designation === 'National Parks' ||
-    p.designation === 'National and State Parks' ||
-    p.designation === 'National Park & Preserve'
-  ).length
+export default async function Home() {
+  const [index, changes] = await Promise.all([getSiteIndex(), getRecentChanges(60)])
+  const { parks, activeByCategory } = index
+  const postedNow = parks.reduce((n, p) => n + p.activeAlerts, 0)
+  const parksWithAlerts = parks.filter((p) => p.activeAlerts > 0).length
+
+  const lastDay = changesSince(changes, DAY_MS)
+  const shown = lastDay.length >= 5 ? lastDay : changes.slice(0, 15)
+  const newCount = lastDay.filter((c) => c.kind === 'posted').length
 
   return (
-    <div className={BG_GRADIENT + ' min-h-screen'}>
-      {/* Header */}
-      <Header />
+    <>
+      <TitleBand title="National Park alerts">
+        <p className="tabular">
+          {fmt(postedNow)} posted now at {fmt(parksWithAlerts)} parks. Every version recorded since {formatDayKey(RECORD_START_DAY)}.
+        </p>
+      </TitleBand>
 
-      {/* Hero Section */}
-      <div className={CONTAINER_STYLES.centered + ' py-16'}>
-        <div className="mb-12">
-          <h2 className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-4">
-            Track Alert History Across National Parks
-          </h2>
-          <p className="text-lg text-gray-600 dark:text-gray-300 max-w-2xl">
-            The National Park Service provides current alerts, but we preserve the full timeline.
-            See what alerts have affected each park over time.
-          </p>
-        </div>
-
-        {/* Search and Filter */}
-        <div className="mb-8 space-y-4">
-          <input
-            type="text"
-            placeholder="Search parks..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            aria-label="Search parks by name"
-            className="w-full px-6 py-3 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400"
-          />
-          
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-            <label htmlFor="designation-filter" className="text-sm font-medium text-gray-700 dark:text-gray-300 whitespace-nowrap">
-              Filter by type:
-            </label>
-            <select
-              id="designation-filter"
-              value={selectedDesignation}
-              onChange={(e) => setSelectedDesignation(e.target.value)}
-              className="w-full sm:w-auto px-4 py-2 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400"
-            >
-              <option value="all">All Types ({parks.length})</option>
-              <option value="National Park">National Parks ({nationalParksCount})</option>
-              {designations.filter(d => 
-                d !== 'National Park' && 
-                d !== 'National Parks' && 
-                d !== 'National and State Parks' &&
-                d !== 'National Park & Preserve'
-              ).map(designation => (
-                <option key={designation} value={designation}>
-                  {designation} ({parks.filter(p => p.designation === designation).length})
-                </option>
-              ))}
-            </select>
-            {selectedDesignation !== 'all' && (
-              <button
-                onClick={() => setSelectedDesignation('all')}
-                className="w-full sm:w-auto text-sm text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-medium"
-              >
-                Clear filter
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Parks Grid */}
-        {loading ? (
-          <div className="text-center py-12">
-            <p className="text-gray-600 dark:text-gray-400">Loading parks...</p>
-          </div>
-        ) : error ? (
-          <div className="text-center py-12">
-            <AlertCircle className="w-12 h-12 text-red-400 mx-auto mb-4" />
-            <p className="text-gray-600 dark:text-gray-400">
-              Error: {error}
-            </p>
-          </div>
-        ) : filteredParks.length === 0 ? (
-          <div className="text-center py-12">
-            <AlertCircle className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-            <p className="text-gray-600 dark:text-gray-400">
-              {search ? 'No parks found.' : 'No parks available yet.'}
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredParks.map((park) => (
-              <Link
-                key={park.id}
-                href={`/parks/${park.park_code}`}
-                className={'group ' + CARD_STYLES.base + ' ' + CARD_STYLES.hover + ' p-6'}
-              >
-                <div className="flex items-start justify-between mb-3">
-                  <div className="flex-1">
-                    <h3 className="font-semibold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                      {park.name}
-                    </h3>
-                    {park.designation && (
-                      <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                        {park.designation}
-                      </p>
-                    )}
-                  </div>
-                  <MapPin className="w-5 h-5 text-blue-600 dark:text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity" />
-                </div>
+      <main id="main" className="mx-auto max-w-5xl px-5 py-8 sm:px-8">
+        <ul aria-label="Posted now by category" className="grid grid-cols-2 border-l border-t border-rule sm:grid-cols-4">
+          {CATEGORY_ORDER.map((key) => (
+            <li key={key} className="border-b border-r border-rule">
+              <Link href={`/changes?category=${key}`} className="flex min-h-14 items-center gap-3 px-4 py-3 no-underline hover:bg-paper-raised">
+                <span aria-hidden="true" className="h-3 w-3 shrink-0" style={{ background: `var(--cat-${key})` }} />
+                <span className="font-display text-3xl font-bold tabular">{fmt(activeByCategory[key])}</span>
+                <span className="text-sm underline">{SHORT[key]}</span>
               </Link>
-            ))}
-          </div>
-        )}
-      </div>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-1 text-sm text-ink-muted">Posted now, by NPS category.</p>
 
-      {/* Footer */}
-      <footer className="border-t border-gray-200 dark:border-slate-800 mt-20 py-8">
-        <div className={CONTAINER_STYLES.centered + ' text-center text-sm text-gray-600 dark:text-gray-400'}>
-          <p>
-            Current alerts from the{' '}
-            <a
-              href="https://www.nps.gov/subjects/developer/index.htm"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-blue-600 dark:text-blue-400 hover:underline"
-            >
-              National Park Service API
-            </a>
-            , tracked and preserved every 15 minutes
-          </p>
-        </div>
-      </footer>
-    </div>
+        <form action="/parks" role="search" className="mt-8">
+          <label htmlFor="park-q" className="sr-only">
+            Find a park
+          </label>
+          <div className="flex gap-2">
+            <input
+              id="park-q"
+              name="q"
+              type="search"
+              list="home-park-names"
+              autoComplete="off"
+              placeholder="Find a park: Yosemite, Acadia, Blue Ridge…"
+              className="block min-h-12 w-full rounded-none border-2 border-rule-strong bg-paper px-3 text-lg text-ink placeholder:text-ink-muted"
+            />
+            <datalist id="home-park-names">
+              {parks.map((p) => (
+                <option key={p.code} value={p.name} />
+              ))}
+            </datalist>
+            <button type="submit" className="min-h-12 bg-ink px-6 font-display text-lg font-bold text-paper">
+              Go
+            </button>
+          </div>
+        </form>
+
+        <section aria-labelledby="changes-heading" className="mt-12">
+          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h2 id="changes-heading" className="text-2xl font-bold">
+              {lastDay.length >= 5 ? 'Last 24 hours' : 'Latest changes'}
+            </h2>
+            <p className="text-sm text-ink-muted tabular">
+              {lastDay.length >= 5 && `${fmt(newCount)} new, ${fmt(lastDay.length - newCount)} edited. `}
+              <Link href="/changes">All changes →</Link>
+            </p>
+          </div>
+          {shown.length === 0 ? <p className="py-6 text-ink-muted">No changes recorded yet.</p> : <ChangeList changes={shown} headingLevel={3} />}
+        </section>
+      </main>
+    </>
   )
+}
+
+/** Changes first seen within the last `ms` milliseconds. */
+function changesSince<T extends { row: { fetched_at: string } }>(changes: T[], ms: number): T[] {
+  const since = Date.now() - ms
+  return changes.filter((c) => new Date(c.row.fetched_at).getTime() >= since)
 }

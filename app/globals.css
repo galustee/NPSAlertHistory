@@ -1,23 +1,156 @@
 @import "tailwindcss";
 
+/*
+ * Landlog design tokens, taken from the Park Service sign standard: a dark
+ * green entrance-sign band, white page, and one solid colour per kind of
+ * notice (red danger, black closure, safety-yellow caution, blue information).
+ * Every category colour is a fill with its own text colour on top.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-  --font-geist-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto",
-    "Oxygen", "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans",
-    "Helvetica Neue", sans-serif;
-  --font-geist-mono: "Menlo", "Monaco", "Courier New", monospace;
+  --paper: #ffffff;
+  --paper-raised: #f3f1ee;
+  --ink: #1a1a18;
+  --ink-muted: #696158;
+  --rule: #cbc4bc;
+  --rule-strong: #1a1a18;
+  --band: #22372b;
+  --band-ink: #ffffff;
+  --link: #1a1a18;
+  --focus: #b45309;
+
+  --cat-closure: #1a1a18;
+  --cat-closure-ink: #ffffff;
+  --cat-danger: #da291c;
+  --cat-danger-ink: #ffffff;
+  --cat-caution: #f2a900;
+  --cat-caution-ink: #1a1a18;
+  --cat-info: #004b87;
+  --cat-info-ink: #ffffff;
+  --cat-other: #696158;
+  --cat-other-ink: #ffffff;
+
+  --mark: #fbeeb0;
+
+  --diff-add-bg: #dcefd9;
+  --diff-del-bg: #f7dcd8;
+
+  color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --paper: #191816;
+    --paper-raised: #22211e;
+    --ink: #ecebe7;
+    --ink-muted: #a59f96;
+    --rule: #3b3833;
+    --rule-strong: #ecebe7;
+    --band: #22372b;
+    --band-ink: #ffffff;
+    --link: #ecebe7;
+    --focus: #f0a64a;
+
+    /* Closure flips to a light bar with dark type. */
+    --cat-closure: #ecebe7;
+    --cat-closure-ink: #191816;
+    --cat-info: #2a6fa8;
+    --cat-other: #a59f96;
+    --cat-other-ink: #191816;
+
+    --mark: #4d4214;
+
+    --diff-add-bg: #1f3a26;
+    --diff-del-bg: #4a2320;
+
+    color-scheme: dark;
   }
 }
 
+@theme inline {
+  --color-paper: var(--paper);
+  --color-paper-raised: var(--paper-raised);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-band: var(--band);
+  --color-band-ink: var(--band-ink);
+  --font-sans: var(--font-public-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-source-serif), ui-serif, Georgia, serif;
+  --font-display: var(--font-national-park), var(--font-public-sans), ui-sans-serif, sans-serif;
+}
+
+@layer base {
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-geist-sans);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Every date and time lines up in columns. */
+time,
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Links are underlined unless a component says otherwise (list titles). */
+a {
+  color: var(--link);
+  text-decoration-line: underline;
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* <details> disclosure with a chevron that turns when open. */
+details > summary {
+  list-style: none;
+  cursor: pointer;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+details > summary::before {
+  content: "▸";
+  display: inline-block;
+  width: 1.1em;
+  transition: transform 0.15s;
+}
+details[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+ins.diff-add {
+  background: var(--diff-add-bg);
+  color: inherit;
+  text-decoration: none;
+}
+/* A replaced word reads "old new", not "oldnew". */
+del.diff-del + ins.diff-add {
+  margin-left: 0.25em;
+}
+del.diff-del {
+  background: var(--diff-del-bg);
+  color: inherit;
+}
+
+/* Headings and big numerals in National Park, drawn from NPS trail signs. */
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display);
+}
+
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
 }
