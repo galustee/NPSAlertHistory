@@ -4,13 +4,16 @@ import { CATEGORY_ORDER } from '@/lib/categories'
 import { CATEGORY_NAMES } from '@/lib/filters'
 import { alertPath } from '@/lib/paths'
 import { SITE_URL } from '@/lib/site'
+import { getParkLocations } from '@/lib/park-locations'
+import { parkMapData } from '@/lib/park-map'
 
 export const INSIGHT_FILES = ['new-alerts-by-week', 'longest-posted', 'most-edited', 'busiest-parks'] as const
 export type InsightFile = (typeof INSIGHT_FILES)[number]
 
 export async function getInsights(now: string) {
-  const { alerts, parks } = await getSiteIndex()
+  const [{ alerts, parks }, locations] = await Promise.all([getSiteIndex(), getParkLocations()])
   return {
+    map: locations.size > 0 ? parkMapData(parks, alerts, locations, now) : null,
     weekly: weeklyNew(alerts, now),
     longest: longestRunning(alerts, 10),
     edited: mostEdited(alerts, 10),

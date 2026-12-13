@@ -3,6 +3,7 @@ import Link from 'next/link'
 import TitleBand from '@/app/components/TitleBand'
 import CategoryBadge from '@/app/components/CategoryBadge'
 import WeeklyBars from '@/app/components/WeeklyBars'
+import ParkMap, { type MapPoint } from '@/app/components/ParkMap'
 import { getInsights } from '@/lib/insights-data'
 import { CATEGORY_NAMES } from '@/lib/filters'
 import { alertPath, parkPath } from '@/lib/paths'
@@ -29,7 +30,9 @@ function nowIso() {
 const KEYS = ['closure', 'danger', 'caution', 'info'] as const
 
 export default async function InsightsPage() {
-  const { weekly, longest, edited, busiest } = await getInsights(nowIso())
+  const { map, weekly, longest, edited, busiest } = await getInsights(nowIso())
+  const points: MapPoint[] = (map?.parks ?? []).flatMap((p) => (p.xy ? [[p.code, p.name, p.xy[0], p.xy[1], p.postedNow, p.newByMonth] as MapPoint] : []))
+  const offMap = (map?.parks ?? []).filter((p) => !p.xy && p.postedNow > 0)
   const max = Math.max(1, ...KEYS.flatMap((k) => weekly.counts[k]))
 
   return (
@@ -85,6 +88,29 @@ export default async function InsightsPage() {
             </div>
           </details>
         </section>
+
+        {map && (
+          <section aria-labelledby="map-heading" className="mt-14">
+            <div className="mb-3 border-b-2 border-rule-strong pb-2">
+              <h2 id="map-heading" className="text-2xl font-bold">
+                By park
+              </h2>
+            </div>
+            <ParkMap points={points} months={map.months} />
+            {offMap.length > 0 && (
+              <p className="mt-4 text-sm text-ink-muted">
+                Not on the map:{' '}
+                {offMap.map((p, i) => (
+                  <span key={p.code}>
+                    {i > 0 && ', '}
+                    <Link href={parkPath(p.code)}>{p.name}</Link> ({p.postedNow} posted now)
+                  </span>
+                ))}
+                .
+              </p>
+            )}
+          </section>
+        )}
 
         <div className="mt-14 grid gap-12 lg:grid-cols-2">
           <section aria-labelledby="longest-heading">
