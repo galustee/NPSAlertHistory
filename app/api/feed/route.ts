@@ -1,12 +1,12 @@
 import { supabase } from '@/lib/supabase'
 import { ALERT_ROWS, ERA2 } from '@/lib/data-model'
 import { NextResponse } from 'next/server'
+import { parsePaging, safeExternalUrl } from '@/lib/validation'
 
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url)
-    const limit = parseInt(searchParams.get('limit') || '50')
-    const offset = parseInt(searchParams.get('offset') || '0')
+    const { limit, offset } = parsePaging(searchParams)
 
     // Get recent alert activity (when alerts were updated by NPS)
     // The era 2 view carries the park columns inline; the legacy table embeds parks.
@@ -46,6 +46,7 @@ export async function GET(request: Request) {
     }
     const activityFeed = ((recentAlerts ?? []) as unknown as Row[]).map(alert => ({
       ...alert,
+      url: safeExternalUrl(alert.url as string | null),
       park: ERA2
         ? { park_code: alert.park_code, name: alert.park_name, designation: alert.park_designation }
         : alert.parks,

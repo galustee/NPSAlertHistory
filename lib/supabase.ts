@@ -1,6 +1,8 @@
 import { createClient } from '@supabase/supabase-js'
+import { env } from './env'
 
-export const supabase = createClient(
-  process.env.SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_KEY!
-)
+// Server-only client. The service key bypasses row level security, so this
+// module must never be imported from a client component.
+export const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY, {
+  auth: { persistSession: false },
+})

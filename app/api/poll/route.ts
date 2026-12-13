@@ -6,6 +6,7 @@ import { fetchAllRows } from '@/lib/supabase-paging'
 import { ERA2 } from '@/lib/data-model'
 import { runPoll } from '@/lib/poller'
 import { supabasePollStore } from '@/lib/poll-store-supabase'
+import { isAuthorizedCron, pingHealthcheck } from '@/lib/cron-auth'
 
 // Skip deactivation when the feed is much smaller than the set we believe is
 // live. A sudden drop is far more likely to be an NPS outage than a mass removal.
@@ -49,15 +50,25 @@ function getParkDesignation(parkCode: string): string | null {
   return designation
 }
 
+// GET stays for the existing schedulers (pg_cron, GitHub Actions); POST is preferred.
 export async function GET(req: Request) {
+  return handlePoll(req)
+}
+
+export async function POST(req: Request) {
+  return handlePoll(req)
+}
+
+async function handlePoll(req: Request) {
   // Verify this is a request from one of our schedulers
-  const authHeader = req.headers.get('authorization')
-  if (!process.env.CRON_SECRET || authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!isAuthorizedCron(req.headers.get('authorization'))) {
     return Response.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  if (ERA2) return era2Poll(req)
-  return legacyPoll()
+  const res = ERA2 ? await era2Poll(req) : await legacyPoll()
+  // A skipped run (another in progress) is healthy; only errors count as failures.
+  await pingHealthcheck(res.ok ? 'success' : 'fail')
+  return res
 }
 
 const TRIGGERS = new Set(['pg_cron', 'github_actions', 'cloud_scheduler', 'manual'])
@@ -78,7 +89,8 @@ async function era2Poll(req: Request) {
   )
   if (result.status === 'failed') {
     console.error('Polling error:', result.error)
-    return Response.json({ ok: false, ...result }, { status: 500 })
+    // Details stay in the logs and poll_runs; the caller gets a generic body.
+    return Response.json({ ok: false, status: 'failed', runId: result.runId }, { status: 500 })
   }
   return Response.json({ ok: true, ...result })
 }
@@ -266,7 +278,7 @@ async function legacyPoll() {
   } catch (err) {
     console.error('Polling error:', err)
     return Response.json(
-      { error: 'Polling failed', details: String(err) },
+      { error: 'Polling failed' },
       { status: 500 }
     )
   }
