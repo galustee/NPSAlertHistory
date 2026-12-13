@@ -1,226 +1,87 @@
-'use client'
-
-import { useState, useEffect } from 'react'
+import type { Metadata } from 'next'
 import Link from 'next/link'
-import { AlertCircle, Clock, TrendingUp, TrendingDown, MapPin } from 'lucide-react'
-import { BG_GRADIENT, CONTAINER_STYLES, CARD_STYLES, API_ENDPOINTS, FEED_CATEGORY_COLORS, FEED_TIMELINE_STYLES } from '@/lib/constants'
-import Header from '@/app/components/Header'
+import TitleBand from '@/app/components/TitleBand'
+import CategoryBadge from '@/app/components/CategoryBadge'
+import { getRecentChanges, type ChangeWithPark } from '@/lib/queries'
+import { dayKey, formatClock, formatDayKey, zoneLabel } from '@/lib/time'
 
-interface Alert {
-  id: string
-  nps_alert_id: string
-  title: string
-  description: string
-  category: string
-  url: string | null
-  last_updated_by_nps: string
-  fetched_at: string
-  is_active: boolean
-  park: {
-    park_code: string
-    name: string
-    designation: string
-  }
+export const revalidate = 300
+
+export const metadata: Metadata = {
+  title: 'Recent changes to park alerts · Landlog',
+  description: 'New and edited National Park Service alerts across every park, as Landlog recorded them.',
 }
 
-interface ActivityGroup {
-  date: string
-  displayDate: string
-  alerts: Alert[]
-}
+export default async function FeedPage() {
+  const changes = await getRecentChanges(100)
 
-export default function FeedPage() {
-  const [alerts, setAlerts] = useState<Alert[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    const fetchFeed = async () => {
-      try {
-        const response = await fetch('/api/feed?limit=100')
-        if (!response.ok) throw new Error('Failed to fetch feed')
-        const data = await response.json()
-        setAlerts(data.alerts)
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Unknown error')
-      } finally {
-        setLoading(false)
-      }
-    }
-    fetchFeed()
-  }, [])
-
-  // Group alerts by date
-  const groupedAlerts: ActivityGroup[] = alerts.reduce((groups: ActivityGroup[], alert) => {
-    const date = new Date(alert.fetched_at).toLocaleDateString()
-    const displayDate = formatDisplayDate(alert.fetched_at)
-    
-    let group = groups.find(g => g.date === date)
-    if (!group) {
-      group = { date, displayDate, alerts: [] }
-      groups.push(group)
-    }
-    group.alerts.push(alert)
-    return groups
-  }, [])
-
-  function formatDisplayDate(dateString: string): string {
-    const date = new Date(dateString)
-    const today = new Date()
-    const yesterday = new Date(today)
-    yesterday.setDate(yesterday.getDate() - 1)
-
-    if (date.toDateString() === today.toDateString()) {
-      return 'Today'
-    } else if (date.toDateString() === yesterday.toDateString()) {
-      return 'Yesterday'
-    } else {
-      return date.toLocaleDateString('en-US', { 
-        weekday: 'long',
-        month: 'long', 
-        day: 'numeric',
-        year: date.getFullYear() !== today.getFullYear() ? 'numeric' : undefined
-      })
-    }
-  }
-
-  function formatTime(dateString: string): string {
-    return new Date(dateString).toLocaleTimeString('en-US', {
-      hour: 'numeric',
-      minute: '2-digit',
-    })
+  const days: { key: string; items: ChangeWithPark[] }[] = []
+  for (const c of changes) {
+    const key = dayKey(c.row.fetched_at)
+    const last = days[days.length - 1]
+    if (last?.key === key) last.items.push(c)
+    else days.push({ key, items: [c] })
   }
 
   return (
-    <div className={BG_GRADIENT + ' min-h-screen'}>
-      {/* Header */}
-      <Header subtitle="Alert Activity Feed" showActivityFeedLink={false} />
+    <>
+      <TitleBand title="Recent changes">
+        <p>
+          New alerts and edits to existing ones, across every park, newest first. Re-dated copies with identical
+          wording are left out. Times are when Landlog first saw the change.
+        </p>
+      </TitleBand>
 
-      {/* Main Content */}
-      <div className={CONTAINER_STYLES.centered + ' py-12'}>
-        <div className="mb-8">
-          <h2 className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white mb-3">
-            Alert Activity Feed
-          </h2>
-          <p className="text-lg text-gray-600 dark:text-gray-300">
-            Recent alert updates and changes across all national parks
-          </p>
-        </div>
-
-        {/* Timeline */}
-        {loading ? (
-          <div className="text-center py-12">
-            <p className="text-gray-600 dark:text-gray-400">Loading activity feed...</p>
-          </div>
-        ) : error ? (
-          <div className="text-center py-12">
-            <AlertCircle className="w-12 h-12 text-red-400 mx-auto mb-4" />
-            <p className="text-gray-600 dark:text-gray-400">Error: {error}</p>
-          </div>
-        ) : groupedAlerts.length === 0 ? (
-          <div className="text-center py-12">
-            <AlertCircle className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-            <p className="text-gray-600 dark:text-gray-400">No recent activity</p>
-          </div>
-        ) : (
-          <div className="space-y-8">
-            {groupedAlerts.map((group, groupIndex) => (
-              <div key={group.date} className="relative">
-                {/* Date header */}
-                <div className={FEED_TIMELINE_STYLES.dateHeader}>
-                  <div className={FEED_TIMELINE_STYLES.dateHeaderContent}>
-                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-                      <Clock className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-                      {group.displayDate}
-                      <span className="text-sm font-normal text-gray-500 dark:text-gray-400">
-                        ({group.alerts.length} {group.alerts.length === 1 ? 'update' : 'updates'})
+      <main id="main" className="mx-auto max-w-5xl px-5 py-10 sm:px-8">
+        {days.length === 0 && <p className="text-ink-muted">No changes recorded yet.</p>}
+        {days.map((day) => (
+          <section key={day.key} aria-labelledby={`day-${day.key}`} className="mb-10">
+            <h2
+              id={`day-${day.key}`}
+              className="sticky top-0 z-10 flex items-baseline justify-between border-b-2 border-rule-strong bg-paper py-2 text-lg font-bold"
+            >
+              <span>{formatDayKey(day.key)}</span>
+              <span className="text-sm font-normal text-ink-muted tabular">
+                {day.items.length} {day.items.length === 1 ? 'change' : 'changes'}
+              </span>
+            </h2>
+            <ol>
+              {day.items.map((c) => (
+                <li key={c.row.id} className="grid grid-cols-[5rem_1fr] gap-x-4 border-b border-rule py-3 sm:grid-cols-[7rem_1fr]">
+                  <time
+                    dateTime={new Date(c.row.fetched_at).toISOString()}
+                    className="pt-0.5 text-sm text-ink-muted tabular"
+                    title="When Landlog first saw this change"
+                  >
+                    {formatClock(c.row.fetched_at)}{' '}
+                    <span className="text-xs">{zoneLabel(c.row.fetched_at)}</span>
+                  </time>
+                  <div className="min-w-0">
+                    <div className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                      <span className="font-semibold uppercase tracking-wide text-xs text-ink">
+                        {c.kind === 'posted' ? 'Posted' : 'Edited'}
                       </span>
-                    </h3>
+                      <CategoryBadge category={c.row.category} />
+                      <Link href={`/parks/${c.park.code}`} className="text-ink-muted">
+                        {c.park.name}
+                      </Link>
+                    </div>
+                    <Link
+                      href={`/parks/${c.park.code}?alertId=${encodeURIComponent(c.row.nps_alert_id)}#alert-${c.row.nps_alert_id}`}
+                      className="font-semibold no-underline hover:underline"
+                    >
+                      {c.row.title}
+                    </Link>
+                    {c.row.description && (
+                      <p className="mt-1 line-clamp-2 max-w-3xl font-serif text-ink-muted">{c.row.description}</p>
+                    )}
                   </div>
-                </div>
-
-                {/* Timeline */}
-                <div className="relative">
-                  {/* Vertical line */}
-                  <div className={FEED_TIMELINE_STYLES.verticalLine}></div>
-
-                  {/* Alert items */}
-                  <div className={FEED_TIMELINE_STYLES.alertItemContainer}>
-                    {group.alerts.map((alert) => (
-                      <div key={alert.id} className={FEED_TIMELINE_STYLES.cardContainer}>
-                        {/* Timeline dot */}
-                        <div className={`${FEED_TIMELINE_STYLES.dotBase} ${
-                          alert.is_active 
-                            ? FEED_TIMELINE_STYLES.dotActive
-                            : FEED_TIMELINE_STYLES.dotInactive
-                        }`}>
-                          {alert.is_active ? (
-                            <TrendingUp className="w-3 h-3 text-white" />
-                          ) : (
-                            <TrendingDown className="w-3 h-3 text-white" />
-                          )}
-                        </div>
-
-                        {/* Alert card */}
-                        <Link
-                          href={`/parks/${alert.park.park_code}?alertId=${alert.nps_alert_id}`}
-                          className={'group ' + CARD_STYLES.base + ' ' + CARD_STYLES.hover + ' p-4 block'}
-                        >
-                          <div className="flex items-start justify-between gap-4 mb-2">
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center gap-2 mb-1 flex-wrap">
-                                <span className="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">
-                                  {formatTime(alert.fetched_at)}
-                                </span>
-                                {alert.category && (
-                                  <span className={`text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0 ${
-                                    FEED_CATEGORY_COLORS[alert.category] || 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200'
-                                  }`}>
-                                    {alert.category}
-                                  </span>
-                                )}
-                                {!alert.is_active && (
-                                  <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400 flex-shrink-0">
-                                    Resolved
-                                  </span>
-                                )}
-                              </div>
-                              <h4 className="font-semibold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors break-words">
-                                {alert.title}
-                              </h4>
-                              <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                                {alert.park.name}
-                              </p>
-                            </div>
-                            <MapPin className="w-5 h-5 text-blue-600 dark:text-blue-400 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
-                          </div>
-                          
-                          {alert.description && (
-                            <p className="text-sm text-gray-600 dark:text-gray-300 line-clamp-2 mt-2">
-                              {alert.description}
-                            </p>
-                          )}
-                        </Link>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Footer */}
-      <footer className="border-t border-gray-200 dark:border-slate-800 mt-20 py-8">
-        <div className={CONTAINER_STYLES.centered + ' text-center text-sm text-gray-600 dark:text-gray-400'}>
-          <p>
-            <Link href="/" className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 hover:underline transition-colors duration-200 font-medium cursor-pointer">
-              ← Back to Parks
-            </Link>
-          </p>
-        </div>
-      </footer>
-    </div>
+                </li>
+              ))}
+            </ol>
+          </section>
+        ))}
+      </main>
+    </>
   )
 }
