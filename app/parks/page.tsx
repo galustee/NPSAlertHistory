@@ -22,10 +22,7 @@ export default async function ParksPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <TitleBand title="Parks">
-        <p className="tabular">
-          All {parks.length.toLocaleString('en-US')} National Park Service units Landlog follows, from national parks
-          to historic sites and trails.
-        </p>
+        <p className="tabular">{parks.length.toLocaleString('en-US')} National Park Service units</p>
       </TitleBand>
       <main id="main" className="mx-auto max-w-5xl px-5 py-10 sm:px-8">
         <ParkDirectory parks={parks} initialQuery={typeof q === 'string' ? q.slice(0, 80) : ''} />

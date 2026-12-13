@@ -36,9 +36,7 @@ export default async function SearchPage({ searchParams }: Props) {
 
   return (
     <>
-      <TitleBand title="Search">
-        <p>Every wording of every alert Landlog has recorded, including ones NPS has since edited or taken down.</p>
-      </TitleBand>
+      <TitleBand title="Search" />
 
       <main id="main" className="mx-auto max-w-5xl px-5 py-10 sm:px-8">
         <form action="/search" role="search" className="flex max-w-2xl gap-2">
@@ -52,7 +50,7 @@ export default async function SearchPage({ searchParams }: Props) {
             defaultValue={q}
             minLength={2}
             maxLength={100}
-            placeholder="A word or phrase, e.g. rockfall"
+            placeholder="Word or phrase"
             className="block w-full rounded-none border border-rule-strong bg-paper-raised px-3 py-2 text-base text-ink placeholder:text-ink-muted"
           />
           <button type="submit" className="bg-band px-4 py-2 font-semibold text-band-ink">
@@ -60,7 +58,7 @@ export default async function SearchPage({ searchParams }: Props) {
           </button>
         </form>
         <p className="mt-2 text-sm text-ink-muted">
-          Matches the exact phrase, ignoring case. Try{' '}
+          Exact phrase, any version, including removed alerts. Try{' '}
           {EXAMPLES.map((ex, i) => (
             <span key={ex}>
               <Link href={`/search?q=${encodeURIComponent(ex)}`}>{ex}</Link>
@@ -112,7 +110,7 @@ function Result({ hit, q }: { hit: SearchHit; q: string }) {
         </p>
       )}
       <p className="mt-1 text-xs text-ink-muted tabular">
-        {hit.matching > 0 && `${hit.matching} of ${alert.versions.length} wordings mention it · `}
+        {hit.matching > 0 && `${hit.matching} of ${alert.versions.length} versions · `}
         first seen {formatInstantDay(alert.firstSeenAt)}
       </p>
     </li>

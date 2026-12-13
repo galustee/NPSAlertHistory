@@ -4,7 +4,9 @@ import TitleBand from '@/app/components/TitleBand'
 import CategoryBadge from '@/app/components/CategoryBadge'
 import ChangeRow from '@/app/components/ChangeRow'
 import { getRecentChanges, getSiteIndex, type AlertSummary } from '@/lib/queries'
-import { CATEGORY_ORDER, categoryStyle } from '@/lib/categories'
+import { CATEGORY_ORDER } from '@/lib/categories'
+import { CATEGORY_NAMES } from '@/lib/filters'
+import { RECORD_START_DAY } from '@/lib/timeline'
 import { alertPath } from '@/lib/paths'
 import { formatInstantDay } from '@/lib/time'
 
@@ -28,35 +30,26 @@ export default async function Home() {
 
   return (
     <>
-      <TitleBand title="The record of what the parks posted">
-        <p>
-          The National Park Service shows today&rsquo;s alerts. Landlog keeps every one, with each change to its
-          wording, so you can see what was closed, when, and what NPS said about it.
+      <TitleBand title="National Park alerts">
+        <p className="tabular">
+          {active.length.toLocaleString('en-US')} posted now at {parksWithAlerts.toLocaleString('en-US')} parks. Every
+          version recorded since {formatInstantDay(RECORD_START_DAY + 'T17:00:00Z')}.
         </p>
       </TitleBand>
 
       <main id="main" className="mx-auto max-w-5xl px-5 py-10 sm:px-8">
-        <section aria-labelledby="now-heading">
-          <h2 id="now-heading" className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-muted">
-            Posted now across{' '}
-            <span className="tabular">{parksWithAlerts.toLocaleString('en-US')}</span> parks
-          </h2>
-          <dl className="grid grid-cols-2 border-y-2 border-rule-strong sm:grid-cols-4">
-            {CATEGORY_ORDER.map((key) => {
-              const style = categoryStyle(key === 'info' ? 'Information' : key === 'closure' ? 'Park Closure' : key)
-              return (
-                <div key={key} className="py-4 pr-4">
-                  <dt>
-                    <CategoryBadge category={style.label} />
-                  </dt>
-                  <dd className="mt-2 text-3xl font-bold tabular">{activeByCategory[key].toLocaleString('en-US')}</dd>
-                </div>
-              )
-            })}
-          </dl>
-        </section>
+        <ul aria-label="Posted now by category" className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+          {CATEGORY_ORDER.map((key) => (
+            <li key={key} className="flex items-center gap-2">
+              <Link href={`/changes?category=${key}`} className="no-underline">
+                <CategoryBadge category={CATEGORY_NAMES[key as Exclude<typeof key, 'other'>]} />
+              </Link>
+              <span className="tabular">{activeByCategory[key].toLocaleString('en-US')}</span>
+            </li>
+          ))}
+        </ul>
 
-        <form action="/parks" className="mt-10 flex max-w-xl gap-2" role="search">
+        <form action="/parks" className="mt-8 flex max-w-xl gap-2" role="search">
           <label htmlFor="park-q" className="sr-only">
             Find a park
           </label>
@@ -64,7 +57,7 @@ export default async function Home() {
             id="park-q"
             name="q"
             type="search"
-            placeholder="Find a park, e.g. Yosemite"
+            placeholder="Park name"
             className="block w-full rounded-none border border-rule-strong bg-paper-raised px-3 py-2 text-base text-ink placeholder:text-ink-muted"
           />
           <button type="submit" className="bg-band px-4 py-2 font-semibold text-band-ink">
@@ -76,10 +69,10 @@ export default async function Home() {
           <section aria-labelledby="changes-heading">
             <div className="mb-1 flex items-baseline justify-between gap-4 border-b-2 border-rule-strong pb-2">
               <h2 id="changes-heading" className="text-2xl font-bold">
-                {lastDay.length >= 5 ? 'Changed in the last 24 hours' : 'Latest changes'}
+                {lastDay.length >= 5 ? 'Last 24 hours' : 'Latest changes'}
               </h2>
               <Link href="/changes" className="shrink-0 text-sm font-semibold">
-                All changes
+                All
               </Link>
             </div>
             {shown.length === 0 ? (
@@ -95,7 +88,7 @@ export default async function Home() {
 
           <aside aria-labelledby="notable-heading">
             <h2 id="notable-heading" className="mb-1 border-b-2 border-rule-strong pb-2 text-2xl font-bold">
-              Worth a look
+              Of note
             </h2>
             <ul>
               {notable.map(({ label, alert, detail }) => (
@@ -112,7 +105,7 @@ export default async function Home() {
             </ul>
             <p className="mt-4 text-sm">
               <Link href="/parks" className="font-semibold">
-                Browse all {parks.length.toLocaleString('en-US')} park units
+                All {parks.length.toLocaleString('en-US')} parks
               </Link>
             </p>
           </aside>
@@ -137,12 +130,12 @@ function pickNotable(active: AlertSummary[]) {
     out.push({ label, alert, detail: detail(alert) })
   }
   take(
-    'Most edited, still posted',
+    'Most edited',
     [...active].sort((a, b) => b.versionCount - a.versionCount)[0],
-    (a) => `${a.versionCount} wordings`
+    (a) => `${a.versionCount} versions`
   )
   take(
-    'Longest running',
+    'Posted longest',
     [...active].sort((a, b) => a.firstSeenAt.localeCompare(b.firstSeenAt))[0],
     (a) => `first seen ${formatInstantDay(a.firstSeenAt)}`
   )

@@ -37,7 +37,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const n = alert.versions.length
   const description =
     excerpt(alert.current.description || alert.current.title) +
-    (n > 1 ? ` Landlog recorded ${n} wordings of this alert.` : '')
+    (n > 1 ? ` ${n} versions recorded.` : '')
   const url = alertPath(park.park_code, alert.npsAlertId)
   return {
     title,
@@ -72,7 +72,7 @@ export default async function AlertPage({ params }: Params) {
         <p className="tabular">
           {alert.isActive ? 'Posted now' : 'No longer posted'}
           {' · '}
-          {total === 1 ? 'one wording' : `${total} wordings`} since {formatInstantDay(alert.firstSeenAt)}
+          {total === 1 ? '1 version' : `${total} versions`} since {formatInstantDay(alert.firstSeenAt)}
         </p>
       </TitleBand>
 
@@ -80,7 +80,7 @@ export default async function AlertPage({ params }: Params) {
         <div className="grid gap-10 lg:grid-cols-[1fr_16rem]">
           <section aria-labelledby="current-heading">
             <h2 id="current-heading" className="mb-3 flex flex-wrap items-center gap-3 border-b-2 border-rule-strong pb-2 text-2xl font-bold">
-              {alert.isActive ? 'Current wording' : 'Last recorded wording'}
+              {alert.isActive ? 'Current text' : 'Last recorded text'}
               <CategoryBadge category={current.category} />
             </h2>
             <p className="whitespace-pre-line font-serif text-lg leading-relaxed">{current.description || current.title}</p>
@@ -97,7 +97,7 @@ export default async function AlertPage({ params }: Params) {
               <Fact label="First seen">
                 <Timestamp kind="seen" value={alert.firstSeenAt} label="" />
               </Fact>
-              <Fact label="Wordings recorded">
+              <Fact label="Versions">
                 <span className="tabular">{total}</span>
               </Fact>
               {npsDates.length > 0 && (
@@ -124,12 +124,10 @@ export default async function AlertPage({ params }: Params) {
 
         <section aria-labelledby="history-heading" className="mt-14">
           <h2 id="history-heading" className="mb-1 text-2xl font-bold">
-            Every wording
+            Versions
           </h2>
-          <p className="mb-4 max-w-3xl text-sm text-ink-muted">
-            Newest first. Each wording shows what changed from the one before it:{' '}
-            <ins className="diff-add">added words</ins> and <del className="diff-del">removed words</del>. Copies that
-            NPS re-dated without changing the text are not listed.
+          <p className="mb-4 text-sm text-ink-muted">
+            Changes from the previous version: <ins className="diff-add">added</ins>, <del className="diff-del">removed</del>.
           </p>
           <ol className="border-t-2 border-rule-strong">
             {versions.map((v, i) => {
@@ -142,7 +140,7 @@ export default async function AlertPage({ params }: Params) {
                 <li key={v.id} id={`v${n}`} className="scroll-mt-6 border-b border-rule py-5">
                   <div className="mb-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-ink-muted">
                     <a href={`#v${n}`} className="font-semibold text-ink no-underline hover:underline">
-                      Wording {n}
+                      Version {n}
                     </a>
                     <Timestamp kind="seen" value={v.seenAt} />
                     {v.npsDate && <Timestamp kind="nps" value={v.npsDate} />}
@@ -153,7 +151,7 @@ export default async function AlertPage({ params }: Params) {
                         <span style={{ color: 'var(--diff-del)' }}>−{stats.removed}</span> words
                       </span>
                     )}
-                    {!prev && <span>First recorded wording</span>}
+                    {!prev && <span>First recorded</span>}
                   </div>
                   {titleDiff && (
                     <p className="mb-1 font-semibold">
@@ -171,19 +169,14 @@ export default async function AlertPage({ params }: Params) {
 
         <section aria-labelledby="cite-heading" className="mt-14 border-t-2 border-rule-strong pt-4">
           <h2 id="cite-heading" className="mb-2 text-lg font-bold">
-            Cite this alert
+            Cite
           </h2>
           <p className="max-w-3xl bg-paper-raised p-4 font-serif text-sm leading-relaxed">
             National Park Service, &ldquo;{current.title},&rdquo; alert for {park.name}, first seen{' '}
             {formatInstantDay(alert.firstSeenAt)}. Recorded by Landlog: {permalink}
           </p>
           <p className="mt-3 max-w-3xl text-sm text-ink-muted">
-            Link to one wording by adding its number, for example{' '}
-            <a href={`#v${total}`} className="break-all">
-              {permalink}#v{total}
-            </a>
-            . First-seen times are when Landlog captured a wording; the change was made at or before then. Early in
-            2026 the collector ran less often, so those times can lag the real change by hours.
+            &ldquo;First seen&rdquo; is when Landlog captured a version. The change was made at or before then.
           </p>
         </section>
       </main>

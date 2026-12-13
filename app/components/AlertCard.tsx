@@ -54,10 +54,10 @@ export default function AlertCard({
           kind="seen"
           value={current.seenAt}
           timeZone={timeZone}
-          label={versions.length > 1 ? 'This wording first seen' : 'First seen'}
+          label={versions.length > 1 ? 'Latest version seen' : 'First seen'}
         />
         {versions.length > 1 && (
-          <Timestamp kind="seen" value={alert.firstSeenAt} timeZone={timeZone} label="Alert first seen" />
+          <Timestamp kind="seen" value={alert.firstSeenAt} timeZone={timeZone} label="First seen" />
         )}
         {sourceUrl && (
           <a href={sourceUrl} rel="noopener noreferrer" className="text-ink">
@@ -66,13 +66,11 @@ export default function AlertCard({
         )}
       </div>
 
-      <p className="mt-3 text-sm font-semibold">
-        <Link href={href}>
-          {versions.length > 1
-            ? `All ${versions.length} wordings and what changed`
-            : 'Permanent link and history'}
-        </Link>
-      </p>
+      {versions.length > 1 && (
+        <p className="mt-2 text-sm">
+          <Link href={href}>{versions.length} versions</Link>
+        </p>
+      )}
     </article>
   )
 }

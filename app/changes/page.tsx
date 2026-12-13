@@ -48,24 +48,18 @@ export default async function ChangesPage({ searchParams }: Props) {
 
   return (
     <>
-      <TitleBand title="Changes" kicker={parkName}>
-        <p>
-          Every alert posted or edited, newest first. Re-dated copies with identical wording are left out. Times are
-          when Landlog first saw the change.
-        </p>
-      </TitleBand>
+      <TitleBand title="Changes" kicker={parkName} />
 
       <main id="main" className="mx-auto max-w-5xl px-5 py-10 sm:px-8">
         <FilterForm filters={filters} types={types} />
 
         <p className="mb-8 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          <span className="text-ink-muted">Follow these changes:</span>
           <a href={`/feeds/changes.xml${feedQuery}`}>RSS</a>
           <a href={`/feeds/changes.json${feedQuery}`}>JSON Feed</a>
           <a href={`/api/v1/changes${feedQuery}`}>API</a>
         </p>
 
-        {days.length === 0 && <p className="border-t-2 border-rule-strong py-6 text-ink-muted">No changes match these filters.</p>}
+        {days.length === 0 && <p className="border-t-2 border-rule-strong py-6 text-ink-muted">No changes.</p>}
         {days.map((day) => (
           <section key={day.key} aria-labelledby={`day-${day.key}`} className="mb-10">
             <h2
