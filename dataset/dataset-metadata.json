@@ -1,0 +1,16 @@
+{
+  "title": "U.S. National Park Service Alert History",
+  "id": "KAGGLE_USERNAME/nps-alert-history",
+  "subtitle": "Every closure, caution and danger alert posted by NPS units since Jan 2026",
+  "description": "See README.md in the files.",
+  "isPrivate": false,
+  "licenses": [{ "name": "CC0-1.0" }],
+  "keywords": ["united states", "travel", "government", "text data", "time series"],
+  "resources": [
+    { "path": "parks.csv", "description": "One row per NPS unit" },
+    { "path": "alerts.csv", "description": "One row per alert" },
+    { "path": "alert_versions.csv", "description": "One row per distinct wording of an alert" },
+    { "path": "alert_events.csv", "description": "Appeared, edited, removed and reappeared events with time windows" },
+    { "path": "poll_runs.csv", "description": "Every collection run, for judging timing precision" }
+  ]
+}
