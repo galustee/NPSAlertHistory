@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase'
+import { ALERT_ROWS } from '@/lib/data-model'
 
 interface Params {
   code: string
@@ -36,7 +37,7 @@ export async function GET(
 
     // Get full alert history for this alert ID
     const { data: history, error: historyError } = await supabase
-      .from('alerts')
+      .from(ALERT_ROWS)
       .select('*')
       .eq('park_id', park.id)
       .eq('nps_alert_id', alertId)

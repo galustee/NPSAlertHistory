@@ -1,4 +1,6 @@
 import { supabase } from '@/lib/supabase'
+import { ALERT_ROWS } from '@/lib/data-model'
+import { fetchAllRows } from '@/lib/supabase-paging'
 
 interface Params {
   code: string
@@ -26,14 +28,17 @@ export async function GET(
     }
 
     // Get current alerts (most recent per alert ID)
-    const { data: alerts, error: alertError } = await supabase
-      .from('alerts')
-      .select('*')
-      .eq('park_id', park.id)
-      .order('nps_alert_id')
-      .order('fetched_at', { ascending: false })
-
-    if (alertError) throw alertError
+    // Paged past Supabase's 1,000-row cap; id is a tiebreaker for stable pages.
+    const alerts = await fetchAllRows<{ nps_alert_id: string; is_active: boolean }>((from, to) =>
+      supabase
+        .from(ALERT_ROWS)
+        .select('*')
+        .eq('park_id', park.id)
+        .order('nps_alert_id')
+        .order('fetched_at', { ascending: false })
+        .order('id')
+        .range(from, to)
+    )
 
     // Group by nps_alert_id and get only the most recent
     const allAlertsMap = new Map()
