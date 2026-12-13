@@ -13,7 +13,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   return [
     { url: `${SITE_URL}/`, changeFrequency: 'hourly', priority: 1 },
-    { url: `${SITE_URL}/feed`, changeFrequency: 'hourly', priority: 0.8 },
+    { url: `${SITE_URL}/changes`, changeFrequency: 'hourly', priority: 0.8 },
     { url: `${SITE_URL}/parks`, changeFrequency: 'daily', priority: 0.8 },
     ...parks
       .filter((park) => parkCodeSchema.safeParse(park.code).success)

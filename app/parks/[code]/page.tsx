@@ -27,7 +27,10 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   return {
     title,
     description,
-    alternates: { canonical: `/parks/${code}` },
+    alternates: {
+      canonical: `/parks/${code}`,
+      types: { 'application/rss+xml': `/feeds/changes.xml?park=${code}` },
+    },
     openGraph: { title, description, url: `/parks/${code}`, type: 'website' },
   }
 }
@@ -49,6 +52,15 @@ export default async function ParkPage({ params }: Params) {
           {'. '}
           <a href={`https://www.nps.gov/${park.park_code}/planyourvisit/conditions.htm`} rel="noopener noreferrer" className="text-band-ink">
             Current conditions on NPS.gov
+          </a>
+        </p>
+        <p className="mt-2 text-sm">
+          <Link href={`/changes?park=${park.park_code}`} className="text-band-ink">
+            Every change at this park
+          </Link>
+          {' · '}
+          <a href={`/feeds/changes.xml?park=${park.park_code}`} className="text-band-ink">
+            RSS
           </a>
         </p>
       </TitleBand>

@@ -78,7 +78,7 @@ export default async function Home() {
               <h2 id="changes-heading" className="text-2xl font-bold">
                 {lastDay.length >= 5 ? 'Changed in the last 24 hours' : 'Latest changes'}
               </h2>
-              <Link href="/feed" className="shrink-0 text-sm font-semibold">
+              <Link href="/changes" className="shrink-0 text-sm font-semibold">
                 All changes
               </Link>
             </div>

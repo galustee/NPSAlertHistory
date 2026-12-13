@@ -13,13 +13,18 @@ import {
   fetchParkByCode,
   fetchParkRows,
   fetchParks,
-  fetchRecentRows,
+  fetchRowsBefore,
+  searchRows,
   fetchRowsForAlerts,
+  type AlertRow,
   type ParkRow,
+  type RowCursor,
 } from '@/lib/alert-rows'
 import { classifyChanges, groupAlerts, type AlertRecord, type Change } from '@/lib/alert-history'
 import { categoryKey, type CategoryKey } from '@/lib/categories'
 import { designationGroup } from '@/lib/designation'
+import { CATEGORY_NAMES, formatCursor, parseCursor, type ChangeFilters } from '@/lib/filters'
+import { dayKey } from '@/lib/time'
 
 const REVALIDATE_SECONDS = 300
 
@@ -156,19 +161,110 @@ export interface ChangeWithPark extends Change {
   park: { code: string; name: string }
 }
 
-/** Recent real changes (new alerts and edits), newest first. */
-export const getRecentChanges = cached(async (limit: number): Promise<ChangeWithPark[]> => {
-  // Over-fetch: identical re-indexed rows are dropped after classification.
-  const recent = await fetchRecentRows(limit * 3)
-  const [history, parks] = await Promise.all([
-    fetchRowsForAlerts([...new Set(recent.map((r) => r.nps_alert_id))]),
-    fetchParks(),
-  ])
+export interface ChangePage {
+  changes: ChangeWithPark[]
+  /** Pass as `before` to get the next page; null when there is no more. */
+  nextBefore: string | null
+}
+
+const PAGE_ROWS = 500
+const MAX_PAGES = 8
+
+function shiftDay(day: string, days: number): string {
+  const d = new Date(day + 'T12:00:00Z')
+  d.setUTCDate(d.getUTCDate() + days)
+  return d.toISOString().slice(0, 10)
+}
+
+/**
+ * Real changes (new alerts and edits), newest first, matching the filters.
+ * Re-indexed copies with identical wording are never counted.
+ */
+export const getChanges = cached(async (filters: ChangeFilters, limit: number): Promise<ChangePage> => {
+  const parks = await fetchParks()
   const parkById = new Map(parks.map((p) => [p.id, p]))
-  return classifyChanges(recent, history)
-    .slice(0, limit)
-    .map((c) => {
-      const p = parkById.get(c.row.park_id)
-      return { ...c, park: { code: p?.park_code ?? '', name: p?.name ?? 'Unknown park' } }
+  const parkId = filters.park ? parks.find((p) => p.park_code === filters.park)?.id : undefined
+  if (filters.park && !parkId) return { changes: [], nextBefore: null }
+  const typeParks = filters.type
+    ? new Set(parks.filter((p) => designationGroup(p.designation) === filters.type).map((p) => p.id))
+    : null
+
+  // Loose database bounds; exact day filtering happens in the display time zone below.
+  const after = filters.from ? shiftDay(filters.from, -1) + 'T00:00:00Z' : undefined
+  let cursor: RowCursor | undefined = filters.before ? parseCursor(filters.before) ?? undefined : undefined
+  if (filters.to) {
+    const upper = shiftDay(filters.to, 2) + 'T00:00:00Z'
+    if (!cursor || upper < cursor.at) cursor = { at: upper }
+  }
+
+  const out: ChangeWithPark[] = []
+  let exhausted = false
+  let last: AlertRow | null = null
+  for (let page = 0; page < MAX_PAGES && out.length < limit; page++) {
+    const rows = await fetchRowsBefore({
+      before: cursor,
+      after,
+      category: filters.category ? CATEGORY_NAMES[filters.category] : undefined,
+      parkId,
+      limit: PAGE_ROWS,
     })
-}, 'recent-changes')
+    if (rows.length < PAGE_ROWS) exhausted = true
+    if (rows.length === 0) break
+    const history = await fetchRowsForAlerts(rows.map((r) => r.nps_alert_id))
+    const changes = classifyChanges(rows, history)
+    let i = 0
+    for (const row of rows) {
+      if (out.length >= limit) break
+      last = row
+      // classifyChanges keeps the input order, so walk both lists together.
+      const c = changes[i]?.row.id === row.id ? changes[i++] : null
+      if (!c) continue
+      const day = dayKey(row.fetched_at)
+      if (filters.from && day < filters.from) continue
+      if (filters.to && day > filters.to) continue
+      if (filters.kind && c.kind !== filters.kind) continue
+      if (typeParks && !typeParks.has(row.park_id)) continue
+      const p = parkById.get(row.park_id)
+      out.push({ ...c, park: { code: p?.park_code ?? '', name: p?.name ?? 'Unknown park' } })
+    }
+    if (exhausted && out.length < limit) {
+      last = null
+      break
+    }
+    if (last) cursor = { at: last.fetched_at, id: last.id }
+  }
+  // Older than the lower date bound means nothing further can match.
+  if (last && filters.from && dayKey(last.fetched_at) < filters.from) last = null
+  return { changes: out, nextBefore: last ? formatCursor(last.fetched_at, last.id) : null }
+}, 'changes')
+
+/** Recent real changes (new alerts and edits), newest first. */
+export async function getRecentChanges(limit: number): Promise<ChangeWithPark[]> {
+  return (await getChanges({}, limit)).changes
+}
+
+export interface SearchHit {
+  parkCode: string
+  parkName: string
+  alert: AlertRecord
+  /** Wordings that contain the phrase, newest first. */
+  matching: number
+}
+
+/** Alerts with any wording that contains the phrase, grouped by alert, newest first. */
+export const searchAlerts = cached(async (phrase: string): Promise<SearchHit[]> => {
+  const rows = await searchRows(phrase)
+  if (rows.length === 0) return []
+  const matchIds = new Set(rows.map((r) => r.id))
+  const [history, parks] = await Promise.all([fetchRowsForAlerts(rows.map((r) => r.nps_alert_id)), fetchParks()])
+  const parkById = new Map(parks.map((p) => [p.id, p]))
+  return groupAlerts(history)
+    .map((alert) => ({
+      parkCode: parkById.get(alert.parkId)?.park_code ?? '',
+      parkName: parkById.get(alert.parkId)?.name ?? 'Unknown park',
+      alert,
+      matching: alert.versions.filter((v) => matchIds.has(v.id)).length,
+    }))
+    .filter((h) => h.parkCode)
+    .sort((a, b) => Number(b.alert.isActive) - Number(a.alert.isActive) || b.alert.current.seenAt.localeCompare(a.alert.current.seenAt))
+}, 'search')

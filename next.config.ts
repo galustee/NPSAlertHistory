@@ -43,6 +43,8 @@ const nextConfig: NextConfig = {
   async redirects() {
     // Old links opened an alert inside the park page; alerts now have their own URL.
     const legacyAlertLinks = [
+      // The activity feed became /changes (U2); query strings carry over.
+      { source: "/feed", destination: "/changes", permanent: true },
       {
         source: "/parks/:code",
         has: [{ type: "query" as const, key: "alertId", value: "(?<alertId>[A-Za-z0-9-]{1,64})" }],
