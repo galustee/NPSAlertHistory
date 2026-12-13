@@ -49,7 +49,7 @@ export default function ParkDirectory({ parks, initialQuery = '' }: { parks: Par
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Park name or code"
-            className="mt-1 block w-full rounded-none border border-rule-strong bg-paper-raised px-3 py-2 text-base text-ink placeholder:text-ink-muted"
+            className="mt-1 block w-full rounded-none border border-rule-strong bg-paper px-3 py-2 text-base text-ink placeholder:text-ink-muted"
           />
         </label>
         <label className="block text-sm font-medium">
@@ -57,7 +57,7 @@ export default function ParkDirectory({ parks, initialQuery = '' }: { parks: Par
           <select
             value={group}
             onChange={(e) => setGroup(e.target.value)}
-            className="mt-1 block w-full rounded-none border border-rule-strong bg-paper-raised px-3 py-2 text-base text-ink"
+            className="mt-1 block w-full rounded-none border border-rule-strong bg-paper px-3 py-2 text-base text-ink"
           >
             <option value="all">All types ({parks.length})</option>
             {groups.map(([g, count]) => (

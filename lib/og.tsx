@@ -16,8 +16,8 @@ export function ogCard({ kicker, title, facts }: { kicker?: string; title: strin
           height: '100%',
           display: 'flex',
           flexDirection: 'column',
-          background: '#121210',
-          color: '#f7f5ef',
+          background: '#22372b',
+          color: '#ffffff',
           padding: '56px 72px',
         }}
       >
@@ -28,20 +28,20 @@ export function ogCard({ kicker, title, facts }: { kicker?: string; title: strin
             fontWeight: 700,
             letterSpacing: 8,
             paddingBottom: 18,
-            borderBottom: '2px solid rgba(247,245,239,0.25)',
+            borderBottom: '2px solid rgba(255,255,255,0.25)',
           }}
         >
           LANDLOG
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', flexGrow: 1, justifyContent: 'center' }}>
           {kicker && (
-            <div style={{ display: 'flex', fontSize: 28, letterSpacing: 3, color: 'rgba(247,245,239,0.7)', marginBottom: 18 }}>
+            <div style={{ display: 'flex', fontSize: 28, letterSpacing: 3, color: 'rgba(255,255,255,0.7)', marginBottom: 18 }}>
               {kicker.toUpperCase()}
             </div>
           )}
           <div style={{ display: 'flex', fontSize: size, fontWeight: 700, lineHeight: 1.08 }}>{clip(title, 140)}</div>
         </div>
-        {facts && <div style={{ display: 'flex', fontSize: 30, color: 'rgba(247,245,239,0.85)' }}>{facts}</div>}
+        {facts && <div style={{ display: 'flex', fontSize: 30, color: 'rgba(255,255,255,0.85)' }}>{facts}</div>}
       </div>
     ),
     OG_SIZE

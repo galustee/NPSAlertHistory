@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import TitleBand from '@/app/components/TitleBand'
-import CategoryBadge from '@/app/components/CategoryBadge'
+import CategoryBadge, { Overbar } from '@/app/components/CategoryBadge'
 import Timestamp from '@/app/components/Timestamp'
 import DiffText from '@/app/components/DiffText'
 import { getAlert } from '@/lib/queries'
@@ -80,30 +80,31 @@ export default async function AlertPage({ params }: Params) {
       </TitleBand>
 
       <main id="main" className="mx-auto max-w-3xl px-5 py-8 sm:px-8">
-        <section aria-labelledby="current-heading">
-          <h2 id="current-heading" className="mb-1 text-2xl font-bold">
-            {alert.isActive ? 'Current text' : 'Last recorded text'}
-          </h2>
-          <p className="mb-3 flex flex-wrap gap-x-2 text-sm text-ink-muted">
-            <CategoryBadge category={current.category} />
-            <span aria-hidden="true">·</span>
-            <Timestamp kind="seen" value={current.seenAt} label={total > 1 ? 'Version seen' : 'First seen'} />
-            {current.npsDate && (
-              <>
-                <span aria-hidden="true">·</span>
-                <Timestamp kind="nps" value={current.npsDate} />
-              </>
-            )}
-            {sourceUrl && (
-              <>
-                <span aria-hidden="true">·</span>
-                <a href={sourceUrl} rel="noopener noreferrer">
-                  Source on NPS.gov
-                </a>
-              </>
-            )}
-          </p>
-          <p className="whitespace-pre-line font-serif text-lg leading-relaxed">{current.description || current.title}</p>
+        <section aria-labelledby="current-heading" className="border border-rule">
+          <Overbar category={current.category}>{alert.isActive ? 'posted now' : 'no longer posted'}</Overbar>
+          <div className="px-5 pb-5 pt-3">
+            <h2 id="current-heading" className="sr-only">
+              {alert.isActive ? 'Current text' : 'Last recorded text'}
+            </h2>
+            <p className="whitespace-pre-line font-serif text-lg leading-relaxed">{current.description || current.title}</p>
+            <p className="mt-4 flex flex-wrap gap-x-2 text-sm text-ink-muted">
+              <Timestamp kind="seen" value={current.seenAt} label={total > 1 ? 'Version seen' : 'First seen'} />
+              {current.npsDate && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <Timestamp kind="nps" value={current.npsDate} />
+                </>
+              )}
+              {sourceUrl && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <a href={sourceUrl} rel="noopener noreferrer">
+                    Source on NPS.gov
+                  </a>
+                </>
+              )}
+            </p>
+          </div>
         </section>
 
         {total > 1 && (

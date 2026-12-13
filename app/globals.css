@@ -1,64 +1,66 @@
 @import "tailwindcss";
 
 /*
- * Landlog design tokens. The site reads as a logbook: ink on paper, a black
- * title band, ruled lists. Colour is reserved for alert categories and diffs,
- * always paired with a label or icon.
+ * Landlog design tokens, taken from the Park Service sign standard: a dark
+ * green entrance-sign band, white page, and one solid colour per kind of
+ * notice (red danger, black closure, safety-yellow caution, blue information).
+ * Every category colour is a fill with its own text colour on top.
  */
 :root {
-  --paper: #fafafa;
-  --paper-raised: #ffffff;
-  --ink: #1a1a1a;
-  --ink-muted: #595959;
-  --rule: #dcdcdc;
-  --rule-strong: #1a1a1a;
-  --band: #161616;
-  --band-ink: #fafafa;
-  --link: #1a1a1a;
+  --paper: #ffffff;
+  --paper-raised: #f3f1ee;
+  --ink: #1a1a18;
+  --ink-muted: #696158;
+  --rule: #cbc4bc;
+  --rule-strong: #1a1a18;
+  --band: #22372b;
+  --band-ink: #ffffff;
+  --link: #1a1a18;
   --focus: #b45309;
 
-  /* Closed is a state, not a warning: closures are ink. Danger is the only red. */
-  --cat-closure: #1a1a1a;
-  --cat-danger: #b42318;
-  --cat-caution: #8a5a00;
-  --cat-info: #24507a;
-  --cat-other: #595959;
+  --cat-closure: #1a1a18;
+  --cat-closure-ink: #ffffff;
+  --cat-danger: #da291c;
+  --cat-danger-ink: #ffffff;
+  --cat-caution: #f2a900;
+  --cat-caution-ink: #1a1a18;
+  --cat-info: #004b87;
+  --cat-info-ink: #ffffff;
+  --cat-other: #696158;
+  --cat-other-ink: #ffffff;
 
   --mark: #fbeeb0;
 
-  --diff-add: #1f6b3a;
-  --diff-add-bg: #dcefe0;
-  --diff-del: #8f1d1d;
-  --diff-del-bg: #f6e1de;
+  --diff-add-bg: #dcefd9;
+  --diff-del-bg: #f7dcd8;
 
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #1a1916;
-    --paper-raised: #22211d;
-    --ink: #ece8df;
-    --ink-muted: #a8a397;
-    --rule: #3a3832;
-    --rule-strong: #ece8df;
-    --band: #0b0b0a;
-    --band-ink: #ece8df;
-    --link: #ece8df;
+    --paper: #191816;
+    --paper-raised: #22211e;
+    --ink: #ecebe7;
+    --ink-muted: #a59f96;
+    --rule: #3b3833;
+    --rule-strong: #ecebe7;
+    --band: #22372b;
+    --band-ink: #ffffff;
+    --link: #ecebe7;
     --focus: #f0a64a;
 
-    --cat-closure: #ece8df;
-    --cat-danger: #f28b82;
-    --cat-caution: #e3c06a;
-    --cat-info: #9cc2e8;
-    --cat-other: #a8a397;
+    /* Closure flips to a light bar with dark type. */
+    --cat-closure: #ecebe7;
+    --cat-closure-ink: #191816;
+    --cat-info: #2a6fa8;
+    --cat-other: #a59f96;
+    --cat-other-ink: #191816;
 
     --mark: #4d4214;
 
-    --diff-add: #8fd3a2;
-    --diff-add-bg: #1b3323;
-    --diff-del: #f19a8f;
-    --diff-del-bg: #3b1f1c;
+    --diff-add-bg: #1f3a26;
+    --diff-del-bg: #4a2320;
 
     color-scheme: dark;
   }
@@ -75,6 +77,7 @@
   --color-band-ink: var(--band-ink);
   --font-sans: var(--font-public-sans), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-source-serif), ui-serif, Georgia, serif;
+  --font-display: var(--font-national-park), var(--font-public-sans), ui-sans-serif, sans-serif;
 }
 
 @layer base {
@@ -124,7 +127,7 @@ details[open] > summary::before {
 
 ins.diff-add {
   background: var(--diff-add-bg);
-  color: var(--diff-add);
+  color: inherit;
   text-decoration: none;
 }
 /* A replaced word reads "old new", not "oldnew". */
@@ -133,7 +136,15 @@ del.diff-del + ins.diff-add {
 }
 del.diff-del {
   background: var(--diff-del-bg);
-  color: var(--diff-del);
+  color: inherit;
+}
+
+/* Headings and big numerals in National Park, drawn from NPS trail signs. */
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display);
 }
 
 }

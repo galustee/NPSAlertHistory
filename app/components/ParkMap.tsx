@@ -67,7 +67,7 @@ export default function ParkMap({ points }: { points: MapPoint[] }) {
         </svg>
         {hovered && (
           <div
-            className={`pointer-events-none absolute z-10 -translate-y-full whitespace-nowrap border border-rule-strong bg-paper-raised px-2 py-1 text-sm shadow-sm ${
+            className={`pointer-events-none absolute z-10 -translate-y-full whitespace-nowrap border border-rule-strong bg-paper px-2 py-1 text-sm shadow-sm ${
               hovered[2] < W * 0.2 ? '-translate-x-4' : hovered[2] > W * 0.8 ? '-translate-x-[calc(100%-1rem)]' : '-translate-x-1/2'
             }`}
             style={{ left: `${(hovered[2] / W) * 100}%`, top: `calc(${(hovered[3] / H) * 100}% - 14px)` }}

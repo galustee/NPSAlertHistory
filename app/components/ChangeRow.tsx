@@ -16,17 +16,14 @@ export default function ChangeRow({ change: c, showPark = true }: { change: Chan
   return (
     <li className="border-b border-rule py-3">
       <p className="flex flex-wrap items-center gap-x-2 text-sm text-ink-muted">
-        <span className="font-semibold text-ink">{c.kind === 'posted' ? 'New' : 'Edited'}</span>
-        <span aria-hidden="true">·</span>
         <CategoryBadge category={c.row.category} />
         {showPark && (
-          <>
-            <span aria-hidden="true">·</span>
-            <Link href={`/parks/${c.park.code}`} className="text-ink-muted">
-              {c.park.name}
-            </Link>
-          </>
+          <Link href={`/parks/${c.park.code}`} className="text-ink-muted">
+            {c.park.name}
+          </Link>
         )}
+        {showPark && <span aria-hidden="true">·</span>}
+        <span>{c.kind === 'posted' ? 'new' : 'edited'}</span>
         {stats && (stats.added > 0 || stats.removed > 0) && (
           <>
             <span aria-hidden="true">·</span>
@@ -36,7 +33,7 @@ export default function ChangeRow({ change: c, showPark = true }: { change: Chan
           </>
         )}
       </p>
-      <Link href={alertPath(c.park.code, c.row.nps_alert_id)} className="mt-1 block font-semibold leading-snug no-underline hover:underline">
+      <Link href={alertPath(c.park.code, c.row.nps_alert_id)} className="mt-1.5 block font-display text-lg font-semibold leading-snug no-underline hover:underline">
         {c.row.title}
       </Link>
       {titleChanged && c.previous && (
@@ -45,11 +42,11 @@ export default function ChangeRow({ change: c, showPark = true }: { change: Chan
         </p>
       )}
       {edit && stats && (stats.added > 0 || stats.removed > 0) ? (
-        <p className="mt-1 max-w-3xl font-serif leading-relaxed text-ink">
+        <p className="mt-1 max-w-3xl leading-relaxed text-ink">
           <DiffText segments={diffExcerpt(edit)} />
         </p>
       ) : (
-        c.row.description && <p className="mt-1 line-clamp-3 max-w-3xl font-serif leading-relaxed text-ink">{c.row.description}</p>
+        c.row.description && <p className="mt-1 line-clamp-3 max-w-3xl leading-relaxed text-ink">{c.row.description}</p>
       )}
     </li>
   )

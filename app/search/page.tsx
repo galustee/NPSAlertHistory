@@ -59,9 +59,9 @@ export default async function SearchPage({ searchParams }: Props) {
             minLength={2}
             maxLength={100}
             placeholder="Word or phrase"
-            className="block min-h-11 w-full rounded-none border-2 border-rule-strong bg-paper-raised px-3 text-base text-ink placeholder:text-ink-muted"
+            className="block min-h-11 w-full rounded-none border-2 border-rule-strong bg-paper px-3 text-base text-ink placeholder:text-ink-muted"
           />
-          <button type="submit" className="min-h-11 bg-band px-4 font-semibold text-band-ink">
+          <button type="submit" className="min-h-11 bg-ink px-4 font-semibold text-paper">
             Search
           </button>
         </form>
@@ -109,18 +109,17 @@ function Result({ hit, q }: { hit: SearchHit; q: string }) {
     <li className="border-b border-rule py-4">
       <p className="mb-1 flex flex-wrap items-center gap-x-2 text-sm text-ink-muted">
         <CategoryBadge category={alert.current.category} />
-        <span aria-hidden="true">·</span>
         <Link href={parkPath(hit.parkCode)} className="text-ink-muted">
           {hit.parkName}
         </Link>
         <span aria-hidden="true">·</span>
         <span>{alert.isActive ? 'Posted now' : 'No longer posted'}</span>
       </p>
-      <Link href={alertPath(hit.parkCode, alert.npsAlertId)} className="font-semibold no-underline hover:underline">
+      <Link href={alertPath(hit.parkCode, alert.npsAlertId)} className="font-display text-lg font-semibold no-underline hover:underline">
         {alert.current.title}
       </Link>
       {parts && (
-        <p className="mt-1 max-w-3xl font-serif text-ink">
+        <p className="mt-1 max-w-3xl text-ink">
           {parts.map((p, i) => (p.match ? <mark key={i} className="bg-[var(--mark)] text-ink">{p.text}</mark> : <span key={i}>{p.text}</span>))}
         </p>
       )}

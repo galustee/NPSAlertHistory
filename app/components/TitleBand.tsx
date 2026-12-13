@@ -53,7 +53,7 @@ export default function TitleBand({
 function SiteNav() {
   return (
     <nav aria-label="Main" className="flex flex-col border-b border-white/20 text-sm sm:flex-row sm:items-center sm:justify-between sm:py-2">
-      <Link href="/" className="py-3 font-bold uppercase tracking-[0.2em] text-band-ink no-underline sm:py-1.5">
+      <Link href="/" className="py-3 font-display text-xl font-bold uppercase tracking-[0.06em] text-band-ink no-underline sm:py-1.5">
         Landlog
       </Link>
       <NavLinks />

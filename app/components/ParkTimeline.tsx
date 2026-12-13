@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import type { AlertRecord } from '@/lib/alert-history'
-import { CATEGORY_ORDER, categoryKey, categoryStyle, type CategoryKey } from '@/lib/categories'
+import { CATEGORY_ORDER, categoryKey, type CategoryKey } from '@/lib/categories'
+import CategoryBadge from '@/app/components/CategoryBadge'
 import { titleStem } from '@/lib/insights'
 import { alertPath } from '@/lib/paths'
 import { formatInstantDay } from '@/lib/time'
@@ -84,11 +85,8 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
 
       {groups.map((g) => (
         <section key={g.key} aria-label={GROUP_LABEL[g.key]}>
-          <h3 className="mt-3 flex items-center gap-1.5 text-sm font-semibold" style={{ color: `var(--cat-${g.key})` }}>
-            <span aria-hidden="true" className="text-[0.75em]">
-              {categoryStyle(g.key === 'info' ? 'Information' : g.key === 'closure' ? 'Park Closure' : g.key).glyph}
-            </span>
-            {GROUP_LABEL[g.key]}
+          <h3 className="mt-4 mb-1 text-sm">
+            <CategoryBadge category={g.key === 'info' ? 'Information' : g.key === 'closure' ? 'Park Closure' : g.key} />
           </h3>
           <ul>
             {g.lanes.map((lane) => {

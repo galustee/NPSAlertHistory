@@ -114,7 +114,7 @@ function ActiveFilters({ filters, parkName }: { filters: ChangeFilters; parkName
 }
 
 function FilterForm({ filters, types, parks, parkName }: { filters: ChangeFilters; types: string[]; parks: ParkSummary[]; parkName?: string }) {
-  const field = 'mt-1 block min-h-11 w-full rounded-none border border-rule-strong bg-paper-raised px-2 py-1.5 text-base text-ink sm:min-h-0'
+  const field = 'mt-1 block min-h-11 w-full rounded-none border border-rule-strong bg-paper px-2 py-1.5 text-base text-ink sm:min-h-0'
   return (
     <form method="get" action="/changes" className="grid gap-3 border-y border-rule py-4 sm:grid-cols-3 lg:grid-cols-6">
       <label className="text-sm font-medium">
@@ -165,7 +165,7 @@ function FilterForm({ filters, types, parks, parkName }: { filters: ChangeFilter
         <input type="date" name="to" defaultValue={filters.to ?? ''} className={field} />
       </label>
       <div className="sm:col-span-3 lg:col-span-6">
-        <button type="submit" className="min-h-11 bg-band px-4 py-2 font-semibold text-band-ink sm:min-h-0">
+        <button type="submit" className="min-h-11 bg-ink px-4 py-2 font-semibold text-paper sm:min-h-0">
           Apply filters
         </button>
       </div>
