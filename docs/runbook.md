@@ -75,7 +75,8 @@ or unexpected writes.
 | Secret | Rotate in | Used by |
 |---|---|---|
 | `SUPABASE_SERVICE_KEY` | Supabase > Project Settings > API Keys | Vercel env, local `.env.local` |
-| `CRON_SECRET` | `openssl rand -hex 32` | Vercel env, GitHub secret `CRON_SECRET`, Supabase Vault `cron_secret` |
+| `CRON_SECRET` | `openssl rand -hex 32` | Vercel env, GitHub secret `CRON_SECRET` |
+| pg_cron poll token | `delete from vault.secrets where name = 'cron_secret';` then rerun `supabase/migrations/20261213000000_schedule_poll_with_pg_cron.sql` (generates a new one) | Supabase Vault `cron_secret`, checked by `check_poll_token()`; separate from `CRON_SECRET` |
 | `NPS_API_KEY` | nps.gov developer site | Vercel env, local `.env.local` |
 | `BACKUP_DATABASE_URL` | Supabase > Database > reset password | GitHub secret |
 
