@@ -6,7 +6,7 @@ import { fetchAllRows } from '@/lib/supabase-paging'
 import { ERA2 } from '@/lib/data-model'
 import { runPoll } from '@/lib/poller'
 import { supabasePollStore } from '@/lib/poll-store-supabase'
-import { isAuthorizedCron, pingHealthcheck } from '@/lib/cron-auth'
+import { isAuthorizedPoll, pingHealthcheck } from '@/lib/cron-auth'
 
 // Skip deactivation when the feed is much smaller than the set we believe is
 // live. A sudden drop is far more likely to be an NPS outage than a mass removal.
@@ -61,7 +61,12 @@ export async function POST(req: Request) {
 
 async function handlePoll(req: Request) {
   // Verify this is a request from one of our schedulers
-  if (!isAuthorizedCron(req.headers.get('authorization'))) {
+  const checkDbToken = async (token: string) => {
+    const { data, error } = await supabase.rpc('check_poll_token', { p_token: token })
+    if (error) throw error
+    return data === true
+  }
+  if (!(await isAuthorizedPoll(req.headers.get('authorization'), checkDbToken))) {
     return Response.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
