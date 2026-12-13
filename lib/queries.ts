@@ -1,7 +1,17 @@
 // Server-side data access for pages. Pages call these directly; they never
 // fetch the site's own API routes.
+//
+// Pages render per request (so builds never need the database) and results are
+// held in Next's data cache for five minutes under the 'alerts' tag.
+
+const REVALIDATE_SECONDS = 300
+
+function cached<A extends unknown[], R>(fn: (...args: A) => Promise<R>, key: string) {
+  return cache(unstable_cache(fn, [key], { revalidate: REVALIDATE_SECONDS, tags: ['alerts'] }))
+}
 
 import { cache } from 'react'
+import { unstable_cache } from 'next/cache'
 import {
   fetchAllStatusRows,
   fetchParkByCode,
@@ -23,7 +33,7 @@ export interface ParkSummary {
   lastChangeAt: string | null
 }
 
-export const getParkDirectory = cache(async (): Promise<ParkSummary[]> => {
+export const getParkDirectory = cached(async (): Promise<ParkSummary[]> => {
   const [parks, statusRows] = await Promise.all([fetchParks(), fetchAllStatusRows()])
   const stats = activeAlertsByPark(statusRows)
   return parks
@@ -37,7 +47,7 @@ export const getParkDirectory = cache(async (): Promise<ParkSummary[]> => {
       lastChangeAt: stats.get(p.id)?.lastSeenChange ?? null,
     }))
     .sort((a, b) => a.name.localeCompare(b.name))
-})
+}, 'park-directory')
 
 export interface ParkDetail {
   park: ParkRow
@@ -45,7 +55,7 @@ export interface ParkDetail {
   past: AlertRecord[]
 }
 
-export const getPark = cache(async (code: string): Promise<ParkDetail | null> => {
+export const getPark = cached(async (code: string): Promise<ParkDetail | null> => {
   const park = await fetchParkByCode(code.toLowerCase())
   if (!park) return null
   const records = groupAlerts(await fetchParkRows(park.id))
@@ -55,14 +65,14 @@ export const getPark = cache(async (code: string): Promise<ParkDetail | null> =>
     current: records.filter((r) => r.isActive).sort(newestFirst),
     past: records.filter((r) => !r.isActive).sort(newestFirst),
   }
-})
+}, 'park')
 
 export interface ChangeWithPark extends Change {
   park: { code: string; name: string }
 }
 
 /** Recent real changes (new alerts and edits), newest first. */
-export const getRecentChanges = cache(async (limit = 100): Promise<ChangeWithPark[]> => {
+export const getRecentChanges = cached(async (limit: number): Promise<ChangeWithPark[]> => {
   // Over-fetch: identical re-indexed rows are dropped after classification.
   const recent = await fetchRecentRows(limit * 3)
   const [history, parks] = await Promise.all([
@@ -76,4 +86,4 @@ export const getRecentChanges = cache(async (limit = 100): Promise<ChangeWithPar
       const p = parkById.get(c.row.park_id)
       return { ...c, park: { code: p?.park_code ?? '', name: p?.name ?? 'Unknown park' } }
     })
-})
+}, 'recent-changes')

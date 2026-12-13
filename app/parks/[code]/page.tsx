@@ -4,24 +4,36 @@ import TitleBand from '@/app/components/TitleBand'
 import AlertCard from '@/app/components/AlertCard'
 import OpenAlertFromQuery from '@/app/components/OpenAlertFromQuery'
 import { getPark } from '@/lib/queries'
+import { parkCodeSchema } from '@/lib/validation'
 
-export const revalidate = 300
+// Rendered per request; data comes from the five-minute cache in lib/queries.ts.
+export const dynamic = 'force-dynamic'
 
 type Params = { params: Promise<{ code: string }> }
 
+async function load(code: string) {
+  if (!parkCodeSchema.safeParse(code).success) return null
+  return getPark(code)
+}
+
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { code } = await params
-  const data = await getPark(code)
-  if (!data) return { title: 'Park not found · Landlog' }
+  const data = await load(code)
+  if (!data) return { title: 'Park not found', robots: { index: false } }
+  const name = data.park.name
+  const title = `${name} alert history`
+  const description = `Every National Park Service alert posted for ${name}: closures, cautions and conditions, with the full history of how each alert changed.`
   return {
-    title: `${data.park.name} alerts and history · Landlog`,
-    description: `${data.current.length} current alerts at ${data.park.name}, and every earlier alert and wording Landlog has recorded.`,
+    title,
+    description,
+    alternates: { canonical: `/parks/${code}` },
+    openGraph: { title, description, url: `/parks/${code}`, type: 'website' },
   }
 }
 
 export default async function ParkPage({ params }: Params) {
   const { code } = await params
-  const data = await getPark(code)
+  const data = await load(code)
   if (!data) notFound()
   const { park, current, past } = data
 

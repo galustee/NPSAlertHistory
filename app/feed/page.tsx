@@ -5,11 +5,17 @@ import CategoryBadge from '@/app/components/CategoryBadge'
 import { getRecentChanges, type ChangeWithPark } from '@/lib/queries'
 import { dayKey, formatClock, formatDayKey, zoneLabel } from '@/lib/time'
 
-export const revalidate = 300
+// Rendered per request; data comes from the five-minute cache in lib/queries.ts.
+export const dynamic = 'force-dynamic'
+
+const title = 'Latest National Park alerts'
+const description = 'New and edited National Park Service alerts across every park, as Landlog recorded them.'
 
 export const metadata: Metadata = {
-  title: 'Recent changes to park alerts · Landlog',
-  description: 'New and edited National Park Service alerts across every park, as Landlog recorded them.',
+  title,
+  description,
+  alternates: { canonical: '/feed' },
+  openGraph: { title, description, url: '/feed', type: 'website' },
 }
 
 export default async function FeedPage() {

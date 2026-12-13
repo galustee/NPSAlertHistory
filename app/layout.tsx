@@ -32,7 +32,6 @@ export const metadata: Metadata = {
   },
   description,
   applicationName: SITE_NAME,
-  alternates: { canonical: "/" },
   openGraph: { siteName: SITE_NAME, type: "website", url: "/", description },
   twitter: { card: "summary" },
 };

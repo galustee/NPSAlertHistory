@@ -1,6 +1,7 @@
 import type { AlertRecord } from '@/lib/alert-history'
 import CategoryBadge from '@/app/components/CategoryBadge'
 import Timestamp from '@/app/components/Timestamp'
+import { safeExternalUrl } from '@/lib/validation'
 
 /**
  * One alert as a ruled entry in a list: category, title, wording, when it
@@ -17,6 +18,7 @@ export default function AlertCard({
 }) {
   const { current, versions } = alert
   const earlier = versions.slice(1)
+  const sourceUrl = safeExternalUrl(current.url)
   const Heading = headingLevel === 2 ? 'h2' : 'h3'
 
   return (
@@ -49,8 +51,8 @@ export default function AlertCard({
         {versions.length > 1 && (
           <Timestamp kind="seen" value={alert.firstSeenAt} timeZone={timeZone} label="Alert first seen" />
         )}
-        {current.url && (
-          <a href={current.url} rel="noopener noreferrer" className="text-ink">
+        {sourceUrl && (
+          <a href={sourceUrl} rel="noopener noreferrer" className="text-ink">
             Source on NPS.gov
           </a>
         )}

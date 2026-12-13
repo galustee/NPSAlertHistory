@@ -1,8 +1,12 @@
+import type { Metadata } from 'next'
 import TitleBand from '@/app/components/TitleBand'
 import ParkDirectory from '@/app/components/ParkDirectory'
 import { getParkDirectory } from '@/lib/queries'
 
-export const revalidate = 300
+// Rendered per request; data comes from the five-minute cache in lib/queries.ts.
+export const dynamic = 'force-dynamic'
+
+export const metadata: Metadata = { alternates: { canonical: '/' } }
 
 export default async function Home() {
   const parks = await getParkDirectory()
