@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase'
 import { ALERT_ROWS } from '@/lib/data-model'
-import { alertIdSchema, parkCodeSchema, safeExternalUrl } from '@/lib/validation'
+import { alertIdSchema, parkCodeSchema, safeExternalUrl, publicCache } from '@/lib/validation'
 
 interface Params {
   code: string
@@ -52,7 +52,7 @@ export async function GET(
     return Response.json({
       alertId,
       history: (history ?? []).map(row => ({ ...row, url: safeExternalUrl(row.url) })),
-    })
+    }, { headers: publicCache(300) })
   } catch (err) {
     console.error('Error fetching alert history:', err)
     return Response.json(

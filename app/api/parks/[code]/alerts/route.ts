@@ -1,7 +1,7 @@
 import { supabase } from '@/lib/supabase'
 import { ALERT_ROWS } from '@/lib/data-model'
 import { fetchAllRows } from '@/lib/supabase-paging'
-import { parkCodeSchema, safeExternalUrl } from '@/lib/validation'
+import { parkCodeSchema, safeExternalUrl, publicCache } from '@/lib/validation'
 
 interface Params {
   code: string
@@ -64,7 +64,7 @@ export async function GET(
       park,
       currentAlerts: activeAlerts,
       inactiveAlerts: inactiveAlerts,
-    })
+    }, { headers: publicCache(300) })
   } catch (err) {
     console.error('Error fetching alerts:', err)
     return Response.json(

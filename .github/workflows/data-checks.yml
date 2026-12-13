@@ -1,0 +1,41 @@
+name: Data checks
+
+# Nightly invariant checks on the era 2 tables (plan 2, D4). A failing run
+# emails the repository owner; each query in supabase/checks.sql must return
+# no rows. Needs the DATABASE_URL secret.
+
+on:
+  schedule:
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Run checks
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then echo "DATABASE_URL secret not set; skipping"; exit 0; fi
+          if [ "$(psql "$DATABASE_URL" -tA -c "select to_regclass('public.alert_versions') is not null")" != "t" ]; then
+            echo "Era 2 tables not created yet; skipping"; exit 0
+          fi
+          failed=0
+          i=0
+          # Split on ';' at line end, one query per check.
+          python3 - <<'PY' > /tmp/checks.list
+          import re
+          sql = open('supabase/checks.sql').read()
+          for s in re.split(r';\s*\n', sql):
+              if re.search(r'\bselect\b', s, re.I):
+                  lines = [l for l in s.splitlines() if not l.strip().startswith('--')]
+                  print(' '.join(l.strip() for l in lines) + ';')
+          PY
+          while IFS= read -r q; do
+            i=$((i + 1))
+            n=$(psql "$DATABASE_URL" -tA -v ON_ERROR_STOP=1 -c "select count(*) from ($(echo "$q" | sed 's/;$//')) t")
+            if [ "$n" != "0" ]; then echo "::error::check $i returned $n rows: $q"; failed=1; else echo "check $i ok"; fi
+          done < /tmp/checks.list
+          exit $failed
