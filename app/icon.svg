@@ -1,7 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" fill="#1e3328"/>
-  <rect y="28" width="32" height="4" fill="#c5963e"/>
-  <path d="M7 7h4v13h9v4H7V7z" fill="#f7f5f0"/>
-  <rect x="16" y="7" width="9" height="3" fill="#f7f5f0" opacity="0.85"/>
-  <rect x="16" y="12.5" width="7" height="3" fill="#c5963e"/>
+  <style>
+    .blaze { fill: #1e3328; }
+    .rule { fill: #e2b45a; }
+    @media (prefers-color-scheme: dark) {
+      .blaze { fill: #3a6b50; }
+    }
+  </style>
+  <rect class="blaze" x="6" y="2" width="20" height="28"/>
+  <rect class="rule" x="6" y="20" width="20" height="3.5"/>
 </svg>

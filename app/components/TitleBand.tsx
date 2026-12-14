@@ -59,11 +59,9 @@ function SiteNav() {
         href="/"
         className="inline-flex items-center gap-2 py-1 text-[0.95rem] font-semibold tracking-[-0.02em] text-ink no-underline"
       >
-        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0">
-          <rect width="24" height="24" fill="var(--band)" />
-          <path d="M5 5h3v11h8v3H5V5z" fill="var(--band-ink)" />
-          <rect x="11" y="5" width="8" height="2.6" fill="var(--band-ink)" fillOpacity="0.85" />
-          <rect x="11" y="10" width="6" height="2.6" fill="var(--band-accent)" />
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[14px] shrink-0">
+          <rect x="4" y="2" width="16" height="20" fill="var(--chart)" />
+          <rect x="4" y="15" width="16" height="2.6" fill="var(--paper)" />
         </svg>
         <span>Landlog</span>
       </Link>
