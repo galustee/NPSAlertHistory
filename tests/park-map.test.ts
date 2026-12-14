@@ -20,14 +20,30 @@ const alert = (parkCode: string, category: string, isActive = true): AlertSummar
   isActive, firstSeenAt: '2026-02-01T00:00:00Z', latestSeenAt: '2026-02-01T00:00:00Z', versionCount: 1, firstNpsDate: null, editSeenAt: [],
 })
 
-test('parkMapData keeps parks with alerts posted now and their worst category', () => {
+test('parkMapData keeps parks with alerts posted now, normalizes codes, and flags system-wide units', () => {
   const data = parkMapData(
-    [park('yose', 2), park('viis', 1), park('zion', 0)],
-    [alert('yose', 'Information'), alert('yose', 'Danger'), alert('yose', 'Park Closure', false), alert('viis', 'Caution')],
-    new Map([['yose', { lat: 37.85, lon: -119.56 }], ['viis', { lat: 18.34, lon: -64.73 }]])
+    [park('yose', 2), park('viis', 1), park('zion', 0), park('es-es/cham', 1), park('opot', 1)],
+    [
+      alert('yose', 'Information'),
+      alert('yose', 'Danger'),
+      alert('yose', 'Park Closure', false),
+      alert('viis', 'Caution'),
+      alert('es-es/cham', 'Park Closure'),
+      alert('opot', 'Park Closure'),
+    ],
+    new Map([
+      ['yose', { lat: 37.85, lon: -119.56 }],
+      ['viis', { lat: 18.34, lon: -64.73 }],
+      ['cham', { lat: 31.7667, lon: -106.4536 }],
+    ])
   )
-  assert.deepEqual(data.map((p) => [p.code, p.worst, p.xy === null]), [
-    ['yose', 'danger', false],
-    ['viis', 'caution', true],
-  ])
+  assert.deepEqual(
+    data.map((p) => [p.code, p.worst, p.xy === null, Boolean(p.systemWide)]),
+    [
+      ['yose', 'danger', false, false],
+      ['viis', 'caution', true, false],
+      ['cham', 'closure', false, false],
+      ['opot', 'closure', true, true],
+    ]
+  )
 })

@@ -35,18 +35,36 @@ export default async function Home() {
       </TitleBand>
 
       <main id="main" className="mx-auto max-w-5xl px-5 py-8 sm:px-8">
-        <ul aria-label="Posted now by category" className="grid grid-cols-2 border-l border-t border-rule sm:grid-cols-4">
+        <ul aria-label="Posted now by category" className="grid grid-cols-2 border-l border-t border-rule bg-surface sm:grid-cols-4">
           {CATEGORY_ORDER.map((key) => (
             <li key={key} className="border-b border-r border-rule">
-              <Link href={`/changes?category=${key}`} className="flex min-h-14 items-center gap-3 px-4 py-3 no-underline hover:bg-paper-raised">
-                <span aria-hidden="true" className="h-3 w-3 shrink-0" style={{ background: `var(--cat-${key})` }} />
-                <span className="font-display text-3xl font-bold tabular">{fmt(activeByCategory[key])}</span>
-                <span className="text-sm underline">{SHORT[key]}</span>
+              <Link
+                href={`/changes?category=${key}`}
+                className="group relative flex flex-col justify-between gap-1 px-4 pb-3.5 pt-4 no-underline hover:bg-paper-raised/60"
+              >
+                <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1" style={{ background: `var(--cat-${key})` }} />
+                <span className="font-display text-3xl font-bold leading-none tracking-tight tabular sm:text-4xl">
+                  {fmt(activeByCategory[key])}
+                </span>
+                <span className="mt-1 flex items-center gap-1.5 text-sm text-ink-muted group-hover:text-ink">
+                  <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0" style={{ background: `var(--cat-${key})` }} />
+                  <span className="truncate font-medium group-hover:underline">{SHORT[key]}</span>
+                </span>
               </Link>
             </li>
           ))}
         </ul>
-        <p className="mt-1 text-sm text-ink-muted">Posted now, by NPS category.</p>
+        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2 text-sm text-ink-muted">
+          <span>Posted now, by NPS category.</span>
+          <span className="flex flex-wrap gap-x-4 gap-y-1">
+            <Link href="/numbers#map" className="no-underline hover:underline">
+              US park map →
+            </Link>
+            <Link href="/numbers" className="no-underline hover:underline">
+              Seasonal hazards &amp; trends →
+            </Link>
+          </span>
+        </div>
 
         <form action="/parks" role="search" className="mt-8">
           <label htmlFor="park-q" className="sr-only">
@@ -59,28 +77,30 @@ export default async function Home() {
               type="search"
               list="home-park-names"
               autoComplete="off"
-              placeholder="Find a park: Yosemite, Acadia, Blue Ridge…"
-              className="block min-h-12 w-full rounded-none border-2 border-rule-strong bg-paper px-3 text-lg text-ink placeholder:text-ink-muted"
+              placeholder="Find a park (e.g. Yosemite)"
+              className="field-control min-h-12 border-rule-strong text-base sm:text-lg"
             />
             <datalist id="home-park-names">
               {parks.map((p) => (
                 <option key={p.code} value={p.name} />
               ))}
             </datalist>
-            <button type="submit" className="min-h-12 bg-ink px-6 font-display text-lg font-bold text-paper">
+            <button type="submit" className="btn-primary min-h-12 px-6 text-base sm:text-lg">
               Go
             </button>
           </div>
         </form>
 
         <section aria-labelledby="changes-heading" className="mt-12">
-          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <h2 id="changes-heading" className="text-2xl font-bold">
               {lastDay.length >= 5 ? 'Last 24 hours' : 'Latest changes'}
             </h2>
             <p className="text-sm text-ink-muted tabular">
-              {lastDay.length >= 5 && `${fmt(newCount)} new, ${fmt(lastDay.length - newCount)} edited. `}
-              <Link href="/changes">All changes →</Link>
+              {lastDay.length >= 5 && `${fmt(newCount)} new, ${fmt(lastDay.length - newCount)} edited · `}
+              <Link href="/changes" className="font-medium text-ink no-underline hover:underline">
+                All changes →
+              </Link>
             </p>
           </div>
           {shown.length === 0 ? <p className="py-6 text-ink-muted">No changes recorded yet.</p> : <ChangeList changes={shown} headingLevel={3} />}

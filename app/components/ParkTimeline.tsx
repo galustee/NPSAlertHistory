@@ -67,10 +67,10 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
   const all = [...lanes.values()].sort((a, b) => firstStart(a).localeCompare(firstStart(b)))
   const groups = [...CATEGORY_ORDER, 'other' as const].map((key) => ({ key, lanes: all.filter((l) => l.key === key) })).filter((g) => g.lanes.length > 0)
 
-  if (groups.length === 0) return <p className="py-4 text-ink-muted">None in the last 12 months.</p>
+  if (groups.length === 0) return <p className="border border-rule bg-surface px-5 py-6 text-ink-muted">None in the last 12 months.</p>
 
   return (
-    <figure>
+    <figure className="border border-rule bg-surface p-4 sm:p-5">
       <div aria-hidden="true" className="ml-[34%] h-6 border-b border-rule-strong">
         <div className="relative h-full">
           {months.map((mo, i) =>
@@ -85,7 +85,7 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
 
       {groups.map((g) => (
         <section key={g.key} aria-label={GROUP_LABEL[g.key]}>
-          <h3 className="mt-4 mb-1 text-sm">
+          <h3 className="mt-4 mb-1.5 text-sm">
             <CategoryBadge category={g.key === 'info' ? 'Information' : g.key === 'closure' ? 'Park Closure' : g.key} />
           </h3>
           <ul>
@@ -94,13 +94,13 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
               const desc = `${lane.stem}: ${lane.items.length} alert${lane.items.length === 1 ? '' : 's'}, ${versions} version${versions === 1 ? '' : 's'}, first seen ${formatInstantDay(firstStart(lane))}.`
               const href = alertPath(parkCode, lane.latest.npsAlertId)
               return (
-                <li key={lane.stem} className="group flex items-center border-b border-rule/60 text-sm">
-                  <Link href={href} className="w-[34%] shrink-0 truncate py-1 pr-3" title={lane.latest.current.title}>
+                <li key={lane.stem} className="group flex items-center border-b border-rule/60 text-sm transition-colors last:border-b-0 hover:bg-paper-raised/45">
+                  <Link href={href} className="w-[34%] shrink-0 truncate py-1.5 pr-3 no-underline group-hover:underline" title={lane.latest.current.title}>
                     {lane.stem}
                   </Link>
-                  <Link href={href} className="relative block h-5 flex-1" title={desc} aria-label={desc}>
+                  <Link href={href} className="relative block h-6 flex-1 no-underline" title={desc} aria-label={desc}>
                     {months.map((mo) => (
-                      <span key={mo.at} aria-hidden="true" className="absolute top-0 h-full w-px bg-rule/60" style={{ left: pct(mo.at) }} />
+                      <span key={mo.at} aria-hidden="true" className="absolute top-0 h-full w-px bg-rule/50" style={{ left: pct(mo.at) }} />
                     ))}
                     {lane.items.map(({ alert, span }) => {
                       const s = new Date(span.start).getTime()
@@ -108,17 +108,17 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
                       return (
                         <span key={alert.npsAlertId} aria-hidden="true">
                           <span
-                            className="absolute top-1 h-3 group-hover:opacity-80"
+                            className="absolute top-1.5 h-3 transition-opacity group-hover:opacity-80"
                             style={{ left: pct(s), width: `max(3px, calc(${pct(e)} - ${pct(s)}))`, background: `var(--cat-${g.key})` }}
                           />
                           {!span.endKnown && (
                             <span
-                              className="absolute top-[9px] h-px"
+                              className="absolute top-[11px] h-px"
                               style={{ left: pct(e), width: `calc(${pct(e + AFTER_DAYS * DAY_MS)} - ${pct(e)})`, background: `var(--cat-${g.key})` }}
                             />
                           )}
                           {alert.versions.slice(0, -1).map((v) => (
-                            <span key={v.id} className="absolute top-1 h-3 w-px bg-paper" style={{ left: pct(new Date(v.seenAt).getTime()) }} />
+                            <span key={v.id} className="absolute top-1.5 h-3 w-px bg-surface" style={{ left: pct(new Date(v.seenAt).getTime()) }} />
                           ))}
                         </span>
                       )
@@ -130,7 +130,7 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
           </ul>
         </section>
       ))}
-      <figcaption className="mt-3 text-sm text-ink-muted">
+      <figcaption className="mt-4 border-t border-rule pt-3 text-sm text-ink-muted">
         One row per subject; alerts that NPS re-posted under the same title share a row. Gaps in a bar are edits. A thin line
         after a bar means the alert was taken down at an unknown time after its last change.
       </figcaption>

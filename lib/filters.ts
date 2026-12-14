@@ -16,6 +16,8 @@ export interface ChangeFilters {
   type?: string
   park?: string
   kind?: 'posted' | 'edited'
+  /** Optional keyword substring matched against alert title or body. */
+  q?: string
   /** Calendar day (YYYY-MM-DD), inclusive. */
   from?: string
   to?: string
@@ -46,6 +48,8 @@ export function parseChangeFilters(raw: Raw): ChangeFilters {
   if (park && parkCodeSchema.safeParse(park).success) f.park = park
   const kind = get(raw, 'kind')
   if (kind === 'posted' || kind === 'edited') f.kind = kind
+  const q = get(raw, 'q')
+  if (q) f.q = q.replace(/\s+/g, ' ').slice(0, 80)
   const from = get(raw, 'from')
   if (from && DAY.test(from)) f.from = from
   const to = get(raw, 'to')
@@ -63,6 +67,7 @@ export function filtersToQuery(f: ChangeFilters): string {
   if (f.type) p.set('type', f.type)
   if (f.park) p.set('park', f.park)
   if (f.kind) p.set('kind', f.kind)
+  if (f.q) p.set('q', f.q)
   if (f.from) p.set('from', f.from)
   if (f.to) p.set('to', f.to)
   if (f.before) p.set('before', f.before)

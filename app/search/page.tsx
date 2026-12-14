@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import TitleBand from '@/app/components/TitleBand'
 import CategoryBadge from '@/app/components/CategoryBadge'
+import { categoryKey, type CategoryKey } from '@/lib/categories'
 import { searchAlerts, type SearchHit } from '@/lib/queries'
 import { alertPath, parkPath } from '@/lib/paths'
 import { snippet } from '@/lib/snippet'
@@ -12,11 +13,50 @@ import { firstNpsDay, monthsBetween, postedDay, RECORD_START_DAY } from '@/lib/t
 // Rendered per request; data comes from the five-minute cache in lib/queries.ts.
 export const dynamic = 'force-dynamic'
 
-type Props = { searchParams: Promise<{ q?: string | string[] }> }
+type StatusFilter = 'all' | 'active' | 'past'
+type CatFilter = 'all' | 'closure' | 'danger' | 'caution' | 'info'
+type SortMode = 'recent' | 'versions'
 
-function readQuery(raw: string | string[] | undefined): string {
-  const q = (Array.isArray(raw) ? raw[0] : raw) ?? ''
-  return q.replace(/\s+/g, ' ').trim().slice(0, 100)
+type RawParam = string | string[] | undefined
+type Props = {
+  searchParams: Promise<{
+    q?: RawParam
+    status?: RawParam
+    category?: RawParam
+    sort?: RawParam
+  }>
+}
+
+function first(raw: RawParam): string {
+  return (Array.isArray(raw) ? raw[0] : raw) ?? ''
+}
+
+function readQuery(raw: RawParam): string {
+  return first(raw).replace(/\s+/g, ' ').trim().slice(0, 100)
+}
+
+function readStatus(raw: RawParam): StatusFilter {
+  const v = first(raw).toLowerCase()
+  return v === 'active' || v === 'past' ? v : 'all'
+}
+
+function readCategory(raw: RawParam): CatFilter {
+  const v = first(raw).toLowerCase()
+  return v === 'closure' || v === 'danger' || v === 'caution' || v === 'info' ? v : 'all'
+}
+
+function readSort(raw: RawParam): SortMode {
+  return first(raw).toLowerCase() === 'versions' ? 'versions' : 'recent'
+}
+
+function buildSearchHref(params: { q: string; status: StatusFilter; category: CatFilter; sort: SortMode }): string {
+  const sp = new URLSearchParams()
+  if (params.q) sp.set('q', params.q)
+  if (params.status !== 'all') sp.set('status', params.status)
+  if (params.category !== 'all') sp.set('category', params.category)
+  if (params.sort !== 'recent') sp.set('sort', params.sort)
+  const qs = sp.toString()
+  return qs ? `/search?${qs}` : '/search'
 }
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
@@ -31,68 +71,185 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 
 const EXAMPLES = ['rockfall', 'bear activity', 'staffing', 'government shutdown', 'road closed']
 
+const CAT_LABELS: { key: Exclude<CatFilter, 'all'>; label: string }[] = [
+  { key: 'closure', label: 'Park Closure' },
+  { key: 'danger', label: 'Danger' },
+  { key: 'caution', label: 'Caution' },
+  { key: 'info', label: 'Information' },
+]
+
 export default async function SearchPage({ searchParams }: Props) {
-  const q = readQuery((await searchParams).q)
+  const sp = await searchParams
+  const q = readQuery(sp.q)
+  const status = readStatus(sp.status)
+  const category = readCategory(sp.category)
+  const sort = readSort(sp.sort)
+
   const hits = q.length >= 2 ? await searchAlerts(q) : null
-  const shown = hits?.slice(0, 200) ?? []
+
+  const activeCount = hits ? hits.filter((h) => h.alert.isActive).length : 0
+  const pastCount = hits ? hits.length - activeCount : 0
+  const catCounts: Record<CategoryKey, number> = { closure: 0, danger: 0, caution: 0, info: 0, other: 0 }
+  for (const h of hits ?? []) catCounts[categoryKey(h.alert.current.category)]++
+
+  const filtered = hits
+    ? hits.filter((h) => {
+        if (status === 'active' && !h.alert.isActive) return false
+        if (status === 'past' && h.alert.isActive) return false
+        if (category !== 'all' && categoryKey(h.alert.current.category) !== category) return false
+        return true
+      })
+    : null
+
+  const ordered = filtered
+    ? sort === 'versions'
+      ? [...filtered].sort(
+          (a, b) =>
+            b.alert.versions.length - a.alert.versions.length ||
+            b.alert.current.seenAt.localeCompare(a.alert.current.seenAt)
+        )
+      : filtered
+    : null
+
+  const shown = ordered?.slice(0, 200) ?? []
   const months = monthsBetween(RECORD_START_DAY.slice(0, 7), dayKey(new Date()).slice(0, 7))
   const byMonth = months.map(() => 0)
-  for (const h of hits ?? []) {
+  for (const h of ordered ?? []) {
     const i = months.indexOf(postedDay(h.alert.firstSeenAt, firstNpsDay(h.alert)).slice(0, 7))
     if (i >= 0) byMonth[i]++
   }
 
+  const hasFacet = status !== 'all' || category !== 'all' || sort !== 'recent'
+  const pill = (active: boolean) =>
+    active
+      ? 'inline-flex items-center border border-band bg-band px-2.5 py-1 text-xs font-semibold text-band-ink no-underline'
+      : 'btn-secondary !min-h-0 px-2.5 py-1 text-xs'
+
   return (
     <>
-      <TitleBand title="Search" size="sm" />
+      <TitleBand title="Search" size="sm">
+        <p>Exact phrase across every recorded version, including removed alerts.</p>
+      </TitleBand>
 
       <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8 *:max-w-4xl">
-        <form action="/search" role="search" className="flex max-w-2xl gap-2">
-          <label htmlFor="q" className="sr-only">
-            Words or phrase
-          </label>
-          <input
-            id="q"
-            name="q"
-            type="search"
-            defaultValue={q}
-            minLength={2}
-            maxLength={100}
-            placeholder="Word or phrase"
-            className="block min-h-11 w-full rounded-none border-2 border-rule-strong bg-paper px-3 text-base text-ink placeholder:text-ink-muted"
-          />
-          <button type="submit" className="min-h-11 bg-ink px-4 font-semibold text-paper">
-            Search
-          </button>
-        </form>
-        <p className="mt-2 text-sm text-ink-muted">
-          Exact phrase, any version, including removed alerts. Try{' '}
-          {EXAMPLES.map((ex, i) => (
-            <span key={ex}>
-              <Link href={`/search?q=${encodeURIComponent(ex)}`}>{ex}</Link>
-              {i < EXAMPLES.length - 1 ? ', ' : '.'}
-            </span>
-          ))}
-        </p>
+        <div className="border border-rule bg-surface p-4 sm:p-5">
+          <form action="/search" role="search" className="flex flex-col gap-2 sm:flex-row">
+            <label htmlFor="q" className="sr-only">
+              Words or phrase
+            </label>
+            <input
+              id="q"
+              name="q"
+              type="search"
+              defaultValue={q}
+              minLength={2}
+              maxLength={100}
+              placeholder="Word or phrase (e.g. rockfall, bear activity, road closed)"
+              className="field-control flex-1"
+            />
+            {status !== 'all' && <input type="hidden" name="status" value={status} />}
+            {category !== 'all' && <input type="hidden" name="category" value={category} />}
+            {sort !== 'recent' && <input type="hidden" name="sort" value={sort} />}
+            <button type="submit" className="btn-primary shrink-0">
+              Search
+            </button>
+          </form>
+          <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
+            <span className="font-semibold uppercase tracking-wide">Try</span>
+            {EXAMPLES.map((ex) => (
+              <Link
+                key={ex}
+                href={`/search?q=${encodeURIComponent(ex)}`}
+                className="border border-rule bg-paper px-2 py-0.5 text-ink no-underline transition-colors hover:border-rule-strong hover:bg-paper-raised"
+              >
+                {ex}
+              </Link>
+            ))}
+          </p>
+        </div>
 
-        {hits && (
-          <section aria-labelledby="results-heading" className="mt-10">
-            <h2 id="results-heading" className="border-b border-rule-strong pb-2 text-lg font-bold tabular" aria-live="polite">
-              {hits.length === 0
-                ? `No alerts mention “${q}”`
-                : `${hits.length.toLocaleString('en-US')} ${hits.length === 1 ? 'alert mentions' : 'alerts mention'} “${q}”`}
-              {hits.length > shown.length && <span className="font-normal text-ink-muted">, showing the first {shown.length}</span>}
-            </h2>
-            {hits.length >= 5 && (
-              <div className="mt-4">
-                <MonthCounts months={months} counts={byMonth} label={`Matching alerts by month posted. Alerts posted before ${formatInstantDay('2026-01-02T17:00:00Z')} are not counted.`} />
+        {hits && ordered && (
+          <section aria-labelledby="results-heading" className="mt-8">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b-2 border-rule-strong pb-2">
+              <h2 id="results-heading" className="text-lg font-bold tabular" aria-live="polite">
+                {ordered.length === 0
+                  ? hasFacet && hits.length > 0
+                    ? `No matching alerts under these filters (${hits.length.toLocaleString('en-US')} total for “${q}”)`
+                    : `No alerts mention “${q}”`
+                  : `${ordered.length.toLocaleString('en-US')} ${ordered.length === 1 ? 'alert mentions' : 'alerts mention'} “${q}”`}
+                {ordered.length > shown.length && <span className="font-normal text-ink-muted">, showing the first {shown.length}</span>}
+              </h2>
+              {hasFacet && (
+                <Link href={`/search?q=${encodeURIComponent(q)}`} className="text-xs text-ink-muted hover:text-ink">
+                  Clear filters
+                </Link>
+              )}
+            </div>
+
+            {hits.length > 0 && (
+              <div className="mt-4 space-y-2.5 border border-rule bg-surface p-3.5 text-xs">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="mr-1 font-semibold uppercase tracking-wide text-ink-muted">Status</span>
+                  <Link href={buildSearchHref({ q, status: 'all', category, sort })} className={pill(status === 'all')}>
+                    All ({hits.length})
+                  </Link>
+                  <Link href={buildSearchHref({ q, status: 'active', category, sort })} className={pill(status === 'active')}>
+                    Posted now ({activeCount})
+                  </Link>
+                  <Link href={buildSearchHref({ q, status: 'past', category, sort })} className={pill(status === 'past')}>
+                    No longer posted ({pastCount})
+                  </Link>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-rule/70 pt-2.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="mr-1 font-semibold uppercase tracking-wide text-ink-muted">Type</span>
+                    <Link href={buildSearchHref({ q, status, category: 'all', sort })} className={pill(category === 'all')}>
+                      All
+                    </Link>
+                    {CAT_LABELS.map(({ key, label }) =>
+                      catCounts[key] > 0 || category === key ? (
+                        <Link
+                          key={key}
+                          href={buildSearchHref({ q, status, category: key, sort })}
+                          className={pill(category === key)}
+                        >
+                          {label} ({catCounts[key]})
+                        </Link>
+                      ) : null
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <span className="mr-1 font-semibold uppercase tracking-wide text-ink-muted">Sort</span>
+                    <Link href={buildSearchHref({ q, status, category, sort: 'recent' })} className={pill(sort === 'recent')}>
+                      Most recent
+                    </Link>
+                    <Link href={buildSearchHref({ q, status, category, sort: 'versions' })} className={pill(sort === 'versions')}>
+                      Most edited
+                    </Link>
+                  </div>
+                </div>
               </div>
             )}
-            <ol className="mt-4">
-              {shown.map((hit) => (
-                <Result key={hit.parkCode + hit.alert.npsAlertId} hit={hit} q={q} />
-              ))}
-            </ol>
+
+            {ordered.length >= 5 && (
+              <div className="mt-5 border border-rule bg-surface p-4">
+                <MonthCounts
+                  months={months}
+                  counts={byMonth}
+                  label={`Matching alerts by month posted. Alerts posted before ${formatInstantDay('2026-01-02T17:00:00Z')} are not counted.`}
+                />
+              </div>
+            )}
+
+            {shown.length > 0 && (
+              <ol className="mt-5 divide-y divide-rule border border-rule bg-surface">
+                {shown.map((hit) => (
+                  <Result key={hit.parkCode + hit.alert.npsAlertId} hit={hit} q={q} />
+                ))}
+              </ol>
+            )}
           </section>
         )}
       </main>
@@ -106,24 +263,24 @@ function Result({ hit, q }: { hit: SearchHit; q: string }) {
     alert.versions.find((v) => snippet(`${v.title} ${v.description}`, q)) ?? alert.current
   const parts = snippet(source.description, q) ?? snippet(source.title, q)
   return (
-    <li className="border-b border-rule py-4">
-      <p className="mb-1 flex flex-wrap items-center gap-x-2 text-sm text-ink-muted">
+    <li className="px-5 py-4 transition-colors hover:bg-paper-raised/40">
+      <p className="mb-1 flex flex-wrap items-center gap-x-2 text-xs text-ink-muted">
         <CategoryBadge category={alert.current.category} />
-        <Link href={parkPath(hit.parkCode)} className="text-ink-muted">
+        <Link href={parkPath(hit.parkCode)} className="font-medium text-ink-muted no-underline hover:text-ink hover:underline">
           {hit.parkName}
         </Link>
         <span aria-hidden="true">·</span>
         <span>{alert.isActive ? 'Posted now' : 'No longer posted'}</span>
       </p>
-      <Link href={alertPath(hit.parkCode, alert.npsAlertId)} className="font-display text-lg font-semibold no-underline hover:underline">
+      <Link href={alertPath(hit.parkCode, alert.npsAlertId)} className="font-display text-lg font-bold leading-snug no-underline hover:underline">
         {alert.current.title}
       </Link>
       {parts && (
-        <p className="mt-1 max-w-3xl text-ink">
-          {parts.map((p, i) => (p.match ? <mark key={i} className="bg-[var(--mark)] text-ink">{p.text}</mark> : <span key={i}>{p.text}</span>))}
+        <p className="mt-1.5 max-w-3xl font-serif text-[0.975rem] leading-relaxed text-ink">
+          {parts.map((p, i) => (p.match ? <mark key={i} className="bg-[var(--mark)] px-0.5 text-ink">{p.text}</mark> : <span key={i}>{p.text}</span>))}
         </p>
       )}
-      <p className="mt-1 text-sm text-ink-muted tabular">
+      <p className="mt-1.5 text-xs text-ink-muted tabular">
         First seen {formatInstantDay(alert.firstSeenAt)}
         {alert.versions.length > 1 && ` · phrase in ${hit.matching} of ${alert.versions.length} versions`}
       </p>

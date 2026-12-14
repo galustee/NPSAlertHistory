@@ -1,5 +1,6 @@
 import { geoAlbersUsa } from 'd3-geo'
 import { CATEGORY_ORDER, categoryKey, type CategoryKey } from '@/lib/categories'
+import { canonicalParkCode, NON_GEOGRAPHIC_PARK_CODES } from '@/lib/paths'
 import type { AlertSummary, ParkSummary } from '@/lib/queries'
 
 /** Matches public/maps/us-albers.svg (us-atlas states-albers-10m). */
@@ -23,6 +24,8 @@ export interface MapPark {
   postedNow: number
   /** Most severe category posted now, in CATEGORY_ORDER. */
   worst: CategoryKey
+  /** True for non-geographic administrative units such as NPS Operations. */
+  systemWide?: boolean
 }
 
 /** Parks with alerts posted now, each with its most severe category. */
@@ -34,15 +37,25 @@ export function parkMapData(parks: ParkSummary[], alerts: AlertSummary[], locati
   }
   for (const a of alerts) {
     if (!a.isActive) continue
+    const code = canonicalParkCode(a.parkCode)
     const k = categoryKey(a.category)
-    const prev = worst.get(a.parkCode)
-    if (!prev || rank(k) < rank(prev)) worst.set(a.parkCode, k)
+    const prev = worst.get(code)
+    if (!prev || rank(k) < rank(prev)) worst.set(code, k)
   }
   const out: MapPark[] = []
   for (const p of parks) {
     if (p.activeAlerts === 0) continue
-    const loc = locations.get(p.code)
-    out.push({ code: p.code, name: p.name, xy: loc ? projectPark(loc) : null, postedNow: p.activeAlerts, worst: worst.get(p.code) ?? 'other' })
+    const code = canonicalParkCode(p.code)
+    const systemWide = NON_GEOGRAPHIC_PARK_CODES.has(code)
+    const loc = systemWide ? undefined : locations.get(code) ?? locations.get(p.code)
+    out.push({
+      code,
+      name: p.name,
+      xy: loc ? projectPark(loc) : null,
+      postedNow: p.activeAlerts,
+      worst: worst.get(code) ?? 'other',
+      ...(systemWide ? { systemWide: true } : {}),
+    })
   }
   return out
 }
