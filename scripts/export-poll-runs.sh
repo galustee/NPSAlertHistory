@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Export every run of the poll workflow to data/github-poll-runs.csv.
 # GitHub ages out old runs, and this is the only record of when era 1 polls
-# happened. The list API returns at most 1,000 results per query, so we query
+# happened, so existing rows in the output are kept. The list API returns at most 1,000 results per query, so we query
 # one week at a time. Needs the gh CLI, authenticated with read access.
 set -euo pipefail
 
@@ -26,9 +26,12 @@ while [[ "$d" < "$TO" ]]; do
   d="$next"
 done
 
+# Keep runs GitHub has since aged out: merge with the existing file, one row per run_id.
+[[ -f "$OUT" ]] && tail -n +2 "$OUT" >> "$tmp"
 {
   echo 'run_id,run_number,event,status,conclusion,created_at,run_started_at,updated_at,run_attempt'
-  sort -t, -k6,6 -u "$tmp" | sort -t, -k6,6
-} > "$OUT"
+  tr -d '"\r' < "$tmp" | sort -t, -k1,1 -u | sort -t, -k6,6
+} > "$OUT.new"
+mv "$OUT.new" "$OUT"
 rm -f "$tmp"
 echo "Wrote $(($(wc -l < "$OUT") - 1)) runs to $OUT"

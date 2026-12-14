@@ -23,7 +23,7 @@ const COMMIT = args.includes('--commit')
 const RESET = args.includes('--reset')
 const feedFileIdx = args.indexOf('--feed-file')
 const FEED_FILE = feedFileIdx >= 0 ? args[feedFileIdx + 1] : null
-const RUNS_CSV = 'data/github-poll-runs.csv'
+const RUNS_CSV = process.env.RUNS_CSV ?? 'data/github-poll-runs.csv'
 
 function parseRunsCsv(path: string) {
   const [header, ...lines] = readFileSync(path, 'utf8').trim().split('\n')
@@ -86,15 +86,28 @@ export async function backfill(client: pg.PoolClient, feed: NPSAlert[], runsCsv 
   const ghRuns = parseRunsCsv(runsCsv)
   const firstGh = ghRuns.reduce((m, r) => (r.started_at < m ? r.started_at : m), '9999')
   const inferred = inferRuns(legacy.map(r => r.fetched_at), firstGh)
+  // Supabase Cron polls (from Dec 13, 2026), when pg_cron is installed.
+  const { rows: [{ hasCron }] } = await client.query(
+    `select to_regclass('cron.job_run_details') is not null as "hasCron"`
+  )
+  const cronRuns: Array<{ started_at: string; ok: boolean }> = hasCron
+    ? (await client.query(
+        `select ${iso('d.start_time')} as started_at, d.status = 'succeeded' as ok
+         from cron.job_run_details d join cron.job j on j.jobid = d.jobid
+         where j.jobname = 'poll-nps-alerts'`
+      )).rows
+    : []
   const runs: LegacyRun[] = [
     ...inferred.map(s => ({ started_at: s, ok: true })),
     ...ghRuns.map(r => ({ started_at: r.started_at, ok: r.ok })),
+    ...cronRuns,
   ]
   await insertJson(client, 'poll_runs', 'started_at, status, trigger, era, inferred, github_run_id', [
     ...inferred.map(s => ({ started_at: s, status: 'ok', trigger: 'inferred', era: 'legacy', inferred: true, github_run_id: null })),
     ...ghRuns.map(r => ({ started_at: r.started_at, status: r.ok ? 'ok' : 'failed', trigger: 'github_actions', era: 'legacy', inferred: false, github_run_id: r.github_run_id })),
+    ...cronRuns.map(r => ({ started_at: r.started_at, status: r.ok ? 'ok' : 'failed', trigger: 'pg_cron', era: 'legacy', inferred: false, github_run_id: null })),
   ])
-  say(`Poll runs: ${ghRuns.length} from GitHub (from ${firstGh}), ${inferred.length} inferred before that`)
+  say(`Poll runs: ${ghRuns.length} from GitHub (from ${firstGh}), ${cronRuns.length} from pg_cron, ${inferred.length} inferred before that`)
 
   const lastLegacyPoll = runs.filter(r => r.ok).reduce((m, r) => (r.started_at > m ? r.started_at : m), '')
   const maxFetched = legacy.reduce((m, r) => (r.fetched_at > m ? r.fetched_at : m), '')
