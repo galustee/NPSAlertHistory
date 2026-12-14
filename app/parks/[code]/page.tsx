@@ -4,8 +4,10 @@ import TitleBand from '@/app/components/TitleBand'
 import AlertCard from '@/app/components/AlertCard'
 import Link from 'next/link'
 import ParkTimeline from '@/app/components/ParkTimeline'
+import ParkSeasonality from '@/app/components/ParkSeasonality'
 import PastAlertTable from '@/app/components/PastAlertTable'
 import DateLookupForm from '@/app/components/DateLookupForm'
+import { computeParkDossier } from '@/lib/analytics'
 import { getPark } from '@/lib/queries'
 import { getParkGeo } from '@/lib/park-locations'
 import { parkCodeSchema } from '@/lib/validation'
@@ -45,6 +47,9 @@ export default async function ParkPage({ params }: Params) {
   if (!data) notFound()
   const { park, current, past, stats } = data
   const loc = geo.get(park.park_code)
+  const now = nowIso()
+  const allRecords = [...current, ...past]
+  const dossier = computeParkDossier(allRecords, now)
 
   const kickerParts = [
     park.designation,
@@ -94,11 +99,20 @@ export default async function ParkPage({ params }: Params) {
           )}
         </section>
 
+        {allRecords.length > 0 && (
+          <section aria-labelledby="profile-heading" className="mt-10">
+            <h2 id="profile-heading" className="mb-3 border-b border-rule-strong pb-2 text-lg font-semibold">
+              1-year profile
+            </h2>
+            <ParkSeasonality dossier={dossier} parkCode={park.park_code} totalAlerts={allRecords.length} />
+          </section>
+        )}
+
         <section aria-labelledby="year-heading" className="mt-10">
           <h2 id="year-heading" className="mb-3 border-b border-rule-strong pb-2 text-lg font-semibold">
             Alert timeline
           </h2>
-          <ParkTimeline records={[...current, ...past]} parkCode={park.park_code} now={nowIso()} />
+          <ParkTimeline records={allRecords} parkCode={park.park_code} now={now} />
         </section>
 
         {past.length > 0 && (
@@ -106,7 +120,7 @@ export default async function ParkPage({ params }: Params) {
             <h2 id="past-heading" className="mb-3 border-b border-rule-strong pb-2 text-lg font-semibold">
               No longer posted
             </h2>
-            <PastAlertTable records={past} parkCode={park.park_code} now={nowIso()} />
+            <PastAlertTable records={past} parkCode={park.park_code} now={now} />
           </section>
         )}
 

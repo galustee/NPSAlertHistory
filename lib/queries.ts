@@ -28,6 +28,12 @@ import { canonicalParkCode } from '@/lib/paths'
 import { dayKey } from '@/lib/time'
 import { firstNpsDay, monthsBetween, RECORD_START_DAY } from '@/lib/timeline'
 import { hazardCalendar, type HazardCalendar } from '@/lib/hazards'
+import {
+  computeCategoryTransitions,
+  computeHazardGeography,
+  type CategoryTransitionSummary,
+  type HazardGeography,
+} from '@/lib/analytics'
 
 const REVALIDATE_SECONDS = 300
 
@@ -65,6 +71,10 @@ export interface ParkSummary {
   group: string
   activeAlerts: number
   activeByCategory?: ParkCategoryCounts
+  /** Total distinct alerts recorded in the archive for this unit. */
+  recordedAlerts: number
+  /** Total distinct versions recorded across all alerts for this unit. */
+  totalVersions: number
   lastChangeAt: string | null
 }
 
@@ -74,16 +84,28 @@ export interface SiteIndex {
   activeByCategory: Record<CategoryKey, number>
   /** New alerts per month mentioning each hazard. */
   hazards: HazardCalendar
+  /** Hazard mentions mapped by park and month across the full archive. */
+  hazardGeo: HazardGeography
+  /** Version-to-version category escalations and downgrades across the archive. */
+  transitions: CategoryTransitionSummary
 }
 
 /** One pass over every row: per-park and per-alert summaries for the directory and home page. */
 export const getSiteIndex = cached(async (): Promise<SiteIndex> => {
   const [parks, rows] = await Promise.all([fetchParks(), fetchEveryRow()])
   const parkById = new Map(parks.map((p) => [p.id, p]))
+  const parkLookupById = new Map(
+    parks
+      .filter((p) => Boolean(p.park_code))
+      .map((p) => [p.id, { code: canonicalParkCode(p.park_code), name: p.name }])
+  )
   const records = groupAlerts(rows)
 
   const alerts: AlertSummary[] = []
-  const perCode = new Map<string, { active: number; byCat: ParkCategoryCounts; last: string }>()
+  const perCode = new Map<
+    string,
+    { active: number; recorded: number; versions: number; byCat: ParkCategoryCounts; last: string }
+  >()
   const activeByCategory: Record<CategoryKey, number> = { closure: 0, danger: 0, caution: 0, info: 0, other: 0 }
 
   for (const r of records) {
@@ -103,7 +125,15 @@ export const getSiteIndex = cached(async (): Promise<SiteIndex> => {
       firstNpsDate: firstNpsDay(r),
       editSeenAt: r.versions.slice(0, -1).map((v) => v.seenAt).reverse(),
     })
-    const stat = perCode.get(code) ?? { active: 0, byCat: { closure: 0, danger: 0, caution: 0, info: 0 }, last: '' }
+    const stat = perCode.get(code) ?? {
+      active: 0,
+      recorded: 0,
+      versions: 0,
+      byCat: { closure: 0, danger: 0, caution: 0, info: 0 },
+      last: '',
+    }
+    stat.recorded++
+    stat.versions += r.versions.length
     if (r.isActive) {
       stat.active++
       const cat = categoryKey(r.current.category)
@@ -114,7 +144,10 @@ export const getSiteIndex = cached(async (): Promise<SiteIndex> => {
     perCode.set(code, stat)
   }
 
-  const hazards = hazardCalendar(records, monthsBetween(RECORD_START_DAY.slice(0, 7), dayKey(new Date()).slice(0, 7)))
+  const months = monthsBetween(RECORD_START_DAY.slice(0, 7), dayKey(new Date()).slice(0, 7))
+  const hazards = hazardCalendar(records, months)
+  const hazardGeo = computeHazardGeography(records, parkLookupById, months)
+  const transitions = computeCategoryTransitions(records, parkLookupById)
 
   // Collapse locale-prefixed park rows (e.g. "es-es/cham") into their canonical code.
   const canonicalParks = new Map<string, ParkRow>()
@@ -129,6 +162,8 @@ export const getSiteIndex = cached(async (): Promise<SiteIndex> => {
 
   return {
     hazards,
+    hazardGeo,
+    transitions,
     parks: [...canonicalParks.values()]
       .map((p) => {
         const stat = perCode.get(p.park_code)
@@ -139,6 +174,8 @@ export const getSiteIndex = cached(async (): Promise<SiteIndex> => {
           group: designationGroup(p.designation),
           activeAlerts: stat?.active ?? 0,
           activeByCategory: stat?.byCat ?? { closure: 0, danger: 0, caution: 0, info: 0 },
+          recordedAlerts: stat?.recorded ?? 0,
+          totalVersions: stat?.versions ?? 0,
           lastChangeAt: stat?.last || null,
         }
       })

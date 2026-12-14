@@ -14,7 +14,16 @@ test('projectPark places Yosemite and leaves out Puerto Rico', () => {
   assert.equal(projectPark({ lat: 18.47, lon: -66.12 }), null)
 })
 
-const park = (code: string, activeAlerts: number): ParkSummary => ({ code, name: code, designation: null, group: 'Other', activeAlerts, lastChangeAt: null })
+const park = (code: string, activeAlerts: number): ParkSummary => ({
+  code,
+  name: code,
+  designation: null,
+  group: 'Other',
+  activeAlerts,
+  recordedAlerts: activeAlerts,
+  totalVersions: activeAlerts,
+  lastChangeAt: null,
+})
 const alert = (parkCode: string, category: string, isActive = true): AlertSummary => ({
   parkCode, parkName: parkCode, npsAlertId: parkCode + category, title: 't', category,
   isActive, firstSeenAt: '2026-02-01T00:00:00Z', latestSeenAt: '2026-02-01T00:00:00Z', versionCount: 1, firstNpsDate: null, editSeenAt: [],
