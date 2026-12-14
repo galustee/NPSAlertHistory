@@ -23,7 +23,7 @@ export default function TitleBand({
 }) {
   return (
     <header>
-      <div className="border-t-2 border-t-band border-b border-b-rule bg-paper">
+      <div className="border-t-2 border-t-chart border-b border-b-rule bg-paper">
         <div className="mx-auto max-w-5xl px-5 sm:px-8">
           <SiteNav />
         </div>

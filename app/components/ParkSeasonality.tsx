@@ -42,7 +42,7 @@ export default function ParkSeasonality({
               closure/danger
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="h-2 w-2 bg-band" aria-hidden="true" />
+              <span className="h-2 w-2 bg-chart" aria-hidden="true" />
               other
             </span>
           </span>
@@ -77,7 +77,7 @@ export default function ParkSeasonality({
                         />
                       )}
                       {m.total - m.severe > 0 && (
-                        <span className="block flex-1 w-full bg-band" />
+                        <span className="block flex-1 w-full bg-chart" />
                       )}
                     </span>
                   </Link>

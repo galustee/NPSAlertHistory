@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
 import TitleBand from '@/app/components/TitleBand'
-import CoverageStrip from '@/app/components/CoverageStrip'
 import { RECORD_START_DAY } from '@/lib/timeline'
 import { formatDayKey } from '@/lib/time'
 
@@ -25,25 +24,14 @@ export default function DataPage() {
             <a href="https://www.nps.gov/subjects/developer/api-documentation.htm" rel="noopener noreferrer">
               National Park Service alerts API
             </a>
-            , recording every change in title, text, category, or link as a separate version. Coverage starts{' '}
+            , recording changes in title, text, category, or link as separate versions. Coverage starts{' '}
             {formatDayKey(RECORD_START_DAY)}.
           </p>
           <p className="text-sm text-ink-muted">
-            Landlog is an independent project and is not affiliated with the National Park Service.
+            Check frequency has varied over time, so brief alerts or multiple edits between checks may not appear
+            individually. Landlog is an independent project and is not affiliated with the National Park Service.
           </p>
         </div>
-
-        <section id="coverage" aria-labelledby="coverage-heading" className="mt-10 scroll-mt-6">
-          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2 border-b border-rule-strong pb-2">
-            <h2 id="coverage-heading" className="text-base font-semibold">
-              Collector runs per day
-            </h2>
-            <span className="font-mono text-xs text-ink-muted">15-min polling from Dec 13, 2026</span>
-          </div>
-          <div className="border border-rule bg-surface p-4">
-            <CoverageStrip />
-          </div>
-        </section>
       </main>
     </>
   )

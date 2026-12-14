@@ -14,7 +14,7 @@ const PAD = { top: 24, right: 24, bottom: 42, left: 52 }
 function dotColor(p: ParkBehaviorPoint): string {
   if (p.severeShare >= 0.55) return 'var(--cat-danger)'
   if (p.severeShare >= 0.25) return 'var(--band-accent)'
-  return 'var(--band)'
+  return 'var(--chart)'
 }
 
 /**
@@ -258,7 +258,7 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <span>Severity share:</span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2.5 w-2.5 rounded-full bg-band" />
+            <span className="inline-block h-2.5 w-2.5 rounded-full bg-chart" />
             &lt;25%
           </span>
           <span className="inline-flex items-center gap-1.5">

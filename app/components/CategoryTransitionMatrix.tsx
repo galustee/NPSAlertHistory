@@ -117,7 +117,7 @@ export default function CategoryTransitionMatrix({
                   const share = v / maxCell
                   const bg =
                     v > 0
-                      ? `color-mix(in oklab, ${isEsc ? 'var(--cat-danger)' : 'var(--band)'} ${Math.round(14 + share * 68)}%, var(--surface))`
+                      ? `color-mix(in oklab, ${isEsc ? 'var(--cat-danger)' : 'var(--chart)'} ${Math.round(16 + share * 68)}%, var(--surface))`
                       : 'var(--surface)'
                   const color = v > 0 && share > 0.55 ? '#ffffff' : v > 0 ? 'var(--ink)' : 'var(--ink-muted)'
                   return (

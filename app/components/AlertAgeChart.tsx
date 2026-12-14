@@ -10,11 +10,11 @@ import { formatInstantDay } from '@/lib/time'
 const fmt = (n: number) => n.toLocaleString('en-US')
 
 const COHORT_COLOR: Record<AgeBucketKey, string> = {
-  lt7: '#1e3328',
-  d7_30: '#496b57',
+  lt7: 'var(--chart)',
+  d7_30: 'var(--chart-soft)',
   d30_90: '#9e8b52',
   d90_180: '#c5802d',
-  gte180: '#9b3326',
+  gte180: '#b83728',
 }
 
 /**

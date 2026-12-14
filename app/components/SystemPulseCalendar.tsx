@@ -65,7 +65,7 @@ export default function SystemPulseCalendar({ pulse }: { pulse: SystemPulse }) {
     if (v <= 0) return 'var(--paper-raised)'
     // Square-root scale keeps normal days distinct from extreme national shockwaves.
     const t = Math.sqrt(v / maxVal)
-    const base = metric === 'all' ? 'var(--band)' : 'var(--cat-danger)'
+    const base = metric === 'all' ? 'var(--chart)' : 'var(--cat-danger)'
     const pct = Math.round(18 + t * 80)
     return `color-mix(in oklab, ${base} ${pct}%, var(--surface))`
   }

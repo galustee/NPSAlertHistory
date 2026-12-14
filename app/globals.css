@@ -18,6 +18,8 @@
   --band: #1e3328;
   --band-ink: #f7f5f0;
   --band-accent: #c5963e;
+  --chart: #1e3328;
+  --chart-soft: #496b57;
   --link: #191a17;
   --focus: #b45309;
 
@@ -49,9 +51,11 @@
     --ink-muted: #a6a298;
     --rule: #383a35;
     --rule-strong: #eceae4;
-    --band: #1a2d23;
+    --band: #254a36;
     --band-ink: #f4f2ec;
     --band-accent: #d4a64e;
+    --chart: #4e9a6f;
+    --chart-soft: #70b58d;
     --link: #eceae4;
     --focus: #f0a64a;
 
@@ -83,6 +87,8 @@
   --color-band: var(--band);
   --color-band-ink: var(--band-ink);
   --color-band-accent: var(--band-accent);
+  --color-chart: var(--chart);
+  --color-chart-soft: var(--chart-soft);
   --font-sans: var(--font-ibm-plex-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-ibm-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-serif: var(--font-source-serif), ui-serif, Georgia, serif;
@@ -201,6 +207,11 @@ h3 {
   background-repeat: no-repeat;
   background-position: right 0.65rem center;
   background-size: 12px 12px;
+}
+
+.field-select option {
+  background-color: var(--surface);
+  color: var(--ink);
 }
 
 @media (prefers-color-scheme: dark) {

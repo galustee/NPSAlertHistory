@@ -123,7 +123,7 @@ export default function VersionStrip({
                       className={`block transition-all ${
                         isActive || isHov
                           ? 'w-1 bg-band-accent'
-                          : 'w-[2px] bg-band group-hover:w-1 group-hover:bg-band-accent'
+                          : 'w-[2px] bg-chart group-hover:w-1 group-hover:bg-band-accent'
                       }`}
                     />
                   </a>

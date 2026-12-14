@@ -168,8 +168,8 @@ export default function HazardAtlas({
                         cx={p.x}
                         cy={p.y}
                         r={r}
-                        fill="var(--band)"
-                        fillOpacity={isHov ? 0.98 : 0.78}
+                        fill="var(--chart)"
+                        fillOpacity={isHov ? 0.98 : 0.82}
                         stroke="var(--surface)"
                         strokeWidth={isHov ? 2 : 1.2}
                         className="cursor-pointer transition-opacity"
@@ -225,8 +225,8 @@ export default function HazardAtlas({
                           isSel
                             ? 'bg-band-accent'
                             : selectedMonthIdx !== null
-                              ? 'bg-band/35 group-hover:bg-band/70'
-                              : 'bg-band group-hover:bg-band-accent'
+                              ? 'bg-chart/35 group-hover:bg-chart/75'
+                              : 'bg-chart group-hover:bg-band-accent'
                         }`}
                       />
                     </button>
@@ -260,7 +260,7 @@ export default function HazardAtlas({
                             {p.name}
                           </Link>
                           <div className="mt-0.5 h-1.5 w-full bg-paper-raised">
-                            <div className="h-full bg-band/80" style={{ width: `${barW}%` }} />
+                            <div className="h-full bg-chart/85" style={{ width: `${barW}%` }} />
                           </div>
                         </div>
                         <span className="w-7 shrink-0 text-right font-mono text-xs text-ink-muted tabular">
@@ -320,7 +320,7 @@ export default function HazardAtlas({
                       type="button"
                       onClick={() => setSelectedMonthIdx((prev) => (prev === i ? null : i))}
                       className={`cursor-pointer px-1 transition-colors hover:text-ink ${
-                        selectedMonthIdx === i ? 'font-semibold text-ink underline decoration-band decoration-2 underline-offset-4' : ''
+                        selectedMonthIdx === i ? 'font-semibold text-ink underline decoration-chart decoration-2 underline-offset-4' : ''
                       }`}
                     >
                       {monthShort(m)}
@@ -358,7 +358,7 @@ export default function HazardAtlas({
                       >
                         <span
                           aria-hidden="true"
-                          className={`inline-block h-2 w-1 shrink-0 ${isRowSelected ? 'bg-band' : 'bg-transparent'}`}
+                          className={`inline-block h-2 w-1 shrink-0 ${isRowSelected ? 'bg-chart' : 'bg-transparent'}`}
                         />
                         <span>{row.label}</span>
                       </button>
@@ -367,7 +367,7 @@ export default function HazardAtlas({
                       const share = v / denom
                       const isCellActive = isRowSelected && selectedMonthIdx === i
                       const cellBg = v
-                        ? `color-mix(in oklab, var(--band) ${Math.round(14 + share * 84)}%, var(--surface))`
+                        ? `color-mix(in oklab, var(--chart) ${Math.round(16 + share * 80)}%, var(--surface))`
                         : undefined
                       const cellColor = share > 0.45 ? 'var(--band-ink)' : v ? 'var(--ink)' : 'var(--ink-muted)'
                       return (

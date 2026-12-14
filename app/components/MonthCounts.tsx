@@ -30,7 +30,7 @@ export default function MonthCounts({
               const m = months[i]
               const isSelected = activeMonth === m
               const isDimmed = Boolean(activeMonth && !isSelected)
-              const barColor = isSelected ? 'bg-band-accent' : 'bg-band'
+              const barColor = isSelected ? 'bg-band-accent' : 'bg-chart'
               const content = (
                 <>
                   <span className={`block ${isSelected ? 'font-semibold text-ink' : 'text-ink-muted'}`}>{v || ''}</span>
