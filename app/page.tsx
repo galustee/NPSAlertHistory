@@ -1,13 +1,13 @@
 import type { Metadata } from 'next'
 import TitleBand from '@/app/components/TitleBand'
 import HomeDashboard, { type DispatchItem } from '@/app/components/HomeDashboard'
-import type { MapParkItem } from '@/app/components/ParkMap'
 import { getRecentChanges, getSiteIndex, type ChangeWithPark } from '@/lib/queries'
 import { categoryKey } from '@/lib/categories'
 import { getParkGeo } from '@/lib/park-locations'
-import { parkMapData } from '@/lib/park-map'
+import { historicalParkMapData } from '@/lib/park-map'
 import { alertPath } from '@/lib/paths'
 import { dayKey, formatClock, formatInstantDay } from '@/lib/time'
+import { monthsBetween, RECORD_START_DAY } from '@/lib/timeline'
 import { diffExcerpt, diffStats, wordDiff } from '@/lib/word-diff'
 
 // Rendered per request; data comes from the five-minute cache in lib/queries.ts.
@@ -80,29 +80,19 @@ function groupRecentChanges(changes: ChangeWithPark[]): DispatchItem[] {
 export default async function Home() {
   const [index, changes, geo] = await Promise.all([getSiteIndex(), getRecentChanges(60), getParkGeo()])
   const { parks, alerts, activeByCategory } = index
+  const now = new Date().toISOString()
+  const months = monthsBetween(RECORD_START_DAY.slice(0, 7), dayKey(now).slice(0, 7))
   const postedNow = parks.reduce((n, p) => n + p.activeAlerts, 0)
-  const parksWithAlerts = parks.filter((p) => p.activeAlerts > 0).length
 
   const lastDay = changesSince(changes, DAY_MS)
   const rawDispatch = lastDay.length >= 5 ? lastDay : changes.slice(0, 24)
   const dispatch = groupRecentChanges(rawDispatch)
   const dispatchHeading = lastDay.length >= 5 ? 'Last 24 hours' : 'Latest changes'
 
-  const mapParks: MapParkItem[] =
+  const mapData =
     geo.size > 0
-      ? parkMapData(parks, alerts, geo).map((p) => ({
-          code: p.code,
-          name: p.name,
-          x: p.xy ? p.xy[0] : null,
-          y: p.xy ? p.xy[1] : null,
-          postedNow: p.postedNow,
-          worst: p.worst,
-          counts: p.counts,
-          alerts: p.alerts,
-          states: p.states,
-          systemWide: p.systemWide,
-        }))
-      : []
+      ? historicalParkMapData(parks, alerts, geo, now, RECORD_START_DAY, months)
+      : { months, parks: [] }
 
   return (
     <>
@@ -110,17 +100,18 @@ export default async function Home() {
         title="National Park alerts"
         aside={
           <span className="font-mono text-xs text-ink-muted tabular">
-            {fmt(postedNow)} active · {fmt(parksWithAlerts)} parks
+            {fmt(alerts.length)} archived · {fmt(postedNow)} active now
           </span>
         }
       >
-        <p>Live alerts and version history from the National Park Service.</p>
+        <p>Historical archive and live feed of alerts from the National Park Service.</p>
       </TitleBand>
 
       <main id="main" className="mx-auto max-w-5xl px-5 py-5 sm:px-8">
         <HomeDashboard
           activeByCategory={activeByCategory}
-          mapParks={mapParks}
+          mapParks={mapData.parks}
+          months={mapData.months}
           dispatch={dispatch}
           dispatchHeading={dispatchHeading}
           parksForDatalist={parks.map((p) => ({ code: p.code, name: p.name }))}

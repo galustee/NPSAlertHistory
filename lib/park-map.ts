@@ -111,3 +111,148 @@ export function parkMapData(
   }
   return out
 }
+
+export type MapWindowKey = 'now' | 'd30' | 'm6' | 'yr1'
+
+/** Compact [closure, danger, caution, info] alert counts. */
+export type CatQuad = [number, number, number, number]
+
+export interface HistoricalMapAlert extends MapAlertPreview {
+  day: string
+}
+
+export interface HistoricalMapPark {
+  code: string
+  name: string
+  x: number | null
+  y: number | null
+  states?: string
+  systemWide?: boolean
+  windows: Record<MapWindowKey, CatQuad>
+  /** Aligned with HistoricalParkMapDataset.months (YYYY-MM). */
+  byMonth: CatQuad[]
+  nowAlerts: MapAlertPreview[]
+  histAlerts: HistoricalMapAlert[]
+}
+
+export interface HistoricalParkMapDataset {
+  months: string[]
+  parks: HistoricalMapPark[]
+}
+
+function emptyQuad(): CatQuad {
+  return [0, 0, 0, 0]
+}
+
+function quadIndex(k: CategoryKey): number {
+  if (k === 'closure') return 0
+  if (k === 'danger') return 1
+  if (k === 'caution') return 2
+  return 3
+}
+
+function shiftDays(day: string, delta: number): string {
+  const d = new Date(day + 'T12:00:00Z')
+  d.setUTCDate(d.getUTCDate() + delta)
+  return d.toISOString().slice(0, 10)
+}
+
+/**
+ * Builds the multi-window historical map dataset (Now, 30d, 6m, 1 yr, plus
+ * monthly buckets from RECORD_START_DAY through `now`) for the homepage atlas.
+ */
+export function historicalParkMapData(
+  parks: ParkSummary[],
+  alerts: AlertSummary[],
+  locations: Map<string, LatLon | ParkGeo>,
+  now: string,
+  startDay: string,
+  months: string[]
+): HistoricalParkMapDataset {
+  const today = now.slice(0, 10)
+  const cutoff30 = shiftDays(today, -30)
+  const cutoff180 = shiftDays(today, -180)
+  const monthIdx = new Map(months.map((m, i) => [m, i]))
+
+  const byPark = new Map<
+    string,
+    {
+      windows: Record<MapWindowKey, CatQuad>
+      byMonth: CatQuad[]
+      nowAlerts: (MapAlertPreview & { seenAt: string })[]
+      histAlerts: (HistoricalMapAlert & { seenAt: string })[]
+    }
+  >()
+
+  const getBucket = (code: string) => {
+    let b = byPark.get(code)
+    if (!b) {
+      b = {
+        windows: { now: emptyQuad(), d30: emptyQuad(), m6: emptyQuad(), yr1: emptyQuad() },
+        byMonth: months.map(() => emptyQuad()),
+        nowAlerts: [],
+        histAlerts: [],
+      }
+      byPark.set(code, b)
+    }
+    return b
+  }
+
+  for (const a of alerts) {
+    const code = canonicalParkCode(a.parkCode)
+    const k = categoryKey(a.category)
+    const qi = quadIndex(k)
+    const b = getBucket(code)
+
+    if (a.isActive) {
+      b.windows.now[qi]++
+      b.nowAlerts.push({ id: a.npsAlertId, title: a.title, category: k, seenAt: a.latestSeenAt })
+    }
+
+    const seenDay = a.firstSeenAt.slice(0, 10)
+    const posted = a.firstNpsDate && a.firstNpsDate <= seenDay ? a.firstNpsDate : seenDay
+    if (posted >= startDay && posted <= today) {
+      b.windows.yr1[qi]++
+      if (posted >= cutoff180) b.windows.m6[qi]++
+      if (posted >= cutoff30) b.windows.d30[qi]++
+      const mi = monthIdx.get(posted.slice(0, 7))
+      if (mi !== undefined) b.byMonth[mi][qi]++
+      b.histAlerts.push({ id: a.npsAlertId, title: a.title, category: k, day: posted, seenAt: a.latestSeenAt })
+    }
+  }
+
+  const out: HistoricalMapPark[] = []
+  for (const p of parks) {
+    const code = canonicalParkCode(p.code)
+    const b = byPark.get(code)
+    if (!b) continue
+    const hasAny =
+      b.windows.now.some((n) => n > 0) ||
+      b.windows.yr1.some((n) => n > 0)
+    if (!hasAny) continue
+
+    const systemWide = NON_GEOGRAPHIC_PARK_CODES.has(code)
+    const loc = systemWide ? undefined : locations.get(code) ?? locations.get(p.code)
+    const xy = loc ? projectPark(loc) : null
+    const states: string | undefined =
+      loc && 'states' in loc && typeof loc.states === 'string' && loc.states ? loc.states : undefined
+
+    b.nowAlerts.sort((a, b2) => severityRank(a.category) - severityRank(b2.category) || b2.seenAt.localeCompare(a.seenAt))
+    b.histAlerts.sort((a, b2) => b2.day.localeCompare(a.day) || severityRank(a.category) - severityRank(b2.category))
+
+    out.push({
+      code,
+      name: p.name,
+      x: xy ? xy[0] : null,
+      y: xy ? xy[1] : null,
+      ...(states ? { states } : {}),
+      ...(systemWide ? { systemWide: true } : {}),
+      windows: b.windows,
+      byMonth: b.byMonth,
+      nowAlerts: b.nowAlerts.slice(0, 4).map(({ id, title, category }) => ({ id, title, category })),
+      histAlerts: b.histAlerts.slice(0, 12).map(({ id, title, category, day }) => ({ id, title, category, day })),
+    })
+  }
+
+  return { months, parks: out }
+}

@@ -5,7 +5,12 @@ import { useMemo, useState } from 'react'
 import CategoryBadge from '@/app/components/CategoryBadge'
 import DiffText from '@/app/components/DiffText'
 import ParkCombobox from '@/app/components/ParkCombobox'
-import ParkMap, { type MapParkItem } from '@/app/components/ParkMap'
+import HistoricalParkMap, {
+  countFromQuad,
+  quadForSlice,
+  type HistoricalMapParkItem,
+  type MapWindowKey,
+} from '@/app/components/HistoricalParkMap'
 import { CATEGORY_ORDER, type CategoryKey } from '@/lib/categories'
 import { parkPath } from '@/lib/paths'
 import type { DiffSegment } from '@/lib/word-diff'
@@ -34,26 +39,57 @@ const SHORT: Record<CategoryKey, string> = {
   other: 'Other',
 }
 
+function monthShort(ym: string): string {
+  return new Date(ym + '-15T12:00:00Z').toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })
+}
+
+const WINDOW_TAG: Record<MapWindowKey, string> = {
+  now: 'Active now',
+  d30: 'Last 30 days',
+  m6: 'Last 6 months',
+  yr1: '1-year archive',
+}
+
 /**
  * Interactive Homepage workspace:
- * - Clicking any top KPI tile cross-filters both the US Park Alert Map and the Live Dispatch feed.
- * - Side-by-side layout on desktop (Map left, Live Dispatch right); clean stacked flow on mobile.
+ * - Time window (Now / 30d / 6m / 1 yr) and 12-month scrubber drive both
+ *   the 4 category KPI tiles and the US Alert Map.
+ * - Clicking any KPI tile cross-filters both the Map and the Latest Changes feed.
  */
 export default function HomeDashboard({
   activeByCategory,
   mapParks,
+  months,
   dispatch,
   dispatchHeading,
   parksForDatalist,
 }: {
   activeByCategory: Record<CategoryKey, number>
-  mapParks: MapParkItem[]
+  mapParks: HistoricalMapParkItem[]
+  months: string[]
   dispatch: DispatchItem[]
   dispatchHeading: string
   parksForDatalist: { code: string; name: string }[]
 }) {
+  const [windowKey, setWindowKey] = useState<MapWindowKey>('yr1')
+  const [monthIdx, setMonthIdx] = useState<number | null>(null)
   const [selectedCategory, setSelectedCategory] = useState<CategoryKey | 'all'>('all')
   const [kindFilter, setKindFilter] = useState<'all' | 'posted' | 'edited'>('all')
+
+  const kpiCounts = useMemo(() => {
+    if (mapParks.length === 0 || (monthIdx === null && windowKey === 'now')) {
+      return activeByCategory
+    }
+    const counts: Record<CategoryKey, number> = { closure: 0, danger: 0, caution: 0, info: 0, other: 0 }
+    for (const p of mapParks) {
+      const q = quadForSlice(p, windowKey, monthIdx)
+      counts.closure += countFromQuad(q, 'closure')
+      counts.danger += countFromQuad(q, 'danger')
+      counts.caution += countFromQuad(q, 'caution')
+      counts.info += countFromQuad(q, 'info')
+    }
+    return counts
+  }, [mapParks, windowKey, monthIdx, activeByCategory])
 
   const filteredDispatch = useMemo(() => {
     return dispatch.filter((item) => {
@@ -71,11 +107,14 @@ export default function HomeDashboard({
         ? `/changes?kind=${kindFilter}`
         : '/changes'
 
+  const sliceLabel =
+    monthIdx !== null && months[monthIdx] ? `${monthShort(months[monthIdx])} ${months[monthIdx].slice(0, 4)}` : WINDOW_TAG[windowKey]
+
   return (
     <div>
-      {/* Interactive Category Filter KPI Strip */}
+      {/* Interactive Category Filter KPI Strip (synced to selected map window) */}
       <ul
-        aria-label="Posted now by category — select to filter map and live dispatch"
+        aria-label={`Alerts by category (${sliceLabel}) — select to filter map and live dispatch`}
         className="grid grid-cols-2 border-l border-t border-rule bg-surface sm:grid-cols-4"
       >
         {CATEGORY_ORDER.map((key) => {
@@ -98,7 +137,7 @@ export default function HomeDashboard({
                 />
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="font-mono text-2xl font-semibold leading-none tracking-tight tabular sm:text-3xl">
-                    {fmt(activeByCategory[key])}
+                    {fmt(kpiCounts[key])}
                   </span>
                   {isActive && (
                     <span className="font-mono text-[0.65rem] font-medium uppercase tracking-wide text-ink-muted">
@@ -151,19 +190,24 @@ export default function HomeDashboard({
         </div>
       </form>
 
-      {/* Flagship 2-Column Workspace: Live Map + Live Dispatch */}
+      {/* Flagship 2-Column Workspace: Historical US Map + Live Dispatch */}
       <div className="mt-5 grid gap-5 lg:grid-cols-[1.42fr_1fr] lg:items-start">
         <section aria-labelledby="map-heading" className="border border-rule bg-surface p-4">
-          <h2 id="map-heading" className="mb-2 text-base font-semibold">
-            Active alerts
-          </h2>
+          <div className="mb-2.5 flex items-baseline justify-between gap-2">
+            <h2 id="map-heading" className="text-base font-semibold">
+              Alert footprint
+            </h2>
+            <span className="font-mono text-xs text-ink-muted">{sliceLabel}</span>
+          </div>
           {mapParks.length > 0 ? (
-            <ParkMap
+            <HistoricalParkMap
               parks={mapParks}
+              months={months}
               category={selectedCategory}
-              onCategoryChange={setSelectedCategory}
-              showFilterBar={false}
-              compact
+              windowKey={windowKey}
+              onWindowChange={setWindowKey}
+              monthIdx={monthIdx}
+              onMonthIdxChange={setMonthIdx}
             />
           ) : (
             <p className="py-10 text-center text-sm text-ink-muted">Map coordinates unavailable.</p>
