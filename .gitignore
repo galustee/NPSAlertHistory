@@ -45,3 +45,6 @@ next-env.d.ts
 /backups
 /dist
 __pycache__/
+
+# Archive harvest output (kept on the harvesting machine)
+archive/bots-out/
