@@ -24,7 +24,7 @@ import { classifyChanges, groupAlerts, type AlertRecord, type Change } from '@/l
 import { categoryKey, type CategoryKey } from '@/lib/categories'
 import { designationGroup } from '@/lib/designation'
 import { CATEGORY_NAMES, formatCursor, parseCursor, type ChangeFilters } from '@/lib/filters'
-import { canonicalParkCode } from '@/lib/park-locations'
+import { canonicalParkCode } from '@/lib/paths'
 import { dayKey } from '@/lib/time'
 import { firstNpsDay, monthsBetween, RECORD_START_DAY } from '@/lib/timeline'
 import { hazardCalendar, type HazardCalendar } from '@/lib/hazards'
