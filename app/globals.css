@@ -1,66 +1,72 @@
 @import "tailwindcss";
 
 /*
- * Landlog design tokens, taken from the Park Service sign standard: a dark
- * green entrance-sign band, white page, and one solid colour per kind of
- * notice (red danger, black closure, safety-yellow caution, blue information).
- * Every category colour is a fill with its own text colour on top.
+ * Landlog design tokens — Modern Vignelli Unigrid & USGS Cartographic Ledger:
+ * warm uncoated map-paper canvas, crisp white document sheets, deep Park
+ * Service entrance-sign green with a 2px brass trim, and one solid colour per
+ * NPS alert category (red danger, charcoal closure, safety-amber caution,
+ * federal-blue information).
  */
 :root {
-  --paper: #ffffff;
-  --paper-raised: #f3f1ee;
-  --ink: #1a1a18;
-  --ink-muted: #696158;
-  --rule: #cbc4bc;
-  --rule-strong: #1a1a18;
-  --band: #22372b;
-  --band-ink: #ffffff;
-  --link: #1a1a18;
+  --paper: #f7f5f0;
+  --surface: #ffffff;
+  --paper-raised: #ede8de;
+  --ink: #191a17;
+  --ink-muted: #5c584f;
+  --rule: #d5cfc3;
+  --rule-strong: #191a17;
+  --band: #1e3328;
+  --band-ink: #f7f5f0;
+  --band-accent: #c5963e;
+  --link: #191a17;
   --focus: #b45309;
 
-  --cat-closure: #1a1a18;
-  --cat-closure-ink: #ffffff;
-  --cat-danger: #da291c;
+  --cat-closure: #191a17;
+  --cat-closure-ink: #f7f5f0;
+  --cat-danger: #c82319;
   --cat-danger-ink: #ffffff;
-  --cat-caution: #f2a900;
-  --cat-caution-ink: #1a1a18;
+  --cat-caution: #e8a000;
+  --cat-caution-ink: #191a17;
   --cat-info: #004b87;
   --cat-info-ink: #ffffff;
-  --cat-other: #696158;
+  --cat-other: #5c584f;
   --cat-other-ink: #ffffff;
 
-  --mark: #fbeeb0;
+  --mark: #f6e28b;
 
-  --diff-add-bg: #dcefd9;
-  --diff-del-bg: #f7dcd8;
+  --diff-add-bg: #d4ecd0;
+  --diff-del-bg: #f6d5d0;
 
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #191816;
-    --paper-raised: #22211e;
-    --ink: #ecebe7;
-    --ink-muted: #a59f96;
-    --rule: #3b3833;
-    --rule-strong: #ecebe7;
-    --band: #22372b;
-    --band-ink: #ffffff;
-    --link: #ecebe7;
+    --paper: #161715;
+    --surface: #1e201d;
+    --paper-raised: #262824;
+    --ink: #eceae4;
+    --ink-muted: #a6a298;
+    --rule: #383a35;
+    --rule-strong: #eceae4;
+    --band: #1a2d23;
+    --band-ink: #f4f2ec;
+    --band-accent: #d4a64e;
+    --link: #eceae4;
     --focus: #f0a64a;
 
     /* Closure flips to a light bar with dark type. */
-    --cat-closure: #ecebe7;
-    --cat-closure-ink: #191816;
-    --cat-info: #2a6fa8;
-    --cat-other: #a59f96;
-    --cat-other-ink: #191816;
+    --cat-closure: #eceae4;
+    --cat-closure-ink: #161715;
+    --cat-danger: #dc3c32;
+    --cat-info: #2e78b5;
+    --cat-other: #a6a298;
+    --cat-other-ink: #161715;
 
-    --mark: #4d4214;
+    --mark: #544714;
 
-    --diff-add-bg: #1f3a26;
-    --diff-del-bg: #4a2320;
+    --diff-add-bg: #1e3d26;
+    --diff-del-bg: #4d2420;
 
     color-scheme: dark;
   }
@@ -68,6 +74,7 @@
 
 @theme inline {
   --color-paper: var(--paper);
+  --color-surface: var(--surface);
   --color-paper-raised: var(--paper-raised);
   --color-ink: var(--ink);
   --color-ink-muted: var(--ink-muted);
@@ -75,6 +82,7 @@
   --color-rule-strong: var(--rule-strong);
   --color-band: var(--band);
   --color-band-ink: var(--band-ink);
+  --color-band-accent: var(--band-accent);
   --font-sans: var(--font-public-sans), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-source-serif), ui-serif, Georgia, serif;
   --font-display: var(--font-national-park), var(--font-public-sans), ui-sans-serif, sans-serif;
@@ -94,12 +102,18 @@ time,
   font-variant-numeric: tabular-nums;
 }
 
-/* Links are underlined unless a component says otherwise (list titles). */
+/* Links carry crisp underlines in prose; lists and tables opt out via no-underline. */
 a {
   color: var(--link);
   text-decoration-line: underline;
-  text-underline-offset: 0.18em;
+  text-underline-offset: 0.2em;
   text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
+  transition: color 0.12s ease, text-decoration-color 0.12s ease, background-color 0.12s ease;
+}
+
+a:hover {
+  text-decoration-color: currentColor;
 }
 
 :focus-visible {
@@ -119,6 +133,7 @@ details > summary::before {
   content: "▸";
   display: inline-block;
   width: 1.1em;
+  color: var(--ink-muted);
   transition: transform 0.15s;
 }
 details[open] > summary::before {
@@ -129,6 +144,7 @@ ins.diff-add {
   background: var(--diff-add-bg);
   color: inherit;
   text-decoration: none;
+  padding: 0 0.12em;
 }
 /* A replaced word reads "old new", not "oldnew". */
 del.diff-del + ins.diff-add {
@@ -137,6 +153,7 @@ del.diff-del + ins.diff-add {
 del.diff-del {
   background: var(--diff-del-bg);
   color: inherit;
+  padding: 0 0.12em;
 }
 
 /* Headings and big numerals in National Park, drawn from NPS trail signs. */
@@ -145,6 +162,92 @@ h2,
 h3,
 .font-display {
   font-family: var(--font-display);
+}
+
+/* Architectural form controls (no raw OS select chrome). */
+.field-control {
+  display: block;
+  min-height: 2.5rem;
+  width: 100%;
+  border-radius: 0;
+  border: 1px solid var(--rule);
+  background-color: var(--surface);
+  padding: 0.45rem 0.65rem;
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  color: var(--ink);
+  transition: border-color 0.12s ease;
+}
+
+.field-control::placeholder {
+  color: var(--ink-muted);
+}
+
+.field-control:hover {
+  border-color: var(--ink-muted);
+}
+
+.field-control:focus {
+  border-color: var(--rule-strong);
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+
+.field-select {
+  appearance: none;
+  padding-right: 2rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 4.25L6 7.75L9.5 4.25' stroke='%235c584f' stroke-width='1.5' stroke-linecap='square'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.65rem center;
+  background-size: 12px 12px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .field-select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 4.25L6 7.75L9.5 4.25' stroke='%23a6a298' stroke-width='1.5' stroke-linecap='square'/%3E%3C/svg%3E");
+  }
+}
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.5rem;
+  background: var(--band);
+  color: var(--band-ink);
+  border: 1px solid var(--band);
+  padding: 0.5rem 1.15rem;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.9375rem;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition: opacity 0.12s ease, background-color 0.12s ease;
+}
+
+.btn-primary:hover {
+  opacity: 0.92;
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.25rem;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  padding: 0.35rem 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  text-decoration: none;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.btn-secondary:hover {
+  border-color: var(--rule-strong);
+  background: var(--paper-raised);
 }
 
 }

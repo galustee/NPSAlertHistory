@@ -5,7 +5,19 @@ import { formatInstant, formatInstantDay } from '@/lib/time'
  * Every recorded version on a time axis, one lane per title. Position is the
  * capture time; each tick links to that version below.
  */
-export default function VersionStrip({ lanes, start, end }: { lanes: Lane[]; start: string; end: string }) {
+export default function VersionStrip({
+  lanes,
+  start,
+  end,
+  activeVersion = null,
+  onSelectVersion,
+}: {
+  lanes: Lane[]
+  start: string
+  end: string
+  activeVersion?: number | null
+  onSelectVersion?: (n: number) => void
+}) {
   const t0 = Date.parse(start)
   const t1 = Date.parse(end)
   const pct = (at: string) => `${(((Date.parse(at) - t0) / Math.max(1, t1 - t0)) * 100).toFixed(2)}%`
@@ -27,27 +39,46 @@ export default function VersionStrip({ lanes, start, end }: { lanes: Lane[]; sta
   }
 
   return (
-    <figure className="mb-8">
-      <figcaption className="mb-2 text-sm text-ink-muted">Each mark is a version, placed by when it was captured, in a row for its title.</figcaption>
-      <div className="space-y-2" aria-hidden="true">
+    <figure className="mb-6 border border-rule bg-surface p-4">
+      <figcaption className="mb-3 text-xs text-ink-muted">
+        Each mark is a version, placed by when it was captured, in a row for its title. Click any mark to open that version.
+      </figcaption>
+      <div className="space-y-2.5" aria-hidden="true">
         {lanes.map((lane) => (
           <div key={lane.label}>
             <div className="truncate text-sm" title={lane.titles.join('\n')}>
               {lane.label} <span className="text-ink-muted tabular">({lane.ticks.length})</span>
             </div>
             <div className="relative h-5 border-b border-rule">
-              {lane.ticks.map((t) => (
-                <a
-                  key={t.n}
-                  href={`#v${t.n}`}
-                  tabIndex={-1}
-                  title={`Version ${t.n}, ${formatInstant(t.at)}`}
-                  className="group absolute bottom-0 flex h-5 w-2 -translate-x-1/2 justify-center"
-                  style={{ left: pct(t.at) }}
-                >
-                  <span className="block h-4 w-0.5 bg-ink group-hover:h-5 group-hover:w-1" />
-                </a>
-              ))}
+              {lane.ticks.map((t) => {
+                const isActive = activeVersion === t.n
+                return (
+                  <a
+                    key={t.n}
+                    href={`#v${t.n}`}
+                    tabIndex={-1}
+                    onClick={
+                      onSelectVersion
+                        ? (e) => {
+                            e.preventDefault()
+                            onSelectVersion(t.n)
+                          }
+                        : undefined
+                    }
+                    title={`Version ${t.n}, ${formatInstant(t.at)}`}
+                    className="group absolute bottom-0 flex h-5 w-2.5 -translate-x-1/2 items-end justify-center no-underline"
+                    style={{ left: pct(t.at) }}
+                  >
+                    <span
+                      className={`block transition-all ${
+                        isActive
+                          ? 'h-5 w-1 bg-band-accent'
+                          : 'h-3.5 w-0.5 bg-band group-hover:h-5 group-hover:w-1 group-hover:bg-band-accent'
+                      }`}
+                    />
+                  </a>
+                )
+              })}
             </div>
           </div>
         ))}

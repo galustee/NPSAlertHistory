@@ -10,8 +10,8 @@ import { cache } from 'react'
 import { unstable_cache } from 'next/cache'
 import {
   fetchEveryRow,
-  fetchParkByCode,
-  fetchParkRows,
+  fetchParksByCode,
+  fetchParkRowsForIds,
   fetchParks,
   fetchRowsBefore,
   searchRows,
@@ -24,6 +24,7 @@ import { classifyChanges, groupAlerts, type AlertRecord, type Change } from '@/l
 import { categoryKey, type CategoryKey } from '@/lib/categories'
 import { designationGroup } from '@/lib/designation'
 import { CATEGORY_NAMES, formatCursor, parseCursor, type ChangeFilters } from '@/lib/filters'
+import { canonicalParkCode } from '@/lib/park-locations'
 import { dayKey } from '@/lib/time'
 import { firstNpsDay, monthsBetween, RECORD_START_DAY } from '@/lib/timeline'
 import { hazardCalendar, type HazardCalendar } from '@/lib/hazards'
@@ -50,12 +51,20 @@ export interface AlertSummary {
   editSeenAt: string[]
 }
 
+export interface ParkCategoryCounts {
+  closure: number
+  danger: number
+  caution: number
+  info: number
+}
+
 export interface ParkSummary {
   code: string
   name: string
   designation: string | null
   group: string
   activeAlerts: number
+  activeByCategory?: ParkCategoryCounts
   lastChangeAt: string | null
 }
 
@@ -74,14 +83,15 @@ export const getSiteIndex = cached(async (): Promise<SiteIndex> => {
   const records = groupAlerts(rows)
 
   const alerts: AlertSummary[] = []
-  const perPark = new Map<string, { active: number; last: string }>()
+  const perCode = new Map<string, { active: number; byCat: ParkCategoryCounts; last: string }>()
   const activeByCategory: Record<CategoryKey, number> = { closure: 0, danger: 0, caution: 0, info: 0, other: 0 }
 
   for (const r of records) {
     const park = parkById.get(r.parkId)
     if (!park?.park_code) continue
+    const code = canonicalParkCode(park.park_code)
     alerts.push({
-      parkCode: park.park_code,
+      parkCode: code,
       parkName: park.name,
       npsAlertId: r.npsAlertId,
       title: r.current.title,
@@ -93,29 +103,45 @@ export const getSiteIndex = cached(async (): Promise<SiteIndex> => {
       firstNpsDate: firstNpsDay(r),
       editSeenAt: r.versions.slice(0, -1).map((v) => v.seenAt).reverse(),
     })
-    const stat = perPark.get(r.parkId) ?? { active: 0, last: '' }
+    const stat = perCode.get(code) ?? { active: 0, byCat: { closure: 0, danger: 0, caution: 0, info: 0 }, last: '' }
     if (r.isActive) {
       stat.active++
-      activeByCategory[categoryKey(r.current.category)]++
+      const cat = categoryKey(r.current.category)
+      activeByCategory[cat]++
+      if (cat !== 'other') stat.byCat[cat]++
     }
     if (r.current.seenAt > stat.last) stat.last = r.current.seenAt
-    perPark.set(r.parkId, stat)
+    perCode.set(code, stat)
   }
 
   const hazards = hazardCalendar(records, monthsBetween(RECORD_START_DAY.slice(0, 7), dayKey(new Date()).slice(0, 7)))
 
+  // Collapse locale-prefixed park rows (e.g. "es-es/cham") into their canonical code.
+  const canonicalParks = new Map<string, ParkRow>()
+  for (const p of parks) {
+    if (!p.park_code) continue
+    const code = canonicalParkCode(p.park_code)
+    const existing = canonicalParks.get(code)
+    if (!existing || p.park_code.toLowerCase() === code) {
+      canonicalParks.set(code, { ...p, park_code: code })
+    }
+  }
+
   return {
     hazards,
-    parks: parks
-      .filter((p) => p.park_code)
-      .map((p) => ({
-        code: p.park_code,
-        name: p.name,
-        designation: p.designation,
-        group: designationGroup(p.designation),
-        activeAlerts: perPark.get(p.id)?.active ?? 0,
-        lastChangeAt: perPark.get(p.id)?.last || null,
-      }))
+    parks: [...canonicalParks.values()]
+      .map((p) => {
+        const stat = perCode.get(p.park_code)
+        return {
+          code: p.park_code,
+          name: p.name,
+          designation: p.designation,
+          group: designationGroup(p.designation),
+          activeAlerts: stat?.active ?? 0,
+          activeByCategory: stat?.byCat ?? { closure: 0, danger: 0, caution: 0, info: 0 },
+          lastChangeAt: stat?.last || null,
+        }
+      })
       .sort((a, b) => a.name.localeCompare(b.name)),
     alerts,
     activeByCategory,
@@ -136,9 +162,11 @@ export interface ParkDetail {
 }
 
 export const getPark = cached(async (code: string): Promise<ParkDetail | null> => {
-  const park = await fetchParkByCode(code.toLowerCase())
-  if (!park) return null
-  const records = groupAlerts(await fetchParkRows(park.id))
+  const clean = canonicalParkCode(code)
+  const matched = await fetchParksByCode(clean)
+  if (matched.length === 0) return null
+  const park: ParkRow = { ...matched[0], park_code: clean }
+  const records = groupAlerts(await fetchParkRowsForIds(matched.map((p) => p.id)))
   const newestFirst = (a: AlertRecord, b: AlertRecord) => b.current.seenAt.localeCompare(a.current.seenAt)
   const year = String(new Date().getUTCFullYear())
   const mostEdited = records.reduce<AlertRecord | null>(
@@ -163,9 +191,12 @@ export interface AlertDetail {
 }
 
 export const getAlert = cached(async (code: string, npsAlertId: string): Promise<AlertDetail | null> => {
-  const park = await fetchParkByCode(code.toLowerCase())
-  if (!park) return null
-  const rows = (await fetchRowsForAlerts([npsAlertId])).filter((r) => r.park_id === park.id)
+  const clean = canonicalParkCode(code)
+  const matched = await fetchParksByCode(clean)
+  if (matched.length === 0) return null
+  const park: ParkRow = { ...matched[0], park_code: clean }
+  const ids = new Set(matched.map((p) => p.id))
+  const rows = (await fetchRowsForAlerts([npsAlertId])).filter((r) => ids.has(r.park_id))
   const [alert] = groupAlerts(rows)
   return alert ? { park, alert } : null
 }, 'alert')
@@ -196,11 +227,15 @@ function shiftDay(day: string, days: number): string {
 export const getChanges = cached(async (filters: ChangeFilters, limit: number): Promise<ChangePage> => {
   const parks = await fetchParks()
   const parkById = new Map(parks.map((p) => [p.id, p]))
-  const parkId = filters.park ? parks.find((p) => p.park_code === filters.park)?.id : undefined
-  if (filters.park && !parkId) return { changes: [], nextBefore: null }
+  const matchedParkIds = filters.park
+    ? new Set(parks.filter((p) => canonicalParkCode(p.park_code) === filters.park).map((p) => p.id))
+    : null
+  if (filters.park && (!matchedParkIds || matchedParkIds.size === 0)) return { changes: [], nextBefore: null }
+  const singleParkId = matchedParkIds && matchedParkIds.size === 1 ? [...matchedParkIds][0] : undefined
   const typeParks = filters.type
     ? new Set(parks.filter((p) => designationGroup(p.designation) === filters.type).map((p) => p.id))
     : null
+  const needle = filters.q?.toLowerCase()
 
   // Loose database bounds; exact day filtering happens in the display time zone below.
   const after = filters.from ? shiftDay(filters.from, -1) + 'T00:00:00Z' : undefined
@@ -218,7 +253,7 @@ export const getChanges = cached(async (filters: ChangeFilters, limit: number): 
       before: cursor,
       after,
       category: filters.category ? CATEGORY_NAMES[filters.category] : undefined,
-      parkId,
+      parkId: singleParkId,
       limit: PAGE_ROWS,
     })
     if (rows.length < PAGE_ROWS) exhausted = true
@@ -236,9 +271,23 @@ export const getChanges = cached(async (filters: ChangeFilters, limit: number): 
       if (filters.from && day < filters.from) continue
       if (filters.to && day > filters.to) continue
       if (filters.kind && c.kind !== filters.kind) continue
+      if (matchedParkIds && !matchedParkIds.has(row.park_id)) continue
       if (typeParks && !typeParks.has(row.park_id)) continue
+      if (
+        needle &&
+        !row.title.toLowerCase().includes(needle) &&
+        !(row.description ?? '').toLowerCase().includes(needle)
+      ) {
+        continue
+      }
       const p = parkById.get(row.park_id)
-      out.push({ ...c, park: { code: p?.park_code ?? '', name: p?.name ?? 'Unknown park' } })
+      out.push({
+        ...c,
+        park: {
+          code: p?.park_code ? canonicalParkCode(p.park_code) : '',
+          name: p?.name ?? 'Unknown park',
+        },
+      })
     }
     if (exhausted && out.length < limit) {
       last = null
@@ -272,12 +321,15 @@ export const searchAlerts = cached(async (phrase: string): Promise<SearchHit[]> 
   const [history, parks] = await Promise.all([fetchRowsForAlerts(rows.map((r) => r.nps_alert_id)), fetchParks()])
   const parkById = new Map(parks.map((p) => [p.id, p]))
   return groupAlerts(history)
-    .map((alert) => ({
-      parkCode: parkById.get(alert.parkId)?.park_code ?? '',
-      parkName: parkById.get(alert.parkId)?.name ?? 'Unknown park',
-      alert,
-      matching: alert.versions.filter((v) => matchIds.has(v.id)).length,
-    }))
+    .map((alert) => {
+      const p = parkById.get(alert.parkId)
+      return {
+        parkCode: p?.park_code ? canonicalParkCode(p.park_code) : '',
+        parkName: p?.name ?? 'Unknown park',
+        alert,
+        matching: alert.versions.filter((v) => matchIds.has(v.id)).length,
+      }
+    })
     .filter((h) => h.parkCode)
     .sort((a, b) => Number(b.alert.isActive) - Number(a.alert.isActive) || b.alert.current.seenAt.localeCompare(a.alert.current.seenAt))
 }, 'search')

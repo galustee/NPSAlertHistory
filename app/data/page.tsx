@@ -69,7 +69,9 @@ export default function DataPage() {
             Actions, which ran it far less often. This is GitHub&rsquo;s record of those runs; GitHub keeps run history
             from March 5 only. Since December 13 the collector runs from the database every 15 minutes.
           </p>
-          <CoverageStrip />
+          <div className="border border-rule bg-surface p-4">
+            <CoverageStrip />
+          </div>
         </Section>
 
         <Section id="gaps" heading="Known gaps">
@@ -94,20 +96,24 @@ export default function DataPage() {
         </Section>
 
         <Section id="downloads" heading="Downloads">
-          <table className="w-full text-left text-base">
-            <tbody>
-              {DOWNLOADS.map((d) => (
-                <tr key={d.href} className="border-b border-rule align-baseline">
-                  <th scope="row" className="whitespace-nowrap py-2 pr-5 font-semibold">
-                    {/* Route handlers, not pages: a plain link is right here. */}
-                    {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-                    <a href={d.href}>{d.label}</a>
-                  </th>
-                  <td className="py-2 text-ink-muted">{d.what}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="border border-rule bg-surface">
+            <table className="w-full border-collapse text-left text-base">
+              <tbody>
+                {DOWNLOADS.map((d) => (
+                  <tr key={d.href} className="border-b border-rule align-baseline transition-colors last:border-b-0 hover:bg-paper-raised/45">
+                    <th scope="row" className="whitespace-nowrap py-2.5 pl-4 pr-5 font-semibold">
+                      {/* Route handlers, not pages: a plain link is right here. */}
+                      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+                      <a href={d.href} className="no-underline hover:underline">
+                        {d.label}
+                      </a>
+                    </th>
+                    <td className="py-2.5 pr-4 text-sm text-ink-muted">{d.what}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <p>
             API reference: <a href={`${REPO}/blob/main/docs/api.md`} rel="noopener noreferrer">docs/api.md</a>. No key is
             needed. Source code: <a href={REPO} rel="noopener noreferrer">GitHub</a>.

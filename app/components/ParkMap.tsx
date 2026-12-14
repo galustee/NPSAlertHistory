@@ -57,8 +57,8 @@ export default function ParkMap({ points }: { points: MapPoint[] }) {
                   y={p[3]}
                   r={radius(p[4])}
                   fill={`var(--cat-${p[5]})`}
-                  fillOpacity={hover === i ? 1 : 0.8}
-                  stroke="var(--paper)"
+                  fillOpacity={hover === i ? 1 : 0.85}
+                  stroke="var(--surface)"
                   strokeWidth={1.5}
                 />
               </a>
@@ -67,7 +67,7 @@ export default function ParkMap({ points }: { points: MapPoint[] }) {
         </svg>
         {hovered && (
           <div
-            className={`pointer-events-none absolute z-10 -translate-y-full whitespace-nowrap border border-rule-strong bg-paper px-2 py-1 text-sm shadow-sm ${
+            className={`pointer-events-none absolute z-10 -translate-y-full whitespace-nowrap border border-rule-strong bg-surface px-2.5 py-1 text-sm shadow-sm ${
               hovered[2] < W * 0.2 ? '-translate-x-4' : hovered[2] > W * 0.8 ? '-translate-x-[calc(100%-1rem)]' : '-translate-x-1/2'
             }`}
             style={{ left: `${(hovered[2] / W) * 100}%`, top: `calc(${(hovered[3] / H) * 100}% - 14px)` }}
