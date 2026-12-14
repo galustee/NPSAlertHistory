@@ -21,6 +21,7 @@ import gzip
 import hashlib
 import json
 import os
+import re
 import sys
 import urllib.parse
 
@@ -130,37 +131,68 @@ def norm(s):
     return ' '.join(str(s or '').split()).lower()
 
 
+FIELD_MAP = {  # output name -> candidate keys (case-insensitive, FIC_ prefix stripped)
+    'nps_alert_id': ('unique_id', 'id', 'alertid'),
+    'title': ('title',),
+    'description': ('description', 'desc'),
+    'category': ('category', 'type'),
+    'url': ('linkurl', 'url'),
+    'start_date': ('start_date', 'startdate'),
+    'end_date': ('end_date', 'enddate'),
+}
+
+
+def _alert_lists(obj, path=''):
+    """Yield (path, list) for every list of dicts in a JSON value."""
+    if isinstance(obj, list):
+        if obj and all(isinstance(x, dict) for x in obj):
+            yield path, obj
+        for x in obj:
+            yield from _alert_lists(x, path)
+    elif isinstance(obj, dict):
+        for k, v in obj.items():
+            yield from _alert_lists(v, f'{path}.{k}'.lstrip('.'))
+
+
+def _clean(v):
+    s = str(v if v is not None else '')
+    # The 2016-era files URL-encode their text ("Bandelier%20access").
+    if ' ' not in s and re.search(r'%[0-9A-Fa-f]{2}', s):
+        s = urllib.parse.unquote(s)
+    return ' '.join(s.split())
+
+
 def parse_alerts(raw: bytes):
-    """Return a list of alert dicts, or None if the file is not alert JSON."""
-    text = raw.decode('utf-8-sig', 'replace').strip()
+    """Return a list of alert dicts, or None if the file is not alert JSON.
+
+    2016-2021 files are {"CEDATA": [{"FIC_title", "FIC_description", ...}]},
+    early 2016 adds CHOOSERDATA and URL-encodes text, and some 2018 copies are
+    UTF-16 with a BOM. The largest list of dicts carrying a title or
+    description is taken as the alerts; none means no alerts were in effect.
+    """
+    if raw[:2] in (b'\xfe\xff', b'\xff\xfe'):
+        text = raw.decode('utf-16', 'replace').strip()
+    else:
+        text = raw.decode('utf-8-sig', 'replace').strip()
     if not text:
         return []
     try:
         data = json.loads(text)
     except ValueError:
         return None
-    if isinstance(data, dict):
-        for key in ('data', 'alerts', 'Alerts', 'items'):
-            if isinstance(data.get(key), list):
-                data = data[key]
-                break
-        else:
-            return None
-    if not isinstance(data, list):
+    if not isinstance(data, (list, dict)):
         return None
+    lists = [lst for _, lst in _alert_lists(data)
+             if any('title' in k.lower() or 'description' in k.lower() for x in lst for k in x)]
+    if not lists:
+        return []
     out = []
-    for a in data:
-        if not isinstance(a, dict):
-            continue
-        get_ = lambda *ks: next((a[k] for k in ks if a.get(k) not in (None, '')), None)  # noqa: E731
-        out.append({
-            'nps_alert_id': get_('id', 'ID', 'alertId'),
-            'title': get_('title', 'Title', 'name'),
-            'description': get_('description', 'Description', 'body', 'text'),
-            'category': get_('category', 'Category', 'type', 'alertType'),
-            'url': get_('url', 'URL', 'link'),
-            'raw': a,
-        })
+    for x in max(lists, key=len):
+        low = {re.sub(r'^fic_', '', k.lower()): v for k, v in x.items()}
+        a = {name: next((_clean(low[k]) for k in keys if k in low and _clean(low[k])), None)
+             for name, keys in FIELD_MAP.items()}
+        a['raw'] = x
+        out.append(a)
     return out
 
 
@@ -244,6 +276,9 @@ def emit(code, key, st, w, ended):
         'title': a['title'],
         'description': a['description'],
         'alert_url': a['url'],
+        # NPS's own start/end dates where the file has them (often blank).
+        'nps_start_date': a.get('start_date'),
+        'nps_end_date': a.get('end_date'),
         # The alert existed at every capture from first to last seen. It
         # started after not_seen_before and ended before not_seen_after.
         'not_seen_before': iso(st['before']) if st['before'] else None,
