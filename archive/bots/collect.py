@@ -36,6 +36,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(os.path.dirname(HERE), 'bots-out', 'raw')
 MASTODON_HOST = 'mastodon.social'
 BSKY = 'https://public.api.bsky.app/xrpc'
+BSKY_FILTER = 'posts_and_author_threads'
 
 # Search terms used to find the bot accounts. Discovery only lists candidates;
 # accounts.json decides what is collected (edit it by hand if needed).
@@ -226,14 +227,21 @@ def collect_mastodon(acct_key, acc, state):
 
 
 def collect_bluesky(acct_key, acc, state):
-    """Page app.bsky.feed.getAuthorFeed (posts only, no reposts) back to SINCE."""
+    """Page app.bsky.feed.getAuthorFeed back to SINCE: own posts plus the bot's own
+    thread continuations ("(2/2)" replies), no reposts."""
     path = os.path.join(OUT, 'bluesky', acc['handle'] + '.jsonl')
     s = state.setdefault(acct_key, {})
+    if s.get('filter') != BSKY_FILTER:
+        # Earlier runs used posts_no_replies, which drops the continuations: start over.
+        s.clear()
+        s['filter'] = BSKY_FILTER
+        if os.path.exists(path):
+            os.remove(path)
     n = 0
 
     def page(cursor):
         return get_json(q(f'{BSKY}/app.bsky.feed.getAuthorFeed', actor=acc['did'], limit=100,
-                          filter='posts_no_replies', cursor=cursor))
+                          filter=BSKY_FILTER, cursor=cursor))
 
     def own_posts(feed):
         return [i['post'] for i in feed if not i.get('reason') and i['post']['author']['did'] == acc['did']]
@@ -292,6 +300,7 @@ def collect(only=None):
 
 
 if __name__ == '__main__':
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')  # Windows consoles default to cp1252
     ap = argparse.ArgumentParser()
     ap.add_argument('cmd', choices=['discover', 'collect'])
     ap.add_argument('--account', action='append', help='collect only this accounts.json key (repeatable)')
