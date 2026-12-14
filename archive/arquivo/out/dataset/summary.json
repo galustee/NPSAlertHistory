@@ -1,0 +1,102 @@
+{
+ "source": "arquivo_pt",
+ "built_at": "2026-12-14T07:47:22+00:00",
+ "capture_rows": 1798,
+ "capture_rows_by_status": {
+  "200": 1790,
+  "404": 2,
+  "503": 6
+ },
+ "parse_status": {
+  "ok": 1790,
+  "no_content": 8
+ },
+ "parks_with_captures": 256,
+ "parks_by_lang": {
+  "en": 256,
+  "es": 0
+ },
+ "rows_by_year": {
+  "2016": 35,
+  "2017": 19,
+  "2018": 623,
+  "2019": 523,
+  "2020": 417,
+  "2021": 181
+ },
+ "first": "2016-05-13T17:56:34Z",
+ "last": "2021-10-29T19:43:54Z",
+ "distinct_digests": 1211,
+ "distinct_contents": 1281,
+ "alert_rows": 3975,
+ "distinct_alerts": 1655,
+ "alerts_with_nps_id": 3975,
+ "schemas": {
+  "CEDATA:FIC_category,FIC_description,FIC_end_date,FIC_internal_link,FIC_linkURL,FIC_region_code,FIC_site_code,FIC_start_date,FIC_title,FIC_unique_id": 1163,
+  "no_alert_list": 99,
+  "CEDATA:FIC_category,FIC_description,FIC_internal_link,FIC_linkURL,FIC_region_code,FIC_site_code,FIC_title,FIC_unique_id": 19
+ },
+ "dt_lag_seconds_abs_le_60_pct": 100.0,
+ "top_parks": [
+  [
+   "grca",
+   116
+  ],
+  [
+   "yose",
+   106
+  ],
+  [
+   "pore",
+   79
+  ],
+  [
+   "seki",
+   71
+  ],
+  [
+   "deva",
+   64
+  ],
+  [
+   "lavo",
+   63
+  ],
+  [
+   "pinn",
+   55
+  ],
+  [
+   "depo",
+   50
+  ],
+  [
+   "yell",
+   39
+  ],
+  [
+   "gate",
+   37
+  ],
+  [
+   "stli",
+   31
+  ],
+  [
+   "havo",
+   29
+  ],
+  [
+   "jotr",
+   25
+  ],
+  [
+   "acad",
+   24
+  ],
+  [
+   "romo",
+   24
+  ]
+ ]
+}

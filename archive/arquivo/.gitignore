@@ -1,0 +1,5 @@
+out/raw/
+out/cdx/
+out/fetch_failures.json
+*.log
+__pycache__/
