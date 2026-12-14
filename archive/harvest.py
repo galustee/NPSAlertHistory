@@ -40,7 +40,7 @@ ABSENT_TO_END = 2
 def park_codes(arg):
     if arg:
         return [c.strip() for c in arg.split(',') if c.strip()]
-    with open(os.path.join(HERE, '..', 'park-names-mapping.json')) as f:
+    with open(os.path.join(HERE, '..', 'park-names-mapping.json'), encoding='utf-8') as f:
         return sorted(c for c in json.load(f) if c not in SKIP_CODES)
 
 
@@ -54,7 +54,7 @@ def write_atomic(path, data: bytes):
 
 def dead_letter(stage, park, info):
     os.makedirs(OUT, exist_ok=True)
-    with open(os.path.join(OUT, 'dead-letter.jsonl'), 'a') as f:
+    with open(os.path.join(OUT, 'dead-letter.jsonl'), 'a', encoding='utf-8') as f:
         f.write(json.dumps({'stage': stage, 'park': park, **info}) + '\n')
 
 
@@ -93,7 +93,7 @@ def read_cdx(code):
     path = os.path.join(OUT, 'cdx', f'{code}.jsonl')
     if not os.path.exists(path):
         return None
-    with open(path) as f:
+    with open(path, encoding='utf-8') as f:
         return [json.loads(l) for l in f if l.strip()]
 
 
@@ -263,7 +263,7 @@ def build(codes):
     d = os.path.join(OUT, 'dataset')
     os.makedirs(d, exist_ok=True)
     names = ('alerts', 'captures', 'versions')
-    w = {n: open(os.path.join(d, f'{n}.jsonl.tmp'), 'w') for n in names}
+    w = {n: open(os.path.join(d, f'{n}.jsonl.tmp'), 'w', encoding='utf-8') for n in names}
     for code in codes:
         build_park(code, w)
     for n in names:
