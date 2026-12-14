@@ -1,6 +1,7 @@
 import { geoAlbersUsa } from 'd3-geo'
 import { CATEGORY_ORDER, categoryKey, type CategoryKey } from '@/lib/categories'
-import { canonicalParkCode, NON_GEOGRAPHIC_PARK_CODES, type ParkGeo } from '@/lib/park-locations'
+import type { ParkGeo } from '@/lib/park-locations'
+import { canonicalParkCode, NON_GEOGRAPHIC_PARK_CODES } from '@/lib/paths'
 import type { AlertSummary, ParkSummary } from '@/lib/queries'
 
 /** Matches public/maps/us-albers.svg (us-atlas states-albers-10m). */

@@ -1,6 +1,9 @@
 import { unstable_cache } from 'next/cache'
 import { USE_FIXTURES } from '@/lib/alert-rows'
 import type { LatLon } from '@/lib/park-map'
+import { canonicalParkCode, NON_GEOGRAPHIC_PARK_CODES } from '@/lib/paths'
+
+export { canonicalParkCode, NON_GEOGRAPHIC_PARK_CODES }
 
 const NPS_PARKS_URL = 'https://developer.nps.gov/api/v1/parks?limit=1000'
 
@@ -9,21 +12,10 @@ export interface ParkGeo extends LatLon {
   states: string
 }
 
-/**
- * Normalize a park code: lowercase and strip stray NPS locale prefixes like
- * "es-es/cham" so routes and lookups never 404 or split one park in two.
- */
-export function canonicalParkCode(raw: string): string {
-  return raw.trim().toLowerCase().replace(/^[a-z]{2}-[a-z]{2}\//, '')
-}
-
 /** Alert-feed park codes that alias a different official NPS parks API code. */
 const CODE_ALIASES: Record<string, string> = {
   inau: 'thri',
 }
-
-/** Administrative NPS codes that are system-wide rather than a single geographic park. */
-export const NON_GEOGRAPHIC_PARK_CODES = new Set(['opot'])
 
 /** Contiguous-US units occasionally missing or aliased in the NPS /parks coordinate list. */
 const FALLBACK_GEO: Record<string, ParkGeo> = {
@@ -54,7 +46,11 @@ const fetchParkGeo = unstable_cache(
     if (USE_FIXTURES) return Object.entries(FIXTURE_GEO)
     const key = process.env.NPS_API_KEY
     if (!key) throw new Error('NPS_API_KEY is not set')
-    const res = await fetch(NPS_PARKS_URL, { cache: 'no-store', headers: { 'X-Api-Key': key } })
+    const res = await fetch(NPS_PARKS_URL, {
+      cache: 'no-store',
+      headers: { 'X-Api-Key': key },
+      signal: AbortSignal.timeout(5000),
+    })
     if (!res.ok) throw new Error(`NPS parks API: HTTP ${res.status}`)
     const body = (await res.json()) as {
       data?: { parkCode?: string; latitude?: string; longitude?: string; states?: string }[]
