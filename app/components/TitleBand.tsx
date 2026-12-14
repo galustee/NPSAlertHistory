@@ -10,11 +10,13 @@ import NavLinks from '@/app/components/NavLinks'
 export default function TitleBand({
   title,
   kicker,
+  aside,
   children,
   size = 'sm',
 }: {
   title?: string
   kicker?: React.ReactNode
+  aside?: React.ReactNode
   children?: React.ReactNode
   /** 'md' for long alert headlines; 'sm' for standard page headings. */
   size?: 'lg' | 'md' | 'sm'
@@ -27,20 +29,23 @@ export default function TitleBand({
         </div>
       </div>
       {title && (
-        <div className="mx-auto max-w-5xl px-5 pt-6 sm:px-8 sm:pt-7">
+        <div className="mx-auto max-w-5xl px-5 pt-5 sm:px-8 sm:pt-6">
           {kicker && (
             <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-ink-muted">
               {kicker}
             </div>
           )}
-          <h1
-            className={`font-semibold leading-[1.15] tracking-[-0.02em] text-ink ${
-              size === 'md' ? 'max-w-4xl text-2xl sm:text-3xl' : 'text-2xl sm:text-[2rem]'
-            }`}
-          >
-            {title}
-          </h1>
-          {children && <div className="mt-2 max-w-3xl text-sm text-ink-muted">{children}</div>}
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h1
+              className={`font-semibold leading-[1.15] tracking-[-0.02em] text-ink ${
+                size === 'md' ? 'max-w-4xl text-2xl sm:text-3xl' : 'text-2xl sm:text-[1.75rem]'
+              }`}
+            >
+              {title}
+            </h1>
+            {aside && <div className="shrink-0">{aside}</div>}
+          </div>
+          {children && <div className="mt-1.5 max-w-3xl text-sm text-ink-muted">{children}</div>}
         </div>
       )}
     </header>

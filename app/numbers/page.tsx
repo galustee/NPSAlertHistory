@@ -44,7 +44,9 @@ export default async function NumbersPage() {
 
   return (
     <>
-      <TitleBand title={title} />
+      <TitleBand title={title}>
+        <p>Alert longevity, seasonal hazards, and edit frequency.</p>
+      </TitleBand>
       <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8">
         <Section id="staleness" heading="Active alert age" meta={`${fmt(stale.postedNow)} active`} flush>
           <AlertAgeChart buckets={ageBuckets} totalActive={stale.postedNow} />

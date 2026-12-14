@@ -169,7 +169,7 @@ export default async function SearchPage({ searchParams }: Props) {
               defaultValue={q}
               minLength={2}
               maxLength={100}
-              placeholder="Word or phrase (e.g. rockfall, bear activity, road closed)"
+              placeholder="Search current and past alert wording (e.g. rockfall, bear activity)"
               className="field-control flex-1"
             />
             {status !== 'all' && <input type="hidden" name="status" value={status} />}

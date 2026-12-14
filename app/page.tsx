@@ -16,6 +16,7 @@ export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { alternates: { canonical: '/' } }
 
 const DAY_MS = 24 * 60 * 60 * 1000
+const fmt = (n: number) => n.toLocaleString('en-US')
 
 function groupRecentChanges(changes: ChangeWithPark[]): DispatchItem[] {
   const seen = new Map<string, { primary: ChangeWithPark; parks: { code: string; name: string }[] }>()
@@ -70,6 +71,8 @@ function groupRecentChanges(changes: ChangeWithPark[]): DispatchItem[] {
 export default async function Home() {
   const [index, changes, geo] = await Promise.all([getSiteIndex(), getRecentChanges(60), getParkGeo()])
   const { parks, alerts, activeByCategory } = index
+  const postedNow = parks.reduce((n, p) => n + p.activeAlerts, 0)
+  const parksWithAlerts = parks.filter((p) => p.activeAlerts > 0).length
 
   const lastDay = changesSince(changes, DAY_MS)
   const rawDispatch = lastDay.length >= 5 ? lastDay : changes.slice(0, 24)
@@ -94,10 +97,18 @@ export default async function Home() {
 
   return (
     <>
-      <TitleBand />
+      <TitleBand
+        title="National Park alerts"
+        aside={
+          <span className="font-mono text-xs text-ink-muted tabular">
+            {fmt(postedNow)} active · {fmt(parksWithAlerts)} parks
+          </span>
+        }
+      >
+        <p>Live alerts and version history from the National Park Service.</p>
+      </TitleBand>
 
-      <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8">
-        <h1 className="sr-only">National Park alerts</h1>
+      <main id="main" className="mx-auto max-w-5xl px-5 py-5 sm:px-8">
         <HomeDashboard
           activeByCategory={activeByCategory}
           mapParks={mapParks}
