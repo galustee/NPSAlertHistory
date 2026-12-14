@@ -136,7 +136,7 @@ FIELD_MAP = {  # output name -> candidate keys (case-insensitive, FIC_ prefix st
     'title': ('title',),
     'description': ('description', 'desc'),
     'category': ('category', 'type'),
-    'url': ('linkurl', 'url'),
+    'url': ('linkurl', 'url', 'internal_link'),
     'start_date': ('start_date', 'startdate'),
     'end_date': ('end_date', 'enddate'),
 }
@@ -235,7 +235,9 @@ def build_park(code, w):
                                         'digest': r['digest'], 'statuscode': r['statuscode'],
                                         'url': r['original'], 'usable': v is not None,
                                         'source': SOURCE}) + '\n')
-        if v is not None and r['statuscode'] in ('200', '-'):
+        # An empty file is not evidence an alert ended: big parks have bursts
+        # of empty copies among full ones, which would split alerts apart.
+        if v and r['statuscode'] in ('200', '-'):
             caps.append((r['timestamp'], r, v))
     caps.sort(key=lambda c: c[0])
     # Walk captures; an interval opens when a key appears and closes after
