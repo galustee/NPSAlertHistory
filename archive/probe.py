@@ -26,7 +26,7 @@ CDX = 'https://web.archive.org/cdx/search/cdx'
 
 def cdx(**params):
     params.setdefault('output', 'json')
-    status, rows = get_json(CDX + '?' + urllib.parse.urlencode(params), timeout=120)
+    status, rows = get_json(CDX + '?' + urllib.parse.urlencode(params, doseq=True), timeout=120)
     if not rows:
         return status, []
     head, *rest = rows
