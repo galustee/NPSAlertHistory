@@ -93,8 +93,9 @@ export async function backfill(client: pg.PoolClient, feed: NPSAlert[], runsCsv 
   const cronRuns: Array<{ started_at: string; ok: boolean }> = hasCron
     ? (await client.query(
         `select ${iso('d.start_time')} as started_at, d.status = 'succeeded' as ok
-         from cron.job_run_details d join cron.job j on j.jobid = d.jobid
-         where j.jobname = 'poll-nps-alerts'`
+         from cron.job_run_details d
+         -- Match on the command, not cron.job: unscheduling deletes the job row.
+         where d.command like '%poll_url%'`
       )).rows
     : []
   const runs: LegacyRun[] = [
