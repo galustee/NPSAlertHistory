@@ -129,7 +129,7 @@ export default function AlertAgeChart({ buckets, totalActive }: { buckets: Alert
                   <span className="mr-2 inline-block align-baseline">
                     <CategoryBadge category={a.category} />
                   </span>
-                  <Link href={alertPath(a.parkCode, a.npsAlertId)} className="font-medium no-underline hover:underline">
+                  <Link href={alertPath(a.parkCode, a.npsAlertId, a.title)} className="font-medium no-underline hover:underline">
                     {a.title}
                   </Link>
                   <span className="ml-2 text-xs text-ink-muted">

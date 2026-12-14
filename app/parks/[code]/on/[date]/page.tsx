@@ -141,7 +141,7 @@ function Results({ heading, note, items, code, empty }: { heading: string; note?
             return (
               <li key={alert.npsAlertId} className="px-5 py-5">
                 <h3 className="text-lg font-semibold leading-snug">
-                  <Link href={`${alertPath(code, alert.npsAlertId)}#v${n}`} className="no-underline hover:underline">
+                  <Link href={`${alertPath(code, alert.npsAlertId, alert.current.title)}#v${n}`} className="no-underline hover:underline">
                     {wording.title}
                   </Link>
                 </h3>

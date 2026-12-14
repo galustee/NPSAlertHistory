@@ -41,7 +41,7 @@ export default function PastAlertTable({ records, parkCode, now }: { records: Al
                   <CategoryBadge category={alert.current.category} />
                 </td>
                 <td className="w-full py-3 pr-4 text-base">
-                  <Link href={alertPath(parkCode, alert.npsAlertId)} className="font-medium no-underline hover:underline">
+                  <Link href={alertPath(parkCode, alert.npsAlertId, alert.current.title)} className="font-medium no-underline hover:underline">
                     {alert.current.title}
                   </Link>
                   <span className="tabular mt-0.5 block text-xs text-ink-muted sm:hidden">{seen}</span>

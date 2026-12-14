@@ -19,7 +19,7 @@ export default function AlertCard({
   headingLevel?: 2 | 3
 }) {
   const { current, versions } = alert
-  const href = alertPath(parkCode, alert.npsAlertId)
+  const href = alertPath(parkCode, alert.npsAlertId, current.title)
   const Heading = headingLevel === 2 ? 'h2' : 'h3'
   const edited = versions.length > 1
   const sourceUrl = safeExternalUrl(current.url)

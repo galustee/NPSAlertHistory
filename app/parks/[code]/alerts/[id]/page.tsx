@@ -1,14 +1,12 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import { notFound, permanentRedirect } from 'next/navigation'
 import TitleBand from '@/app/components/TitleBand'
 import { Overbar } from '@/app/components/CategoryBadge'
 import Timestamp from '@/app/components/Timestamp'
 import AlertHistoryViewer from '@/app/components/AlertHistoryViewer'
-import CopyCitationButton from '@/app/components/CopyCitationButton'
 import { getAlert } from '@/lib/queries'
-import { alertPath, parkPath } from '@/lib/paths'
-import { SITE_URL } from '@/lib/site'
+import { alertPath, alertSlug, parkPath } from '@/lib/paths'
 import { formatInstantDay } from '@/lib/time'
 import { versionLanes } from '@/lib/version-lanes'
 import { alertIdSchema, parkCodeSchema, safeExternalUrl } from '@/lib/validation'
@@ -39,7 +37,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const description =
     excerpt(alert.current.description || alert.current.title) +
     (n > 1 ? ` ${n} versions recorded.` : '')
-  const url = alertPath(park.park_code, alert.npsAlertId)
+  const url = alertPath(park.park_code, alert.npsAlertId, alert.current.title)
   return {
     title,
     description,
@@ -53,12 +51,14 @@ export default async function AlertPage({ params }: Params) {
   const data = await load(code, id)
   if (!data) notFound()
   const { park, alert } = data
+  const canonicalSlug = alertSlug(alert.npsAlertId, alert.current.title)
+  if (decodeURIComponent(id) !== canonicalSlug) {
+    permanentRedirect(alertPath(park.park_code, alert.npsAlertId, alert.current.title))
+  }
+
   const { current, versions } = alert
   const total = versions.length
   const sourceUrl = safeExternalUrl(current.url)
-  const permalink = SITE_URL + alertPath(park.park_code, alert.npsAlertId)
-  const citation = `National Park Service, "${current.title}," alert for ${park.name}, first seen ${formatInstantDay(alert.firstSeenAt)}. Recorded by Landlog: ${permalink}`
-
   const lanes = total > 2 ? versionLanes(versions) : []
 
   return (
@@ -122,22 +122,6 @@ export default async function AlertPage({ params }: Params) {
             />
           </section>
         )}
-
-        <section aria-labelledby="cite-heading" className="mt-10">
-          <div className="mb-2 flex items-center justify-between gap-3">
-            <h2 id="cite-heading" className="text-base font-semibold">
-              Cite
-            </h2>
-            <CopyCitationButton text={citation} />
-          </div>
-          <p className="border border-rule bg-paper-raised/70 p-4 font-serif text-sm leading-relaxed">
-            National Park Service, &ldquo;{current.title},&rdquo; alert for {park.name}, first seen{' '}
-            {formatInstantDay(alert.firstSeenAt)}. Recorded by Landlog: {permalink}
-          </p>
-          <p className="mt-2 font-mono text-xs text-ink-muted">
-            Capture times in US Eastern.
-          </p>
-        </section>
       </main>
     </>
   )

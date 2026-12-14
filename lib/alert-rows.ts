@@ -148,6 +148,29 @@ export async function fetchRowsForAlerts(npsAlertIds: string[]): Promise<AlertRo
   return results.flat()
 }
 
+/** Fetch version rows for a park whose nps_alert_id starts with `prefix` (case-insensitive). */
+export async function fetchParkRowsByAlertPrefix(parkIds: string[], prefix: string): Promise<AlertRow[]> {
+  const unique = [...new Set(parkIds)]
+  if (unique.length === 0 || !prefix) return []
+  const needle = prefix.toLowerCase()
+  if (USE_FIXTURES) {
+    const ids = new Set(unique)
+    return (await fixtures()).ALERT_ROWS.filter(
+      (r) => ids.has(r.park_id) && r.nps_alert_id.toLowerCase().startsWith(needle)
+    )
+  }
+  const supabase = await db()
+  const pattern = `${likeEscape(prefix)}%`
+  return fetchAllRows<AlertRow>((from, to) => {
+    const q = supabase.from(ALERT_ROWS).select(ROW_COLUMNS)
+    return (unique.length === 1 ? q.eq('park_id', unique[0]) : q.in('park_id', unique))
+      .ilike('nps_alert_id', pattern)
+      .order('fetched_at')
+      .order('id')
+      .range(from, to)
+  })
+}
+
 /** Position in the newest-first order (fetched_at desc, id asc). */
 export interface RowCursor {
   at: string

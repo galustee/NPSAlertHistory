@@ -543,7 +543,7 @@ export default function HistoricalParkMap({
                       }
                     />
                   </span>
-                  <Link href={alertPath(selected.code, a.id)} className="min-w-0 flex-1 truncate font-medium no-underline hover:underline">
+                  <Link href={alertPath(selected.code, a.id, a.title)} className="min-w-0 flex-1 truncate font-medium no-underline hover:underline">
                     {a.title}
                   </Link>
                   {a.day && <span className="shrink-0 font-mono text-[0.7rem] text-ink-muted tabular">{a.day.slice(5)}</span>}

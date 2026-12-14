@@ -51,7 +51,7 @@ export default function ChangeRow({
           </>
         )}
       </p>
-      <Link href={alertPath(c.park.code, c.row.nps_alert_id)} className="mt-1.5 block text-base font-semibold leading-snug no-underline hover:underline">
+      <Link href={alertPath(c.park.code, c.row.nps_alert_id, c.row.title)} className="mt-1.5 block text-base font-semibold leading-snug no-underline hover:underline">
         {c.row.title}
       </Link>
       {titleChanged && c.previous && (

@@ -16,6 +16,7 @@ import {
   fetchRowsBefore,
   searchRows,
   fetchRowsForAlerts,
+  fetchParkRowsByAlertPrefix,
   type AlertRow,
   type ParkRow,
   type RowCursor,
@@ -24,7 +25,7 @@ import { classifyChanges, groupAlerts, type AlertRecord, type Change } from '@/l
 import { categoryKey, type CategoryKey } from '@/lib/categories'
 import { designationGroup } from '@/lib/designation'
 import { CATEGORY_NAMES, formatCursor, parseCursor, type ChangeFilters } from '@/lib/filters'
-import { canonicalParkCode } from '@/lib/paths'
+import { alertSlug, canonicalParkCode, parseAlertParam } from '@/lib/paths'
 import { dayKey } from '@/lib/time'
 import { firstNpsDay, monthsBetween, RECORD_START_DAY } from '@/lib/timeline'
 import { hazardCalendar, type HazardCalendar } from '@/lib/hazards'
@@ -232,15 +233,26 @@ export interface AlertDetail {
   alert: AlertRecord
 }
 
-export const getAlert = cached(async (code: string, npsAlertId: string): Promise<AlertDetail | null> => {
+export const getAlert = cached(async (code: string, rawAlertId: string): Promise<AlertDetail | null> => {
   const clean = canonicalParkCode(code)
   const matched = await fetchParksByCode(clean)
   if (matched.length === 0) return null
   const park: ParkRow = { ...matched[0], park_code: clean }
-  const ids = new Set(matched.map((p) => p.id))
-  const rows = (await fetchRowsForAlerts([npsAlertId])).filter((r) => ids.has(r.park_id))
-  const [alert] = groupAlerts(rows)
-  return alert ? { park, alert } : null
+  const parkIds = matched.map((p) => p.id)
+  const parsed = parseAlertParam(rawAlertId)
+  const lookupKey = parsed.kind === 'prefix' ? parsed.prefix : parsed.id
+  let rows = await fetchParkRowsByAlertPrefix(parkIds, lookupKey)
+  if (parsed.kind === 'exact') {
+    const exactLower = parsed.id.toLowerCase()
+    rows = rows.filter((r) => r.nps_alert_id.toLowerCase() === exactLower)
+  }
+  const alerts = groupAlerts(rows)
+  if (alerts.length === 0) return null
+  if (alerts.length === 1) return { park, alert: alerts[0] }
+  // Disambiguate in the vanishingly rare case of an 8-hex prefix collision within one park.
+  const rawLower = rawAlertId.trim().toLowerCase()
+  const bySlug = alerts.find((a) => alertSlug(a.npsAlertId, a.current.title) === rawLower)
+  return { park, alert: bySlug ?? alerts[0] }
 }, 'alert')
 
 export interface ChangeWithPark extends Change {

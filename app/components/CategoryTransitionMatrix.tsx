@@ -172,7 +172,7 @@ export default function CategoryTransitionMatrix({
               {activeExamples.map((ex) => (
                 <li key={`${ex.parkCode}-${ex.npsAlertId}-v${ex.versionNumber}`} className="px-3 py-2">
                   <Link
-                    href={`${alertPath(ex.parkCode, ex.npsAlertId)}#v${ex.versionNumber}`}
+                    href={`${alertPath(ex.parkCode, ex.npsAlertId, ex.title)}#v${ex.versionNumber}`}
                     className="block truncate text-[0.85rem] font-medium no-underline hover:underline"
                   >
                     {ex.title}

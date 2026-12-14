@@ -27,7 +27,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...alerts
       .filter((a) => parkCodeSchema.safeParse(a.parkCode).success && alertIdSchema.safeParse(a.npsAlertId).success)
       .map((a) => ({
-        url: SITE_URL + alertPath(a.parkCode, a.npsAlertId),
+        url: SITE_URL + alertPath(a.parkCode, a.npsAlertId, a.title),
         lastModified: a.latestSeenAt,
         changeFrequency: (a.isActive ? 'daily' : 'yearly') as 'daily' | 'yearly',
         priority: 0.5,

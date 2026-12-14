@@ -62,7 +62,7 @@ function groupRecentChanges(changes: ChangeWithPark[]): DispatchItem[] {
 
     return {
       id: c.row.id,
-      href: alertPath(c.park.code, c.row.nps_alert_id),
+      href: alertPath(c.park.code, c.row.nps_alert_id, c.row.title),
       parks,
       title: c.row.title,
       category: c.row.category,

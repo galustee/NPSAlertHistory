@@ -111,7 +111,7 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
                 {formatInstantDay(firstStart(inspected))}
                 {inspected.latest.isActive ? ' · active' : ''}
               </span>
-              <Link href={alertPath(parkCode, inspected.latest.npsAlertId)} className="font-sans font-medium no-underline hover:underline">
+              <Link href={alertPath(parkCode, inspected.latest.npsAlertId, inspected.latest.current.title)} className="font-sans font-medium no-underline hover:underline">
                 Open →
               </Link>
             </span>
@@ -177,7 +177,7 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
                 {g.lanes.map((lane) => {
                   const versions = lane.items.reduce((n, it) => n + it.alert.versions.length, 0)
                   const desc = `${lane.stem}: ${lane.items.length} alert${lane.items.length === 1 ? '' : 's'}, ${versions} version${versions === 1 ? '' : 's'}, first seen ${formatInstantDay(firstStart(lane))}.`
-                  const href = alertPath(parkCode, lane.latest.npsAlertId)
+                  const href = alertPath(parkCode, lane.latest.npsAlertId, lane.latest.current.title)
                   const isHov = inspectedStem === lane.stem
                   return (
                     <li

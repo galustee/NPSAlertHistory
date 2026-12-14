@@ -308,7 +308,7 @@ function Result({ hit, q }: { hit: SearchHit; q: string }) {
         <span aria-hidden="true">·</span>
         <span>{alert.isActive ? 'Active' : 'Removed'}</span>
       </p>
-      <Link href={alertPath(hit.parkCode, alert.npsAlertId)} className="text-base font-semibold leading-snug no-underline hover:underline">
+      <Link href={alertPath(hit.parkCode, alert.npsAlertId, alert.current.title)} className="text-base font-semibold leading-snug no-underline hover:underline">
         {alert.current.title}
       </Link>
       {parts && (
