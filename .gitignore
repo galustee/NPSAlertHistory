@@ -45,3 +45,6 @@ next-env.d.ts
 /backups
 /dist
 __pycache__/
+
+# archive backfill outputs (kept out of git)
+/archive/eot-out/
