@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import CategoryBadge from '@/app/components/CategoryBadge'
 import DiffText from '@/app/components/DiffText'
+import ParkCombobox from '@/app/components/ParkCombobox'
 import ParkMap, { type MapParkItem } from '@/app/components/ParkMap'
 import { CATEGORY_ORDER, type CategoryKey } from '@/lib/categories'
 import { parkPath } from '@/lib/paths'
@@ -136,20 +137,14 @@ export default function HomeDashboard({
           Find a park
         </label>
         <div className="flex gap-2">
-          <input
+          <ParkCombobox
             id="park-q"
             name="q"
-            type="search"
-            list="home-park-names"
-            autoComplete="off"
+            parks={parksForDatalist}
             placeholder="Find a park (e.g. Yosemite)"
-            className="field-control min-h-10 border-rule-strong text-sm sm:text-base"
+            inputClassName="field-control min-h-10 border-rule-strong text-sm sm:text-base"
+            navigateOnSelect
           />
-          <datalist id="home-park-names">
-            {parksForDatalist.map((p) => (
-              <option key={p.code} value={p.name} />
-            ))}
-          </datalist>
           <button type="submit" className="btn-primary min-h-10 px-5">
             Go
           </button>

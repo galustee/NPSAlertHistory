@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import TitleBand from '@/app/components/TitleBand'
 import ChangeList from '@/app/components/ChangeList'
 import Collapsible from '@/app/components/Collapsible'
+import ParkCombobox from '@/app/components/ParkCombobox'
 import { getChanges, getSiteIndex, type ParkSummary } from '@/lib/queries'
 import { CATEGORY_NAMES, filtersToQuery, parseChangeFilters, type ChangeFilters } from '@/lib/filters'
 import { parkCodeSchema } from '@/lib/validation'
@@ -152,21 +153,19 @@ function FilterForm({ filters, types, parks, parkName }: { filters: ChangeFilter
             className="field-control mt-1 font-normal normal-case tracking-normal"
           />
         </label>
-        <label className={labelCls}>
-          Park
-          <input
-            name="park"
-            list="park-names"
-            defaultValue={parkName ?? ''}
-            placeholder="Any park"
-            className="field-control mt-1 font-normal normal-case tracking-normal"
-          />
-          <datalist id="park-names">
-            {parks.map((p) => (
-              <option key={p.code} value={p.name} />
-            ))}
-          </datalist>
-        </label>
+        <div className={labelCls}>
+          <label htmlFor="changes-park">Park</label>
+          <div className="mt-1">
+            <ParkCombobox
+              id="changes-park"
+              name="park"
+              parks={parks.map((p) => ({ code: p.code, name: p.name }))}
+              defaultValue={parkName ?? ''}
+              placeholder="Any park"
+              inputClassName="field-control font-normal normal-case tracking-normal"
+            />
+          </div>
+        </div>
         <label className={labelCls}>
           Category
           <select name="category" defaultValue={filters.category ?? ''} className="field-control field-select mt-1 font-normal normal-case tracking-normal">

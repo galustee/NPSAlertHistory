@@ -51,6 +51,15 @@ function groupRecentChanges(changes: ChangeWithPark[]): DispatchItem[] {
     const itemDay = dayKey(c.row.fetched_at)
     const timeLabel = itemDay === nowDay ? formatClock(c.row.fetched_at) : formatInstantDay(c.row.fetched_at)
 
+    const statsLabel =
+      stats && (stats.added > 0 || stats.removed > 0)
+        ? `Edited · +${stats.added} −${stats.removed}w`
+        : prev && prev.title !== c.row.title
+          ? 'Title edited'
+          : prev && prev.category !== c.row.category
+            ? 'Category changed'
+            : null
+
     return {
       id: c.row.id,
       href: alertPath(c.park.code, c.row.nps_alert_id),
@@ -61,7 +70,7 @@ function groupRecentChanges(changes: ChangeWithPark[]): DispatchItem[] {
       kind: c.kind,
       seenAt: new Date(c.row.fetched_at).toISOString(),
       timeLabel,
-      statsLabel: stats ? `Edited · +${stats.added} −${stats.removed}w` : null,
+      statsLabel,
       excerptText,
       diffSegments,
     }
