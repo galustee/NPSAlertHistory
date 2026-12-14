@@ -59,34 +59,30 @@ export default function VersionStrip({
 
   return (
     <figure className="mb-6 border border-rule bg-surface p-4" onMouseLeave={() => setHovered(null)}>
-      <figcaption className="mb-3 flex flex-wrap items-baseline justify-between gap-2 text-xs text-ink-muted">
-        <span>
-          Spike height shows edit size (words changed); click any mark to open that version.
-          {hasCatChange && (
-            <span className="ml-2 inline-flex items-center gap-1 text-ink">
-              <span className="inline-block h-2 w-2 rounded-full bg-[var(--cat-danger)]" aria-hidden="true" />
-              category changed
-            </span>
-          )}
-        </span>
-      </figcaption>
-
       {/* Live hover/active seismograph readout */}
-      <div className="mb-3 min-h-6 border-y border-rule/70 bg-paper/45 px-2.5 py-1 text-xs tabular" aria-live="polite">
+      <div className="mb-3 flex min-h-6 flex-wrap items-center justify-between gap-2 border-b border-rule/70 pb-2 font-mono text-xs tabular" aria-live="polite">
         {inspected ? (
           <span className="flex flex-wrap items-center gap-x-2 text-ink">
-            <strong className="font-semibold">Version {inspected.n}</strong>
+            <strong className="font-semibold">v{inspected.n}</strong>
             <span className="text-ink-muted">{formatInstant(inspected.at)}</span>
             <span aria-hidden="true" className="text-ink-muted">·</span>
             <span>
-              {inspected.n === 1 ? 'First recorded' : `+${inspected.added} −${inspected.removed} words`}
+              {inspected.n === 1 ? 'first recorded' : `+${inspected.added} −${inspected.removed}w`}
             </span>
             {inspected.catChanged && (
-              <span className="font-semibold text-[var(--cat-danger)]">· Category changed</span>
+              <span className="font-semibold text-[var(--cat-danger)]">· category changed</span>
             )}
           </span>
         ) : (
-          <span className="text-ink-muted">Hover or click any version mark to inspect edit size and timestamp.</span>
+          <span className="text-ink-muted">
+            {allTicks.length} versions · {formatInstantDay(start)} – {formatInstantDay(end)}
+          </span>
+        )}
+        {hasCatChange && (
+          <span className="inline-flex items-center gap-1.5 text-[0.7rem] text-ink-muted">
+            <span className="inline-block h-2 w-2 rounded-full bg-[var(--cat-danger)]" aria-hidden="true" />
+            category change
+          </span>
         )}
       </div>
 

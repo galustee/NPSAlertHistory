@@ -83,9 +83,10 @@
   --color-band: var(--band);
   --color-band-ink: var(--band-ink);
   --color-band-accent: var(--band-accent);
-  --font-sans: var(--font-public-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-ibm-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-serif: var(--font-source-serif), ui-serif, Georgia, serif;
-  --font-display: var(--font-national-park), var(--font-public-sans), ui-sans-serif, sans-serif;
+  --font-display: var(--font-sans);
 }
 
 @layer base {
@@ -156,12 +157,12 @@ del.diff-del {
   padding: 0 0.12em;
 }
 
-/* Headings and big numerals in National Park, drawn from NPS trail signs. */
+/* Crisp editorial tracking for headings in IBM Plex Sans. */
 h1,
 h2,
-h3,
-.font-display {
-  font-family: var(--font-display);
+h3 {
+  font-family: var(--font-sans);
+  letter-spacing: -0.02em;
 }
 
 /* Architectural form controls (no raw OS select chrome). */
@@ -217,10 +218,9 @@ h3,
   color: var(--band-ink);
   border: 1px solid var(--band);
   padding: 0.5rem 1.15rem;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 0.9375rem;
-  letter-spacing: 0.01em;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 0.875rem;
   cursor: pointer;
   transition: opacity 0.12s ease, background-color 0.12s ease;
 }

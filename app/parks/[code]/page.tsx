@@ -9,8 +9,6 @@ import DateLookupForm from '@/app/components/DateLookupForm'
 import { getPark } from '@/lib/queries'
 import { getParkGeo } from '@/lib/park-locations'
 import { parkCodeSchema } from '@/lib/validation'
-import { RECORD_START_DAY } from '@/lib/timeline'
-import { formatDayKey } from '@/lib/time'
 
 // Rendered per request; data comes from the five-minute cache in lib/queries.ts.
 export const dynamic = 'force-dynamic'
@@ -32,14 +30,11 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   if (!data) return { title: 'Park not found', robots: { index: false } }
   const name = data.park.name
   const title = `${name} alert history`
-  const description = `Every National Park Service alert posted for ${name}: closures, cautions and conditions, with the full history of how each alert changed.`
+  const description = `National Park Service alert history for ${name}.`
   return {
     title,
     description,
-    alternates: {
-      canonical: `/parks/${code}`,
-      types: { 'application/rss+xml': `/feeds/changes.xml?park=${code}` },
-    },
+    alternates: { canonical: `/parks/${code}` },
     openGraph: { title, description, url: `/parks/${code}`, type: 'website' },
   }
 }
@@ -60,40 +55,36 @@ export default async function ParkPage({ params }: Params) {
 
   return (
     <>
-      <TitleBand
-        title={park.name}
-        kicker={<span className="font-mono tracking-[0.06em]">{kickerParts.join(' · ')}</span>}
-      >
-        <p className="tabular">
-          {current.length} posted now · {stats.recorded} recorded since {formatDayKey(RECORD_START_DAY)}
-        </p>
-        <p className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-          <Link href={`/changes?park=${park.park_code}`} className="text-band-ink/90 hover:text-band-ink">
-            Changes
-          </Link>
-          <a href="#lookup-heading" className="text-band-ink/90 hover:text-band-ink">
-            Posted on a date
-          </a>
-          <a href={`/feeds/changes.xml?park=${park.park_code}`} className="text-band-ink/90 hover:text-band-ink">
-            RSS feed
-          </a>
-          <a
-            href={`https://www.nps.gov/${park.park_code}/planyourvisit/conditions.htm`}
-            rel="noopener noreferrer"
-            className="text-band-ink/90 hover:text-band-ink"
-          >
-            Conditions on NPS.gov ↗
-          </a>
-        </p>
+      <TitleBand title={park.name} kicker={kickerParts.join(' · ')}>
+        <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1.5">
+          <span className="font-mono text-xs tabular">
+            {current.length} active · {stats.recorded} recorded
+          </span>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+            <Link href={`/changes?park=${park.park_code}`} className="text-ink-muted hover:text-ink">
+              Changes
+            </Link>
+            <a href="#lookup-heading" className="text-ink-muted hover:text-ink">
+              Date lookup
+            </a>
+            <a
+              href={`https://www.nps.gov/${park.park_code}/planyourvisit/conditions.htm`}
+              rel="noopener noreferrer"
+              className="text-ink-muted hover:text-ink"
+            >
+              NPS.gov ↗
+            </a>
+          </div>
+        </div>
       </TitleBand>
 
-      <main id="main" className="mx-auto max-w-5xl px-5 py-8 sm:px-8 *:max-w-4xl">
+      <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8 *:max-w-4xl">
         <section aria-labelledby="current-heading">
-          <h2 id="current-heading" className="border-b-2 border-rule-strong pb-2 text-2xl font-bold">
+          <h2 id="current-heading" className="border-b border-rule-strong pb-2 text-lg font-semibold">
             Posted now
           </h2>
           {current.length === 0 ? (
-            <p className="mt-4 border border-rule bg-surface px-5 py-6 text-ink-muted">No alerts posted right now.</p>
+            <p className="mt-4 border border-rule bg-surface px-5 py-6 text-sm text-ink-muted">No alerts posted right now.</p>
           ) : (
             <div>
               {current.map((alert) => (
@@ -103,27 +94,26 @@ export default async function ParkPage({ params }: Params) {
           )}
         </section>
 
-        <section aria-labelledby="year-heading" className="mt-12">
-          <h2 id="year-heading" className="mb-3 border-b-2 border-rule-strong pb-2 text-2xl font-bold">
+        <section aria-labelledby="year-heading" className="mt-10">
+          <h2 id="year-heading" className="mb-3 border-b border-rule-strong pb-2 text-lg font-semibold">
             Alert timeline
           </h2>
           <ParkTimeline records={[...current, ...past]} parkCode={park.park_code} now={nowIso()} />
         </section>
 
         {past.length > 0 && (
-          <section aria-labelledby="past-heading" className="mt-12">
-            <h2 id="past-heading" className="mb-3 border-b-2 border-rule-strong pb-2 text-2xl font-bold">
+          <section aria-labelledby="past-heading" className="mt-10">
+            <h2 id="past-heading" className="mb-3 border-b border-rule-strong pb-2 text-lg font-semibold">
               No longer posted
             </h2>
             <PastAlertTable records={past} parkCode={park.park_code} now={nowIso()} />
           </section>
         )}
 
-        <section aria-labelledby="lookup-heading" className="mt-12 scroll-mt-6">
-          <h2 id="lookup-heading" className="mb-1 border-b-2 border-rule-strong pb-2 text-2xl font-bold">
+        <section aria-labelledby="lookup-heading" className="mt-10 scroll-mt-6">
+          <h2 id="lookup-heading" className="mb-3 border-b border-rule-strong pb-2 text-lg font-semibold">
             Posted on a date
           </h2>
-          <p className="mb-4 mt-2 text-sm text-ink-muted">What this park had posted on a day or across a range of days.</p>
           <div className="border border-rule bg-surface p-4 sm:p-5">
             <DateLookupForm parkCode={park.park_code} />
           </div>

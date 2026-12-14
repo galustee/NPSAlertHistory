@@ -65,14 +65,14 @@ export default function WeeklyActivityChart({ weekly }: { weekly: WeeklySeries }
     <div>
       {/* Top toolbar: readout bar + Total vs By category toggle */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="min-h-6 text-sm tabular" aria-live="polite">
+        <div className="min-h-6 font-mono text-xs tabular" aria-live="polite">
           {hoverIdx !== null && hoveredWeek ? (
             <span className="flex flex-wrap items-center gap-x-2 text-ink">
               <strong className="font-semibold">Week of {shortWeek(hoveredWeek)}</strong>
               <span aria-hidden="true" className="text-ink-muted">·</span>
               <span>{fmt(posted[hoverIdx])} new</span>
               {mode === 'category' && posted[hoverIdx] > 0 && (
-                <span className="text-xs text-ink-muted">
+                <span className="text-ink-muted">
                   ({byCategory.closure[hoverIdx]} closure, {byCategory.danger[hoverIdx]} danger,{' '}
                   {byCategory.caution[hoverIdx]} caution, {byCategory.info[hoverIdx]} info)
                 </span>
@@ -82,7 +82,7 @@ export default function WeeklyActivityChart({ weekly }: { weekly: WeeklySeries }
             </span>
           ) : (
             <span className="text-ink-muted">
-              Hover any week to compare new alerts and edits; click a bar to inspect that week&rsquo;s changes.
+              {fmt(totalPosted)} new · {fmt(totalEdits)} edits
             </span>
           )}
         </div>
@@ -221,8 +221,8 @@ export default function WeeklyActivityChart({ weekly }: { weekly: WeeklySeries }
             }
           />
           {showEraShade && (
-            <p className="mt-2 text-[0.7rem] text-ink-muted">
-              Shaded area: sparse polling before Dec 13, 2026 (15-min polling starts at dashed line).
+            <p className="mt-2 font-mono text-[0.7rem] text-ink-muted">
+              Shaded: pre–Dec 13 sparse polling.
             </p>
           )}
         </figure>

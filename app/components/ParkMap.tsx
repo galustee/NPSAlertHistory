@@ -326,20 +326,20 @@ export default function ParkMap({
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <p className="flex flex-wrap items-baseline gap-x-2">
-                <Link href={parkPath(selected.code)} className="font-display text-base font-bold no-underline hover:underline sm:text-lg">
+                <Link href={parkPath(selected.code)} className="text-base font-semibold no-underline hover:underline">
                   {selected.name}
                 </Link>
                 {selected.states && (
                   <span className="font-mono text-xs text-ink-muted">{selected.states.replaceAll(',', ', ')}</span>
                 )}
               </p>
-              <p className="mt-0.5 text-xs text-ink-muted tabular">
-                {selected.postedNow} active {selected.postedNow === 1 ? 'alert' : 'alerts'} posted now
+              <p className="mt-0.5 font-mono text-xs text-ink-muted tabular">
+                {selected.postedNow} active {selected.postedNow === 1 ? 'alert' : 'alerts'}
               </p>
             </div>
             <div className="flex items-center gap-2">
               <Link href={parkPath(selected.code)} className="btn-primary !min-h-0 px-3 py-1.5 text-xs no-underline">
-                Open park log →
+                Open park →
               </Link>
               <button
                 type="button"
@@ -384,7 +384,7 @@ export default function ParkMap({
             </span>
           ))}
         </div>
-        <span className="flex items-end gap-2">
+        <span className="flex items-end gap-2 font-mono text-[0.7rem]">
           {sizes.map((v) => {
             const r = Math.min(11, radius(v) * 0.78)
             return (
@@ -396,7 +396,7 @@ export default function ParkMap({
               </span>
             )
           })}
-          <span>alerts · click any park</span>
+          <span>alerts</span>
         </span>
       </div>
 

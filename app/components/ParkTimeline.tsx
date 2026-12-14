@@ -102,22 +102,22 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
     <figure className="border border-rule bg-surface p-4 sm:p-5" onMouseLeave={() => setInspectedStem(null)}>
       {/* Top toolbar: range switcher + live inspector */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="min-h-6 flex-1 text-xs tabular" aria-live="polite">
+        <div className="min-h-6 flex-1 font-mono text-xs tabular" aria-live="polite">
           {inspected ? (
             <span className="flex flex-wrap items-center gap-x-2 text-ink">
-              <strong className="font-semibold">{inspected.stem}</strong>
+              <strong className="font-sans font-semibold">{inspected.stem}</strong>
               <span className="text-ink-muted">
-                {inspected.items.reduce((n, it) => n + it.alert.versions.length, 0)} versions · first seen{' '}
+                {inspected.items.reduce((n, it) => n + it.alert.versions.length, 0)}v ·{' '}
                 {formatInstantDay(firstStart(inspected))}
-                {inspected.latest.isActive ? ' · posted now' : ''}
+                {inspected.latest.isActive ? ' · active' : ''}
               </span>
-              <Link href={alertPath(parkCode, inspected.latest.npsAlertId)} className="font-semibold no-underline hover:underline">
-                Open alert →
+              <Link href={alertPath(parkCode, inspected.latest.npsAlertId)} className="font-sans font-medium no-underline hover:underline">
+                Open →
               </Link>
             </span>
           ) : (
             <span className="text-ink-muted">
-              Hover or tap any row to inspect dates and version count.
+              {allLanes.length} {allLanes.length === 1 ? 'subject' : 'subjects'}
             </span>
           )}
         </div>
@@ -246,8 +246,8 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
         </>
       )}
 
-      <figcaption className="mt-4 border-t border-rule pt-3 text-xs text-ink-muted">
-        One row per subject; alerts that NPS re-posted under the same title share a row. White notches inside a bar are edits; a thin trailing line means removal time was not recorded.
+      <figcaption className="mt-4 border-t border-rule pt-3 font-mono text-[0.7rem] text-ink-muted">
+        Notches: edits · Trailing line: removal time unrecorded
       </figcaption>
     </figure>
   )

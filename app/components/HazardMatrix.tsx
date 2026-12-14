@@ -39,10 +39,7 @@ export default function HazardMatrix({ hazards, partialMonthNote }: { hazards: H
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-2xl text-sm text-ink-muted">
-          New alerts each month mentioning each hazard (excluding place names like Hurricane Ridge or Bear Lake), ordered by peak month.
-          {partialMonthNote ? ` ${partialMonthNote}` : ''} Click any cell to search that month.
-        </p>
+        <span className="font-mono text-xs text-ink-muted">{partialMonthNote ?? ''}</span>
 
         <div role="group" aria-label="Heatmap color scale" className="inline-flex shrink-0 border border-rule bg-surface text-xs">
           <button

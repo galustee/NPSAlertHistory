@@ -96,17 +96,17 @@ export default function HomeDashboard({
                   style={{ background: `var(--cat-${key})` }}
                 />
                 <div className="flex items-baseline justify-between gap-2">
-                  <span className="font-display text-3xl font-bold leading-none tracking-tight tabular sm:text-4xl">
+                  <span className="font-mono text-2xl font-semibold leading-none tracking-tight tabular sm:text-3xl">
                     {fmt(activeByCategory[key])}
                   </span>
                   {isActive && (
-                    <span className="text-[0.65rem] font-semibold uppercase tracking-wide text-ink-muted">
+                    <span className="font-mono text-[0.65rem] font-medium uppercase tracking-wide text-ink-muted">
                       Active
                     </span>
                   )}
                 </div>
-                <span className="mt-1 flex items-center gap-1.5 text-sm text-ink-muted group-hover:text-ink">
-                  <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0" style={{ background: `var(--cat-${key})` }} />
+                <span className="mt-1 flex items-center gap-1.5 text-xs text-ink-muted group-hover:text-ink sm:text-sm">
+                  <span aria-hidden="true" className="h-2 w-2 shrink-0" style={{ background: `var(--cat-${key})` }} />
                   <span className="truncate font-medium">{SHORT[key]}</span>
                 </span>
               </button>
@@ -115,30 +115,23 @@ export default function HomeDashboard({
         })}
       </ul>
 
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
-        <span>
-          {selectedCategory === 'all' ? (
-            'Posted now by NPS category. Click any tile to filter the map and dispatch.'
-          ) : (
-            <>
-              Filtering by <strong className="text-ink">{SHORT[selectedCategory]}</strong>.{' '}
-              <button
-                type="button"
-                onClick={() => setSelectedCategory('all')}
-                className="cursor-pointer underline hover:text-ink"
-              >
-                Show all categories
-              </button>
-            </>
-          )}
-        </span>
-        <Link href="/numbers" className="no-underline hover:underline">
-          All trends &amp; hazards →
-        </Link>
-      </div>
+      {selectedCategory !== 'all' && (
+        <div className="mt-2 flex items-center gap-2 text-xs text-ink-muted">
+          <span>
+            Filter: <strong className="font-medium text-ink">{SHORT[selectedCategory]}</strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => setSelectedCategory('all')}
+            className="cursor-pointer underline hover:text-ink"
+          >
+            Clear
+          </button>
+        </div>
+      )}
 
       {/* Quick Park Jump Bar */}
-      <form action="/parks" role="search" className="mt-5">
+      <form action="/parks" role="search" className="mt-4">
         <label htmlFor="park-q" className="sr-only">
           Find a park
         </label>
@@ -150,30 +143,25 @@ export default function HomeDashboard({
             list="home-park-names"
             autoComplete="off"
             placeholder="Find a park (e.g. Yosemite)"
-            className="field-control min-h-11 border-rule-strong text-base"
+            className="field-control min-h-10 border-rule-strong text-sm sm:text-base"
           />
           <datalist id="home-park-names">
             {parksForDatalist.map((p) => (
               <option key={p.code} value={p.name} />
             ))}
           </datalist>
-          <button type="submit" className="btn-primary min-h-11 px-5 text-base">
+          <button type="submit" className="btn-primary min-h-10 px-5">
             Go
           </button>
         </div>
       </form>
 
       {/* Flagship 2-Column Workspace: Live Map + Live Dispatch */}
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1.42fr_1fr] lg:items-start">
+      <div className="mt-5 grid gap-5 lg:grid-cols-[1.42fr_1fr] lg:items-start">
         <section aria-labelledby="map-heading" className="border border-rule bg-surface p-4">
-          <div className="mb-2 flex items-baseline justify-between gap-2">
-            <h2 id="map-heading" className="text-lg font-bold">
-              Active alerts map
-            </h2>
-            <Link href="/numbers#map" className="text-xs text-ink-muted no-underline hover:text-ink hover:underline">
-              Full view →
-            </Link>
-          </div>
+          <h2 id="map-heading" className="mb-2 text-base font-semibold">
+            Active alerts
+          </h2>
           {mapParks.length > 0 ? (
             <ParkMap
               parks={mapParks}
@@ -183,17 +171,17 @@ export default function HomeDashboard({
               compact
             />
           ) : (
-            <p className="py-10 text-center text-sm text-ink-muted">Map coordinates are temporarily unavailable.</p>
+            <p className="py-10 text-center text-sm text-ink-muted">Map coordinates unavailable.</p>
           )}
         </section>
 
         <section aria-labelledby="dispatch-heading" className="border border-rule bg-surface">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule bg-paper-raised/45 px-4 py-3">
             <div>
-              <h2 id="dispatch-heading" className="text-lg font-bold leading-tight">
+              <h2 id="dispatch-heading" className="text-base font-semibold leading-tight">
                 {dispatchHeading}
               </h2>
-              <p className="text-xs text-ink-muted tabular">
+              <p className="font-mono text-xs text-ink-muted tabular">
                 {filteredDispatch.length} {filteredDispatch.length === 1 ? 'change' : 'changes'}
                 {selectedCategory !== 'all' ? ` · ${SHORT[selectedCategory]}` : ''}
               </p>
@@ -246,11 +234,11 @@ export default function HomeDashboard({
                     <span aria-hidden="true">·</span>
                     <span>{item.kind === 'posted' ? 'New' : item.statsLabel ?? 'Edited'}</span>
                     <span aria-hidden="true">·</span>
-                    <time dateTime={item.seenAt} className="tabular">
+                    <time dateTime={item.seenAt} className="font-mono text-[0.72rem] tabular">
                       {item.timeLabel}
                     </time>
                   </div>
-                  <Link href={item.href} className="mt-1 block font-display text-base font-bold leading-snug no-underline hover:underline">
+                  <Link href={item.href} className="mt-1 block text-[0.95rem] font-semibold leading-snug no-underline hover:underline">
                     {item.title}
                   </Link>
                   {item.diffSegments ? (
@@ -265,13 +253,10 @@ export default function HomeDashboard({
             </ol>
           )}
 
-          <div className="flex items-center justify-between border-t border-rule bg-paper/45 px-4 py-2.5 text-xs">
-            <Link href={changesHref} className="font-semibold no-underline hover:underline">
-              View all changes →
+          <div className="border-t border-rule bg-paper/45 px-4 py-2.5 text-xs">
+            <Link href={changesHref} className="font-medium no-underline hover:underline">
+              All changes →
             </Link>
-            <a href="/feeds/changes.xml" className="text-ink-muted no-underline hover:text-ink hover:underline">
-              RSS
-            </a>
           </div>
         </section>
       </div>

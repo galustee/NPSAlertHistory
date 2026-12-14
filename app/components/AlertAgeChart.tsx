@@ -84,9 +84,9 @@ export default function AlertAgeChart({ buckets, totalActive }: { buckets: Alert
                 <span className="h-2.5 w-2.5 shrink-0" style={{ backgroundColor: COHORT_COLOR[b.key] }} aria-hidden="true" />
                 <span className="truncate">{b.shortLabel}</span>
               </span>
-              <span className="mt-1 font-display text-lg font-bold leading-none tabular">
+              <span className="mt-1 font-mono text-base font-semibold leading-none tabular">
                 {fmt(b.count)}{' '}
-                <span className="font-sans text-xs font-normal text-ink-muted">({pct}%)</span>
+                <span className="text-xs font-normal text-ink-muted">({pct}%)</span>
               </span>
             </button>
           )
@@ -97,16 +97,18 @@ export default function AlertAgeChart({ buckets, totalActive }: { buckets: Alert
       {activeBucket && activeBucket.samples.length > 0 && (
         <div className="mt-4 border-t border-rule pt-3">
           <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
-              {activeBucket.label} — oldest untouched active alerts
-              {activeBucket.count > activeBucket.samples.length ? ` (showing ${activeBucket.samples.length} of ${fmt(activeBucket.count)})` : ''}
+            <p className="font-mono text-xs text-ink-muted">
+              {activeBucket.label}
+              {activeBucket.count > activeBucket.samples.length
+                ? ` · ${activeBucket.samples.length} of ${fmt(activeBucket.count)}`
+                : ''}
             </p>
             <button
               type="button"
               onClick={() => setSelected(null)}
               className="cursor-pointer text-xs text-ink-muted underline hover:text-ink"
             >
-              Hide list
+              Hide
             </button>
           </div>
           <ul className="divide-y divide-rule border border-rule bg-paper/35 text-sm">
@@ -128,9 +130,8 @@ export default function AlertAgeChart({ buckets, totalActive }: { buckets: Alert
                     </Link>
                   </span>
                 </div>
-                <span className="shrink-0 text-xs text-ink-muted tabular">
-                  {a.daysUnchanged === 0 ? 'Changed today' : `${fmt(a.daysUnchanged)}d unchanged`} · last seen{' '}
-                  {formatInstantDay(a.latestSeenAt)}
+                <span className="shrink-0 font-mono text-xs text-ink-muted tabular">
+                  {a.daysUnchanged === 0 ? 'today' : `${fmt(a.daysUnchanged)}d`} · {formatInstantDay(a.latestSeenAt)}
                 </span>
               </li>
             ))}

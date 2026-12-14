@@ -3,67 +3,64 @@ import Link from 'next/link'
 import NavLinks from '@/app/components/NavLinks'
 
 /**
- * The Park Service entrance-sign band at the top of every page: the site
- * emblem, wordmark and navigation, grounded by a 2px brass trim rule.
+ * Slim warm-paper top bar (~52px) with a 2px forest-green top accent and
+ * crisp 1px rule. When `title` is omitted (e.g. homepage), data starts
+ * immediately above the fold.
  */
 export default function TitleBand({
   title,
   kicker,
   children,
-  size = 'lg',
+  size = 'sm',
 }: {
-  title: string
+  title?: string
   kicker?: React.ReactNode
   children?: React.ReactNode
-  /** 'md' for long titles such as alert headlines; 'sm' for utility pages, where the title sits below the band. */
+  /** 'md' for long alert headlines; 'sm' for standard page headings. */
   size?: 'lg' | 'md' | 'sm'
 }) {
-  if (size === 'sm') {
-    return (
-      <header>
-        <div className="border-b-2 border-band-accent bg-band text-band-ink">
-          <div className="mx-auto max-w-5xl px-5 sm:px-8">
-            <SiteNav />
-          </div>
-        </div>
-        <div className="mx-auto max-w-5xl px-5 pt-8 sm:px-8">
-          {kicker && <div className="mb-1 text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">{kicker}</div>}
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
-          {children && <div className="mt-2 max-w-3xl text-ink-muted">{children}</div>}
-        </div>
-      </header>
-    )
-  }
   return (
-    <header className="border-b-[3px] border-band-accent bg-band text-band-ink">
-      <div className="mx-auto max-w-5xl px-5 sm:px-8">
-        <SiteNav />
-        <div className="pb-8 pt-7 sm:pb-10 sm:pt-11">
-          {kicker && <div className="mb-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-band-ink/75">{kicker}</div>}
-          <h1 className={`font-bold leading-[1.06] tracking-tight ${size === 'lg' ? 'text-4xl sm:text-6xl' : 'max-w-4xl text-[1.75rem] sm:text-4xl'}`}>
-            {title}
-          </h1>
-          {children && <div className="mt-4 max-w-3xl text-base text-band-ink/85 sm:text-lg">{children}</div>}
+    <header>
+      <div className="border-t-2 border-t-band border-b border-b-rule bg-paper">
+        <div className="mx-auto max-w-5xl px-5 sm:px-8">
+          <SiteNav />
         </div>
       </div>
+      {title && (
+        <div className="mx-auto max-w-5xl px-5 pt-6 sm:px-8 sm:pt-7">
+          {kicker && (
+            <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-ink-muted">
+              {kicker}
+            </div>
+          )}
+          <h1
+            className={`font-semibold leading-[1.15] tracking-[-0.02em] text-ink ${
+              size === 'md' ? 'max-w-4xl text-2xl sm:text-3xl' : 'text-2xl sm:text-[2rem]'
+            }`}
+          >
+            {title}
+          </h1>
+          {children && <div className="mt-2 max-w-3xl text-sm text-ink-muted">{children}</div>}
+        </div>
+      )}
     </header>
   )
 }
 
 function SiteNav() {
   return (
-    <nav aria-label="Main" className="flex flex-col border-b border-white/15 text-sm sm:flex-row sm:items-center sm:justify-between sm:py-2.5">
+    <nav aria-label="Main" className="flex min-h-[52px] flex-wrap items-center justify-between gap-x-6 gap-y-1 py-1.5">
       <Link
         href="/"
-        className="inline-flex items-center gap-2.5 py-3 font-display text-lg font-bold uppercase tracking-[0.1em] text-band-ink no-underline sm:py-1"
+        className="inline-flex items-center gap-2 py-1 text-[0.95rem] font-semibold tracking-[-0.02em] text-ink no-underline"
       >
-        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 shrink-0">
-          <rect width="24" height="24" fill="#f7f5f0" fillOpacity="0.12" />
-          <path d="M4 4h3.5v11.5H16V19H4V4z" fill="#f7f5f0" />
-          <rect x="11.5" y="4" width="8.5" height="2.75" fill="#f7f5f0" fillOpacity="0.8" />
-          <rect x="11.5" y="9" width="6.5" height="2.75" fill="#c5963e" />
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0">
+          <rect width="24" height="24" fill="var(--band)" />
+          <path d="M5 5h3v11h8v3H5V5z" fill="var(--band-ink)" />
+          <rect x="11" y="5" width="8" height="2.6" fill="var(--band-ink)" fillOpacity="0.85" />
+          <rect x="11" y="10" width="6" height="2.6" fill="var(--band-accent)" />
         </svg>
-        Landlog
+        <span>Landlog</span>
       </Link>
       <NavLinks />
     </nav>

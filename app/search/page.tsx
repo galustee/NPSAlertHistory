@@ -154,9 +154,7 @@ export default async function SearchPage({ searchParams }: Props) {
 
   return (
     <>
-      <TitleBand title="Search" size="sm">
-        <p>Exact phrase across every recorded version, including removed alerts.</p>
-      </TitleBand>
+      <TitleBand title="Search" />
 
       <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8 *:max-w-4xl">
         <div className="border border-rule bg-surface p-4 sm:p-5">
@@ -183,7 +181,6 @@ export default async function SearchPage({ searchParams }: Props) {
             </button>
           </form>
           <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
-            <span className="font-semibold uppercase tracking-wide">Try</span>
             {EXAMPLES.map((ex) => (
               <Link
                 key={ex}
@@ -198,14 +195,14 @@ export default async function SearchPage({ searchParams }: Props) {
 
         {hits && ordered && (
           <section aria-labelledby="results-heading" className="mt-8">
-            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b-2 border-rule-strong pb-2">
-              <h2 id="results-heading" className="text-lg font-bold tabular" aria-live="polite">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-rule-strong pb-2">
+              <h2 id="results-heading" className="text-base font-semibold tabular" aria-live="polite">
                 {ordered.length === 0
                   ? hasFacet && hits.length > 0
                     ? `No matching alerts under these filters (${hits.length.toLocaleString('en-US')} total for “${q}”)`
                     : `No alerts mention “${q}”`
-                  : `${ordered.length.toLocaleString('en-US')} ${ordered.length === 1 ? 'alert mentions' : 'alerts mention'} “${q}”${month ? ` in ${monthLabel(month)}` : ''}`}
-                {ordered.length > shown.length && <span className="font-normal text-ink-muted">, showing the first {shown.length}</span>}
+                  : `${ordered.length.toLocaleString('en-US')} ${ordered.length === 1 ? 'alert' : 'alerts'} for “${q}”${month ? ` · ${monthLabel(month)}` : ''}`}
+                {ordered.length > shown.length && <span className="font-normal text-ink-muted"> (first {shown.length})</span>}
               </h2>
               {hasFacet && (
                 <Link href={`/search?q=${encodeURIComponent(q)}`} className="text-xs text-ink-muted hover:text-ink">
@@ -217,15 +214,15 @@ export default async function SearchPage({ searchParams }: Props) {
             {hits.length > 0 && (
               <div className="mt-4 space-y-2.5 border border-rule bg-surface p-3.5 text-xs">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="mr-1 font-semibold uppercase tracking-wide text-ink-muted">Status</span>
+                  <span className="mr-1 font-mono text-[0.7rem] uppercase tracking-wide text-ink-muted">Status</span>
                   <Link href={buildSearchHref({ q, status: 'all', category, sort, month })} className={pill(status === 'all')}>
                     All ({hits.length})
                   </Link>
                   <Link href={buildSearchHref({ q, status: 'active', category, sort, month })} className={pill(status === 'active')}>
-                    Posted now ({activeCount})
+                    Active ({activeCount})
                   </Link>
                   <Link href={buildSearchHref({ q, status: 'past', category, sort, month })} className={pill(status === 'past')}>
-                    No longer posted ({pastCount})
+                    Removed ({pastCount})
                   </Link>
                   {month && (
                     <Link
@@ -240,7 +237,7 @@ export default async function SearchPage({ searchParams }: Props) {
 
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-rule/70 pt-2.5">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="mr-1 font-semibold uppercase tracking-wide text-ink-muted">Type</span>
+                    <span className="mr-1 font-mono text-[0.7rem] uppercase tracking-wide text-ink-muted">Type</span>
                     <Link href={buildSearchHref({ q, status, category: 'all', sort, month })} className={pill(category === 'all')}>
                       All
                     </Link>
@@ -258,9 +255,9 @@ export default async function SearchPage({ searchParams }: Props) {
                   </div>
 
                   <div className="flex items-center gap-1.5">
-                    <span className="mr-1 font-semibold uppercase tracking-wide text-ink-muted">Sort</span>
+                    <span className="mr-1 font-mono text-[0.7rem] uppercase tracking-wide text-ink-muted">Sort</span>
                     <Link href={buildSearchHref({ q, status, category, sort: 'recent', month })} className={pill(sort === 'recent')}>
-                      Most recent
+                      Recent
                     </Link>
                     <Link href={buildSearchHref({ q, status, category, sort: 'versions', month })} className={pill(sort === 'versions')}>
                       Most edited
@@ -277,7 +274,7 @@ export default async function SearchPage({ searchParams }: Props) {
                   counts={byMonth}
                   activeMonth={month}
                   hrefForMonth={(m) => buildSearchHref({ q, status, category, sort, month: month === m ? null : m })}
-                  label={`Matching alerts by month posted. Click any bar to filter by month. Alerts posted before ${formatInstantDay('2026-01-02T17:00:00Z')} are not counted.`}
+                  label="By month posted"
                 />
               </div>
             )}
@@ -309,9 +306,9 @@ function Result({ hit, q }: { hit: SearchHit; q: string }) {
           {hit.parkName}
         </Link>
         <span aria-hidden="true">·</span>
-        <span>{alert.isActive ? 'Posted now' : 'No longer posted'}</span>
+        <span>{alert.isActive ? 'Active' : 'Removed'}</span>
       </p>
-      <Link href={alertPath(hit.parkCode, alert.npsAlertId)} className="font-display text-lg font-bold leading-snug no-underline hover:underline">
+      <Link href={alertPath(hit.parkCode, alert.npsAlertId)} className="text-base font-semibold leading-snug no-underline hover:underline">
         {alert.current.title}
       </Link>
       {parts && (

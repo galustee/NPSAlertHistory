@@ -34,9 +34,7 @@ export default async function ParksPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <TitleBand title="Parks" size="sm">
-        <p className="tabular">{parks.length.toLocaleString('en-US')} National Park Service units</p>
-      </TitleBand>
+      <TitleBand title="Parks" />
       <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8">
         <ParkDirectory parks={parks} statesByCode={statesByCode} initialQuery={typeof q === 'string' ? q.slice(0, 80) : ''} />
       </main>

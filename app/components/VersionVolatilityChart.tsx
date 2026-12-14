@@ -31,7 +31,7 @@ export default function VersionVolatilityChart({ histogram, totalAlerts }: { his
   }
 
   return (
-    <div className="max-w-3xl border border-rule bg-surface p-4 sm:p-5">
+    <div className="border border-rule bg-surface p-4 sm:p-5">
       {/* Tier 1: Never edited vs Edited 100% strip */}
       <div>
         <div className="mb-1.5 flex flex-wrap justify-between gap-2 text-xs">
@@ -51,8 +51,8 @@ export default function VersionVolatilityChart({ histogram, totalAlerts }: { his
       {/* Tier 2: Breakdown of edited alerts only */}
       <div className="mt-5 border-t border-rule pt-4">
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
-            Distribution of edited alerts ({fmt(editedTotal)})
+          <p className="font-mono text-xs text-ink-muted">
+            Edited alerts ({fmt(editedTotal)})
           </p>
           <div role="group" aria-label="Bar scale" className="inline-flex border border-rule bg-paper text-xs">
             <button
@@ -78,7 +78,7 @@ export default function VersionVolatilityChart({ histogram, totalAlerts }: { his
           </div>
         </div>
 
-        <table className="w-full text-sm tabular">
+        <table className="w-full font-mono text-xs tabular">
           <thead className="sr-only">
             <tr>
               <th scope="col">Versions</th>
@@ -104,9 +104,6 @@ export default function VersionVolatilityChart({ histogram, totalAlerts }: { his
             ))}
           </tbody>
         </table>
-        <p className="mt-2 text-xs text-ink-muted">
-          Versions per edited alert, left; number of alerts, right{logScale ? ' (logarithmic bar scale)' : ''}.
-        </p>
       </div>
     </div>
   )
