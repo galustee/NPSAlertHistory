@@ -1,4 +1,4 @@
-source,park_code,lang,year,capture_rows,capture_days,parsed_days,distinct_contents,median_gap_days,max_gap_days
+source,park_code,lang,year,capture_rows,capture_days,usable_days,distinct_versions,median_gap_days,max_gap_days
 arquivo_pt,abli,en,2019,1,1,1,1,,
 arquivo_pt,acad,en,2018,15,15,15,8,3.0,34
 arquivo_pt,acad,en,2019,3,3,3,3,100.5,110
@@ -27,14 +27,14 @@ arquivo_pt,appa,en,2020,1,1,1,1,,
 arquivo_pt,appa,en,2021,1,1,1,1,,
 arquivo_pt,arch,en,2017,1,1,1,1,,
 arquivo_pt,arch,en,2018,3,3,3,3,47.5,53
-arquivo_pt,arch,en,2019,9,9,9,4,8.0,155
+arquivo_pt,arch,en,2019,9,9,9,5,8.0,155
 arquivo_pt,arch,en,2020,1,1,1,1,,
 arquivo_pt,arch,en,2021,4,4,4,4,74,82
 arquivo_pt,arho,en,2018,1,1,1,1,,
 arquivo_pt,asis,en,2018,2,2,2,2,59,59
 arquivo_pt,asis,en,2019,1,1,1,1,,
 arquivo_pt,asis,en,2020,3,3,3,3,21.0,37
-arquivo_pt,azru,en,2021,3,3,3,2,43.5,75
+arquivo_pt,azru,en,2021,3,3,3,3,43.5,75
 arquivo_pt,badl,en,2017,1,1,1,1,,
 arquivo_pt,badl,en,2018,2,2,2,2,130,130
 arquivo_pt,badl,en,2019,2,2,2,1,188,188
@@ -139,7 +139,7 @@ arquivo_pt,dena,en,2018,1,1,1,1,,
 arquivo_pt,dena,en,2019,5,5,5,4,73.0,100
 arquivo_pt,dena,en,2020,4,4,4,4,102,159
 arquivo_pt,dena,en,2021,3,3,3,3,99.5,128
-arquivo_pt,depo,en,2018,39,39,38,12,2,36
+arquivo_pt,depo,en,2018,39,39,38,13,2,36
 arquivo_pt,depo,en,2019,9,9,9,6,28.0,60
 arquivo_pt,depo,en,2020,1,1,1,1,,
 arquivo_pt,depo,en,2021,1,1,1,1,,
@@ -149,7 +149,7 @@ arquivo_pt,deto,en,2018,1,1,1,1,,
 arquivo_pt,deto,en,2019,3,3,3,2,85.5,164
 arquivo_pt,deto,en,2021,1,1,1,1,,
 arquivo_pt,deva,en,2017,1,1,1,1,,
-arquivo_pt,deva,en,2018,43,43,43,11,2.0,61
+arquivo_pt,deva,en,2018,43,43,43,12,2.0,61
 arquivo_pt,deva,en,2019,12,12,12,9,18,73
 arquivo_pt,deva,en,2020,6,6,6,5,25,136
 arquivo_pt,deva,en,2021,2,2,2,2,149,149
@@ -196,7 +196,7 @@ arquivo_pt,fosu,en,2019,2,2,2,2,164,164
 arquivo_pt,foth,en,2016,1,1,1,1,,
 arquivo_pt,fova,en,2018,1,1,1,1,,
 arquivo_pt,frde,en,2016,1,1,1,1,,
-arquivo_pt,frde,en,2018,2,2,2,1,63,63
+arquivo_pt,frde,en,2018,2,2,2,2,63,63
 arquivo_pt,frde,en,2019,1,1,1,1,,
 arquivo_pt,frdo,en,2019,1,1,1,1,,
 arquivo_pt,frla,en,2018,1,1,1,1,,
@@ -206,7 +206,7 @@ arquivo_pt,gaar,en,2019,1,1,1,1,,
 arquivo_pt,gate,en,2016,1,1,1,1,,
 arquivo_pt,gate,en,2018,5,5,5,5,38.0,71
 arquivo_pt,gate,en,2019,6,6,6,6,41,91
-arquivo_pt,gate,en,2020,25,25,25,16,4.0,21
+arquivo_pt,gate,en,2020,25,25,25,17,4.0,21
 arquivo_pt,gegr,en,2019,3,3,3,2,9.5,17
 arquivo_pt,gegr,en,2020,4,4,4,4,4,22
 arquivo_pt,gett,en,2016,1,1,1,1,,
@@ -317,7 +317,7 @@ arquivo_pt,lake,en,2019,2,1,1,1,,
 arquivo_pt,lake,en,2020,1,1,1,1,,
 arquivo_pt,lake,en,2021,1,1,1,1,,
 arquivo_pt,lavo,en,2016,1,1,1,1,,
-arquivo_pt,lavo,en,2018,43,43,43,17,2.0,84
+arquivo_pt,lavo,en,2018,43,43,43,18,2.0,84
 arquivo_pt,lavo,en,2019,14,14,14,12,17,60
 arquivo_pt,lavo,en,2020,4,3,3,3,32.5,40
 arquivo_pt,lavo,en,2021,1,1,1,1,,
@@ -327,7 +327,7 @@ arquivo_pt,libi,en,2019,2,2,2,1,60,60
 arquivo_pt,liho,en,2018,1,1,1,1,,
 arquivo_pt,liho,en,2019,2,2,2,1,104,104
 arquivo_pt,liho,en,2021,1,1,1,1,,
-arquivo_pt,linc,en,2018,5,5,5,2,50.0,77
+arquivo_pt,linc,en,2018,5,5,5,3,50.0,77
 arquivo_pt,linc,en,2019,2,2,2,1,180,180
 arquivo_pt,lode,en,2016,1,1,1,1,,
 arquivo_pt,lowe,en,2019,2,2,2,2,164,164
@@ -417,7 +417,7 @@ arquivo_pt,petr,en,2019,2,2,2,2,179,179
 arquivo_pt,petr,en,2020,4,4,4,4,97,102
 arquivo_pt,petr,en,2021,1,1,1,1,,
 arquivo_pt,pine,en,2018,1,1,1,1,,
-arquivo_pt,pinn,en,2018,40,40,39,13,2.5,103
+arquivo_pt,pinn,en,2018,40,40,39,14,2.5,103
 arquivo_pt,pinn,en,2019,10,10,10,9,30,72
 arquivo_pt,pinn,en,2020,3,3,3,2,32.5,57
 arquivo_pt,pinn,en,2021,2,2,2,2,135,135
@@ -466,7 +466,7 @@ arquivo_pt,samo,en,2019,10,10,10,8,28,56
 arquivo_pt,samo,en,2020,5,5,5,4,28.0,182
 arquivo_pt,samo,en,2021,1,1,1,1,,
 arquivo_pt,seki,en,2017,1,1,1,1,,
-arquivo_pt,seki,en,2018,45,45,45,10,2.5,75
+arquivo_pt,seki,en,2018,45,45,45,11,2.5,75
 arquivo_pt,seki,en,2019,15,15,15,12,15.5,59
 arquivo_pt,seki,en,2020,3,3,3,2,32.5,40
 arquivo_pt,seki,en,2021,7,7,7,7,1.0,95
@@ -484,7 +484,7 @@ arquivo_pt,stea,en,2019,2,2,2,2,258,258
 arquivo_pt,stli,en,2016,1,1,1,1,,
 arquivo_pt,stli,en,2018,3,3,3,2,120.5,146
 arquivo_pt,stli,en,2019,7,7,7,4,11.0,139
-arquivo_pt,stli,en,2020,19,19,19,8,4.5,28
+arquivo_pt,stli,en,2020,19,19,19,9,4.5,28
 arquivo_pt,stli,en,2021,1,1,1,1,,
 arquivo_pt,ston,en,2019,2,2,2,1,75,75
 arquivo_pt,ston,en,2020,1,1,1,1,,
@@ -553,15 +553,15 @@ arquivo_pt,wupa,en,2018,7,7,7,2,4.5,71
 arquivo_pt,wupa,en,2019,4,4,4,4,45,126
 arquivo_pt,yell,en,2016,1,1,1,1,,
 arquivo_pt,yell,en,2018,9,9,9,6,22.0,68
-arquivo_pt,yell,en,2019,10,10,9,5,30.0,120
+arquivo_pt,yell,en,2019,10,10,9,6,30.0,120
 arquivo_pt,yell,en,2020,10,10,10,10,16,102
 arquivo_pt,yell,en,2021,9,9,9,6,27.5,77
 arquivo_pt,york,en,2018,2,2,2,1,247,247
 arquivo_pt,yose,en,2016,1,1,1,1,,
 arquivo_pt,yose,en,2017,1,1,1,1,,
-arquivo_pt,yose,en,2018,61,61,60,34,2,54
+arquivo_pt,yose,en,2018,61,61,60,36,2,54
 arquivo_pt,yose,en,2019,20,20,20,16,15,50
-arquivo_pt,yose,en,2020,14,14,14,11,16,66
+arquivo_pt,yose,en,2020,14,14,14,12,16,66
 arquivo_pt,yose,en,2021,9,9,9,7,28.0,119
 arquivo_pt,zion,en,2017,1,1,1,1,,
 arquivo_pt,zion,en,2019,2,2,2,2,181,181

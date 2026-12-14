@@ -168,9 +168,7 @@ def normalize_alert(raw):
     a = {}
     for name, keys in FIELD_MAP.items():
         a[name] = next((_norm(low[k]) for k in keys if k in low and _norm(low[k])), None)
-    key = a['alert_id'] or 'h:' + hashlib.sha1(
-        (_norm(a['title']).lower() + '\n' + _norm(a['description']).lower()).encode()).hexdigest()[:16]
-    a['alert_key'] = key
+    a['raw'] = raw
     return a
 
 
@@ -192,145 +190,199 @@ def parse_payload(body):
              if any('title' in k.lower() or 'description' in k.lower() for x in pl[1] for k in x)]
     if not lists:
         return 'ok', 'no_alert_list', []
-    # Prefer the list that holds alert text (CEDATA), not the CHOOSERDATA index.
     path, lst = max(lists, key=lambda pl: len(pl[1]))
     schema = path + ':' + ','.join(sorted({k for x in lst for k in x})[:12])
     return 'ok', schema, [normalize_alert(x) for x in lst]
 
 
-def content_hash(park, lang, alerts):
-    canon = [park, lang] + sorted((a['alert_key'], a['title'] or '', a['description'] or '', a['category'] or '')
-                   for a in alerts)
-    return hashlib.sha256(json.dumps(canon).encode()).hexdigest()[:24]
+def alert_key(code, a):
+    """Same key as the Wayback harvester (archive/harvest.py), so sources merge."""
+    n = lambda s: ' '.join(str(s or '').split()).lower()  # noqa: E731
+    return hashlib.sha1(f"{code}\x1f{n(a['title'])}\x1f{n(a['description'])}".encode()).hexdigest()[:16]
 
 
 # ---------------------------------------------------------------- build
+# Output follows the Wayback harvester's dataset (captures, versions, alerts
+# with interval bounds), with the same column names and alert_key, plus a few
+# extra columns and two extra files (alert_observations, park_coverage).
+
+ABSENT_TO_END = 2  # same rule as the Wayback harvester
+
 
 def iso(ts):
-    return dt.datetime.strptime(ts[:14], '%Y%m%d%H%M%S').replace(tzinfo=dt.timezone.utc)
+    return f'{ts[0:4]}-{ts[4:6]}-{ts[6:8]}T{ts[8:10]}:{ts[10:12]}:{ts[12:14]}Z'
 
 
 def step_build():
     rows = load_cdx()
     raw_dir = os.path.join(OUT, 'raw')
-    parsed = {}  # digest -> (status, schema, alerts, content_id)
+    parsed = {}  # digest -> (parse_status, schema, alerts)
     for name in os.listdir(raw_dir):
         if name.endswith('.json.gz'):
             with gzip.open(os.path.join(raw_dir, name)) as f:
-                st, schema, alerts = parse_payload(f.read())
-            parsed[name[:-8]] = (st, schema, alerts)
+                parsed[name[:-8]] = parse_payload(f.read())
 
     ds = os.path.join(OUT, 'dataset')
     os.makedirs(ds, exist_ok=True)
-    rows.sort(key=lambda r: (r['_park'], r['_lang'], r['timestamp']))
-    captures = []
+    groups = collections.defaultdict(list)
     for r in rows:
-        t = iso(r['timestamp'])
-        q = urllib.parse.parse_qs(urllib.parse.urlsplit(r['url']).query)
-        dtv = q.get('dt', [None])[0]
-        lag = None
-        if dtv and dtv.isdigit():
-            lag = round(t.timestamp() - int(dtv) / 1000)
-        p = parsed.get(r.get('digest'))
-        if p:
-            p = (*p, content_hash(r['_park'], r['_lang'], p[2]) if p[0] == 'ok' else None)
-        captures.append({
-            'source': SOURCE, 'park_code': r['_park'], 'lang': r['_lang'],
-            'captured_at': t.isoformat().replace('+00:00', 'Z'), 'archive_timestamp': r['timestamp'],
-            'url': r['url'], 'status': r.get('status'), 'mime': r.get('mime'),
-            'digest': r.get('digest'), 'length': int(r['length']) if r.get('length', '').isdigit() else None,
-            'dt_param': dtv, 'dt_lag_seconds': lag,
-            'collection': r.get('collection'),
-            'replay_url': REPLAY.format(ts=r['timestamp'], url=r['url']),
-            'parse_status': p[0] if p else ('not_fetched' if r.get('status') == '200' else 'no_content'),
-            'content_id': p[3] if p else None,
-            'alert_count': len(p[2]) if p and p[0] == 'ok' else None,
-        })
+        groups[(r['_park'], r['_lang'])].append(r)
 
-    contents, alerts_out = {}, []
-    for c in captures:
-        cid = c['content_id']
-        if not cid:
-            continue
-        if cid not in contents:
-            st, schema, alerts = parsed[c['digest']]
-            contents[cid] = {'source': SOURCE, 'content_id': cid, 'park_code': c['park_code'], 'lang': c['lang'],
-                             'schema': schema, 'alert_count': len(alerts), 'first_seen': c['captured_at'],
-                             'last_seen': c['captured_at'], 'captures': 0, 'digests': set()}
-            for a in alerts:
-                alerts_out.append({'source': SOURCE, 'content_id': cid, 'park_code': c['park_code'],
-                                   'lang': c['lang'], **a})
-        k = contents[cid]
-        k['captures'] += 1
-        k['last_seen'] = max(k['last_seen'], c['captured_at'])
-        k['first_seen'] = min(k['first_seen'], c['captured_at'])
-        k['digests'].add(c['digest'])
-
-    # One row per (park, lang, alert_key, capture) where the alert was present:
-    # the presence observations that interval building consumes later.
-    by_content = collections.defaultdict(list)
-    for a in alerts_out:
-        by_content[a['content_id']].append(a)
-    observations = []
-    for c in captures:
-        for a in by_content.get(c['content_id'], ()):
-            observations.append({'source': SOURCE, 'park_code': c['park_code'], 'lang': c['lang'],
-                                 'alert_key': a['alert_key'], 'captured_at': c['captured_at'],
-                                 'content_id': c['content_id'], 'replay_url': c['replay_url']})
+    captures, versions, alerts_out, observations = [], [], [], []
+    for (code, lang), grp in sorted(groups.items()):
+        grp.sort(key=lambda r: r['timestamp'])
+        vmap = {}  # digest -> {alert_key: alert} or None
+        for r in grp:
+            d = r.get('digest')
+            if d in vmap or r.get('status') != '200':
+                continue
+            p = parsed.get(d)
+            if not p or p[0] != 'ok':
+                vmap[d] = None
+                continue
+            vmap[d] = {alert_key(code, a): a for a in p[2]}
+            versions.append({'source': SOURCE, 'park_code': code, 'lang': lang, 'digest': d,
+                             'alert_count': len(vmap[d]), 'alert_keys': sorted(vmap[d]), 'schema': p[1]})
+        caps = []
+        for r in grp:
+            ts = r['timestamp']
+            q = urllib.parse.parse_qs(urllib.parse.urlsplit(r['url']).query)
+            dtv = q.get('dt', [None])[0]
+            lag = None
+            if dtv and dtv.isdigit():
+                t = dt.datetime.strptime(ts[:14], '%Y%m%d%H%M%S').replace(tzinfo=dt.timezone.utc)
+                lag = round(t.timestamp() - int(dtv) / 1000)
+            v = vmap.get(r.get('digest')) if r.get('status') == '200' else None
+            replay = REPLAY.format(ts=ts, url=r['url'])
+            captures.append({'park_code': code, 'capture_time': iso(ts), 'digest': r.get('digest'),
+                             'statuscode': r.get('status'), 'url': r['url'], 'usable': v is not None,
+                             'source': SOURCE, 'lang': lang, 'mime': r.get('mime'),
+                             'dt_param': dtv, 'dt_lag_seconds': lag, 'collection': r.get('collection'),
+                             'replay_url': replay, 'alert_count': len(v) if v is not None else None})
+            if v is not None:
+                caps.append((ts, r, v))
+                for key in v:
+                    observations.append({'source': SOURCE, 'park_code': code, 'lang': lang, 'alert_key': key,
+                                         'capture_time': iso(ts), 'replay_url': replay})
+        # Intervals, walked exactly as the Wayback harvester does.
+        open_ = {}
+        for i, (ts, r, v) in enumerate(caps):
+            for key, a in v.items():
+                st = open_.get(key)
+                if st is None:
+                    open_[key] = {'alert': a, 'first': ts, 'last': ts, 'count': 1, 'absent': 0,
+                                  'before': caps[i - 1][0] if i else None, 'after': None,
+                                  'sample': r, 'captures': [ts]}
+                else:
+                    st.update(last=ts, absent=0, after=None)
+                    st['count'] += 1
+                    st['captures'].append(ts)
+            for key in list(open_):
+                if key in v:
+                    continue
+                st = open_[key]
+                if st['absent'] == 0:
+                    st['after'] = ts
+                st['absent'] += 1
+                if st['absent'] >= ABSENT_TO_END:
+                    alerts_out.append(_interval(code, lang, key, st, ended=True))
+                    del open_[key]
+        for key, st in open_.items():
+            alerts_out.append(_interval(code, lang, key, st, ended=False))
 
     def dump(name, items):
-        with gzip.open(os.path.join(ds, name + '.jsonl.gz'), 'wt', encoding='utf-8') as f:
+        path = os.path.join(ds, name + '.jsonl')
+        with open(path + '.tmp', 'w', encoding='utf-8') as f:
             for x in items:
-                f.write(json.dumps(x, ensure_ascii=False, default=sorted) + '\n')
+                f.write(json.dumps(x, ensure_ascii=False) + '\n')
+        os.replace(path + '.tmp', path)
 
-    dump('captures', captures)
-    dump('contents', contents.values())
-    dump('alerts', alerts_out)
-    dump('alert_observations', observations)
+    for name, items in (('captures', captures), ('versions', versions), ('alerts', alerts_out),
+                        ('alert_observations', observations)):
+        dump(name, items)
+    try:
+        import pandas as pd
+        for name in ('captures', 'versions', 'alerts', 'alert_observations'):
+            df = pd.read_json(os.path.join(ds, f'{name}.jsonl'), lines=True, dtype=False)
+            if 'raw' in df:
+                df['raw'] = df['raw'].map(json.dumps)
+            df.to_parquet(os.path.join(ds, f'{name}.parquet'), index=False)
+        print('wrote parquet', flush=True)
+    except ImportError:
+        print('pandas/pyarrow not installed; JSONL only', flush=True)
 
-    # Per park, language and year: capture days and gaps between capture days.
-    cov = collections.defaultdict(set)
-    good = collections.defaultdict(set)
-    distinct = collections.defaultdict(set)
+    # Per park, language and year: capture days and gaps between usable capture days.
+    cov, good = collections.defaultdict(set), collections.defaultdict(set)
+    vers = collections.defaultdict(set)
+    rows_per = collections.Counter()
     for c in captures:
-        key = (c['park_code'], c['lang'], c['captured_at'][:4])
-        cov[key].add(c['captured_at'][:10])
-        if c['content_id']:
-            good[key].add(c['captured_at'][:10])
-            distinct[key].add(c['content_id'])
+        key = (c['park_code'], c['lang'], c['capture_time'][:4])
+        rows_per[key] += 1
+        cov[key].add(c['capture_time'][:10])
+        if c['usable']:
+            good[key].add(c['capture_time'][:10])
+            vers[key].add(c['digest'])
     with open(os.path.join(ds, 'park_coverage.csv'), 'w', newline='', encoding='utf-8') as f:
         w = csv.writer(f)
         w.writerow(['source', 'park_code', 'lang', 'year', 'capture_rows', 'capture_days',
-                    'parsed_days', 'distinct_contents', 'median_gap_days', 'max_gap_days'])
-        rows_per = collections.Counter((c['park_code'], c['lang'], c['captured_at'][:4]) for c in captures)
+                    'usable_days', 'distinct_versions', 'median_gap_days', 'max_gap_days'])
         for key in sorted(cov):
             days = sorted(dt.date.fromisoformat(x) for x in good[key])
             gaps = [(b - a).days for a, b in zip(days, days[1:])]
-            w.writerow([SOURCE, *key, rows_per[key], len(cov[key]), len(good[key]), len(distinct[key]),
+            w.writerow([SOURCE, *key, rows_per[key], len(cov[key]), len(good[key]), len(vers[key]),
                         statistics.median(gaps) if gaps else '', max(gaps) if gaps else ''])
 
+    lags = [c['dt_lag_seconds'] for c in captures if c['dt_lag_seconds'] is not None]
     summary = {
         'source': SOURCE, 'built_at': dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'),
         'capture_rows': len(captures),
-        'capture_rows_by_status': dict(collections.Counter(c['status'] for c in captures)),
-        'parse_status': dict(collections.Counter(c['parse_status'] for c in captures)),
+        'capture_rows_by_status': dict(collections.Counter(c['statuscode'] for c in captures)),
+        'usable_captures': sum(c['usable'] for c in captures),
         'parks_with_captures': len({c['park_code'] for c in captures}),
         'parks_by_lang': {l: len({c['park_code'] for c in captures if c['lang'] == l}) for l in ('en', 'es')},
-        'rows_by_year': dict(sorted(collections.Counter(c['captured_at'][:4] for c in captures).items())),
-        'first': min((c['captured_at'] for c in captures), default=None),
-        'last': max((c['captured_at'] for c in captures), default=None),
-        'distinct_digests': len({c['digest'] for c in captures if c['digest']}),
-        'distinct_contents': len(contents), 'alert_rows': len(alerts_out),
-        'distinct_alerts': len({(a['park_code'], a['alert_key']) for a in alerts_out}),
-        'alerts_with_nps_id': sum(1 for a in alerts_out if not a['alert_key'].startswith('h:')),
-        'schemas': dict(collections.Counter(k['schema'] for k in contents.values()).most_common(10)),
-        'dt_lag_seconds_abs_le_60_pct': (lambda l: round(100 * sum(abs(x) <= 60 for x in l) / len(l), 1) if l else None)(
-            [c['dt_lag_seconds'] for c in captures if c['dt_lag_seconds'] is not None]),
+        'rows_by_year': dict(sorted(collections.Counter(c['capture_time'][:4] for c in captures).items())),
+        'first': min((c['capture_time'] for c in captures), default=None),
+        'last': max((c['capture_time'] for c in captures), default=None),
+        'distinct_versions': len(versions),
+        'empty_versions': sum(1 for v in versions if not v['alert_count']),
+        'alert_intervals': len(alerts_out),
+        'distinct_alert_keys': len({(a['park_code'], a['alert_key']) for a in alerts_out}),
+        'intervals_with_end_observed': sum(a['end_observed'] for a in alerts_out),
+        'intervals_with_start_bound': sum(1 for a in alerts_out if a['not_seen_before']),
+        'schemas': dict(collections.Counter(v['schema'] for v in versions).most_common(10)),
+        'dt_lag_within_60s_pct': round(100 * sum(abs(x) <= 60 for x in lags) / len(lags), 1) if lags else None,
         'top_parks': collections.Counter(c['park_code'] for c in captures).most_common(15),
     }
     with open(os.path.join(ds, 'summary.json'), 'w') as f:
         json.dump(summary, f, indent=1)
     print(json.dumps(summary, indent=1))
+
+
+def _interval(code, lang, key, st, ended):
+    a, s = st['alert'], st['sample']
+    return {
+        'park_code': code,
+        'alert_key': key,
+        'nps_alert_id': a['alert_id'],
+        'category': a['category'],
+        'title': a['title'],
+        'description': a['description'],
+        'alert_url': a['link_url'] or a['internal_link'],
+        'not_seen_before': iso(st['before']) if st['before'] else None,
+        'first_seen_in_archive': iso(st['first']),
+        'last_seen_in_archive': iso(st['last']),
+        'not_seen_after': iso(st['after']) if ended and st['after'] else None,
+        'end_observed': ended,
+        'snapshot_count': st['count'],
+        'snapshot_times': [iso(t) for t in st['captures']],
+        'source': SOURCE,
+        'sample_snapshot_url': REPLAY.format(ts=s['timestamp'], url=s['url']),
+        'lang': lang,
+        'nps_start_date': a['start_date'],
+        'nps_end_date': a['end_date'],
+        'region_code': a['region_code'],
+        'raw': a['raw'],
+    }
 
 
 def main():

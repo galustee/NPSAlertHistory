@@ -1,16 +1,13 @@
 {
  "source": "arquivo_pt",
- "built_at": "2026-12-14T07:47:22+00:00",
+ "built_at": "2026-12-14T07:48:43+00:00",
  "capture_rows": 1798,
  "capture_rows_by_status": {
   "200": 1790,
   "404": 2,
   "503": 6
  },
- "parse_status": {
-  "ok": 1790,
-  "no_content": 8
- },
+ "usable_captures": 1790,
  "parks_with_captures": 256,
  "parks_by_lang": {
   "en": 256,
@@ -26,17 +23,18 @@
  },
  "first": "2016-05-13T17:56:34Z",
  "last": "2021-10-29T19:43:54Z",
- "distinct_digests": 1211,
- "distinct_contents": 1281,
- "alert_rows": 3975,
- "distinct_alerts": 1655,
- "alerts_with_nps_id": 3975,
+ "distinct_versions": 1306,
+ "empty_versions": 108,
+ "alert_intervals": 2302,
+ "distinct_alert_keys": 2281,
+ "intervals_with_end_observed": 1390,
+ "intervals_with_start_bound": 1855,
  "schemas": {
-  "CEDATA:FIC_category,FIC_description,FIC_end_date,FIC_internal_link,FIC_linkURL,FIC_region_code,FIC_site_code,FIC_start_date,FIC_title,FIC_unique_id": 1163,
-  "no_alert_list": 99,
+  "CEDATA:FIC_category,FIC_description,FIC_end_date,FIC_internal_link,FIC_linkURL,FIC_region_code,FIC_site_code,FIC_start_date,FIC_title,FIC_unique_id": 1179,
+  "no_alert_list": 108,
   "CEDATA:FIC_category,FIC_description,FIC_internal_link,FIC_linkURL,FIC_region_code,FIC_site_code,FIC_title,FIC_unique_id": 19
  },
- "dt_lag_seconds_abs_le_60_pct": 100.0,
+ "dt_lag_within_60s_pct": 100.0,
  "top_parks": [
   [
    "grca",
