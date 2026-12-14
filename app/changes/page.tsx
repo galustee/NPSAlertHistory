@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import TitleBand from '@/app/components/TitleBand'
 import ChangeList from '@/app/components/ChangeList'
 import Collapsible from '@/app/components/Collapsible'
+import ParkCombobox from '@/app/components/ParkCombobox'
 import { getChanges, getSiteIndex, type ParkSummary } from '@/lib/queries'
 import { CATEGORY_NAMES, filtersToQuery, parseChangeFilters, type ChangeFilters } from '@/lib/filters'
 import { parkCodeSchema } from '@/lib/validation'
@@ -20,14 +21,11 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   const filters = parseChangeFilters(await searchParams)
   const filtered = Object.keys(filters).length > 0
   const title = 'Changes to National Park alerts'
-  const description = 'Every National Park Service alert posted or edited, across every park, with the words that changed.'
+  const description = 'National Park Service alerts posted or edited across every park.'
   return {
     title,
     description,
-    alternates: {
-      canonical: '/changes',
-      types: { 'application/rss+xml': `/feeds/changes.xml${filtersToQuery({ ...filters, before: undefined })}` },
-    },
+    alternates: { canonical: '/changes' },
     openGraph: { title, description, url: '/changes', type: 'website' },
     // Filtered and paged views are for people, not for the index.
     robots: filtered ? { index: false, follow: true } : undefined,
@@ -50,11 +48,12 @@ export default async function ChangesPage({ searchParams }: Props) {
   const { changes, nextBefore } = await getChanges(filters, PAGE_SIZE)
   const types = [...new Set(parks.map((p) => p.group))].sort()
   const parkName = filters.park ? parks.find((p) => p.code === filters.park)?.name : undefined
-  const feedQuery = filtersToQuery({ ...filters, before: undefined })
 
   return (
     <>
-      <TitleBand title={parkName ? `Changes at ${parkName}` : 'Changes'} size="sm" />
+      <TitleBand title={parkName ? `Changes at ${parkName}` : 'Changes'}>
+        <p>New alerts and word-by-word edits across {parkName ?? 'all parks'}.</p>
+      </TitleBand>
 
       <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8">
         <Collapsible label={`Filters${activeCount(filters) ? ` (${activeCount(filters)})` : ''}`}>
@@ -62,26 +61,11 @@ export default async function ChangesPage({ searchParams }: Props) {
         </Collapsible>
         <ActiveFilters filters={filters} parkName={parkName} />
 
-        <div className="mb-6 mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-xs font-medium uppercase tracking-[0.06em] text-ink-muted">Quick views:</span>
-            <QuickPreset href="/changes?category=closure" active={filters.category === 'closure' && !filters.kind} label="Closures" />
-            <QuickPreset href="/changes?category=danger" active={filters.category === 'danger' && !filters.kind} label="Danger" />
-            <QuickPreset href="/changes?kind=edited" active={filters.kind === 'edited' && !filters.category} label="Edits only" />
-            <QuickPreset href="/changes?kind=posted" active={filters.kind === 'posted' && !filters.category} label="New alerts" />
-          </div>
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-ink-muted">
-            <span>Subscribe:</span>
-            <a href={`/feeds/changes.xml${feedQuery}`} className="no-underline hover:underline">
-              RSS
-            </a>
-            <a href={`/feeds/changes.json${feedQuery}`} className="no-underline hover:underline">
-              JSON Feed
-            </a>
-            <a href={`/api/v1/changes${feedQuery}`} className="no-underline hover:underline">
-              API
-            </a>
-          </p>
+        <div className="mb-5 mt-3 flex flex-wrap items-center gap-1.5 text-sm">
+          <QuickPreset href="/changes?category=closure" active={filters.category === 'closure' && !filters.kind} label="Closures" />
+          <QuickPreset href="/changes?category=danger" active={filters.category === 'danger' && !filters.kind} label="Danger" />
+          <QuickPreset href="/changes?kind=edited" active={filters.kind === 'edited' && !filters.category} label="Edits only" />
+          <QuickPreset href="/changes?kind=posted" active={filters.kind === 'posted' && !filters.category} label="New alerts" />
         </div>
 
         {changes.length === 0 ? (
@@ -169,21 +153,19 @@ function FilterForm({ filters, types, parks, parkName }: { filters: ChangeFilter
             className="field-control mt-1 font-normal normal-case tracking-normal"
           />
         </label>
-        <label className={labelCls}>
-          Park
-          <input
-            name="park"
-            list="park-names"
-            defaultValue={parkName ?? ''}
-            placeholder="Any park"
-            className="field-control mt-1 font-normal normal-case tracking-normal"
-          />
-          <datalist id="park-names">
-            {parks.map((p) => (
-              <option key={p.code} value={p.name} />
-            ))}
-          </datalist>
-        </label>
+        <div className={labelCls}>
+          <label htmlFor="changes-park">Park</label>
+          <div className="mt-1">
+            <ParkCombobox
+              id="changes-park"
+              name="park"
+              parks={parks.map((p) => ({ code: p.code, name: p.name }))}
+              defaultValue={parkName ?? ''}
+              placeholder="Any park"
+              inputClassName="field-control font-normal normal-case tracking-normal"
+            />
+          </div>
+        </div>
         <label className={labelCls}>
           Category
           <select name="category" defaultValue={filters.category ?? ''} className="field-control field-select mt-1 font-normal normal-case tracking-normal">

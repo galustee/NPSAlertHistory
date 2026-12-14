@@ -1,14 +1,12 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import { notFound, permanentRedirect } from 'next/navigation'
 import TitleBand from '@/app/components/TitleBand'
 import { Overbar } from '@/app/components/CategoryBadge'
 import Timestamp from '@/app/components/Timestamp'
 import AlertHistoryViewer from '@/app/components/AlertHistoryViewer'
-import CopyCitationButton from '@/app/components/CopyCitationButton'
 import { getAlert } from '@/lib/queries'
-import { alertPath, parkPath } from '@/lib/paths'
-import { SITE_URL } from '@/lib/site'
+import { alertPath, alertSlug, parkPath } from '@/lib/paths'
 import { formatInstantDay } from '@/lib/time'
 import { versionLanes } from '@/lib/version-lanes'
 import { alertIdSchema, parkCodeSchema, safeExternalUrl } from '@/lib/validation'
@@ -39,7 +37,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const description =
     excerpt(alert.current.description || alert.current.title) +
     (n > 1 ? ` ${n} versions recorded.` : '')
-  const url = alertPath(park.park_code, alert.npsAlertId)
+  const url = alertPath(park.park_code, alert.npsAlertId, alert.current.title)
   return {
     title,
     description,
@@ -53,12 +51,14 @@ export default async function AlertPage({ params }: Params) {
   const data = await load(code, id)
   if (!data) notFound()
   const { park, alert } = data
+  const canonicalSlug = alertSlug(alert.npsAlertId, alert.current.title)
+  if (decodeURIComponent(id) !== canonicalSlug) {
+    permanentRedirect(alertPath(park.park_code, alert.npsAlertId, alert.current.title))
+  }
+
   const { current, versions } = alert
   const total = versions.length
   const sourceUrl = safeExternalUrl(current.url)
-  const permalink = SITE_URL + alertPath(park.park_code, alert.npsAlertId)
-  const citation = `National Park Service, "${current.title}," alert for ${park.name}, first seen ${formatInstantDay(alert.firstSeenAt)}. Recorded by Landlog: ${permalink}`
-
   const lanes = total > 2 ? versionLanes(versions) : []
 
   return (
@@ -67,19 +67,21 @@ export default async function AlertPage({ params }: Params) {
         size="md"
         title={current.title}
         kicker={
-          <Link href={parkPath(park.park_code)} className="text-band-ink/85 no-underline hover:text-band-ink hover:underline">
+          <Link href={parkPath(park.park_code)} className="text-ink-muted no-underline hover:text-ink hover:underline">
             ← {park.name}
           </Link>
         }
       >
-        <p className="tabular">
-          {alert.isActive ? 'Posted now' : 'No longer posted'}
+        <p className="font-mono text-xs tabular">
+          {alert.isActive ? 'Active' : 'Removed'}
           {' · '}
-          {total === 1 ? '1 version' : `${total} versions`} since {formatInstantDay(alert.firstSeenAt)}
+          {total === 1 ? '1 version' : `${total} versions`}
+          {' · '}
+          first seen {formatInstantDay(alert.firstSeenAt)}
         </p>
       </TitleBand>
 
-      <main id="main" className="mx-auto max-w-5xl px-5 py-8 sm:px-8 *:max-w-3xl">
+      <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8 *:max-w-3xl">
         <section aria-labelledby="current-heading" className="border border-rule bg-surface shadow-[0_1px_0_rgba(25,26,23,0.04)]">
           <Overbar category={current.category}>{alert.isActive ? 'posted now' : 'no longer posted'}</Overbar>
           <div className="px-5 pb-5 pt-4">
@@ -87,7 +89,7 @@ export default async function AlertPage({ params }: Params) {
               {alert.isActive ? 'Current text' : 'Last recorded text'}
             </h2>
             <p className="whitespace-pre-line font-serif text-lg leading-relaxed">{current.description || current.title}</p>
-            <p className="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-rule/70 pt-3 text-sm text-ink-muted">
+            <p className="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-rule/70 pt-3 text-xs text-ink-muted">
               <Timestamp kind="seen" value={current.seenAt} label={total > 1 ? 'Version seen' : 'First seen'} />
               {current.npsDate && (
                 <>
@@ -99,7 +101,7 @@ export default async function AlertPage({ params }: Params) {
                 <>
                   <span aria-hidden="true">·</span>
                   <a href={sourceUrl} rel="noopener noreferrer" className="text-ink-muted hover:text-ink">
-                    Official NPS.gov notice ↗
+                    NPS.gov ↗
                   </a>
                 </>
               )}
@@ -108,8 +110,8 @@ export default async function AlertPage({ params }: Params) {
         </section>
 
         {total > 1 && (
-          <section aria-labelledby="history-heading" className="mt-12">
-            <h2 id="history-heading" className="mb-4 border-b-2 border-rule-strong pb-2 text-2xl font-bold">
+          <section aria-labelledby="history-heading" className="mt-10">
+            <h2 id="history-heading" className="mb-4 border-b border-rule-strong pb-2 text-lg font-semibold">
               {total} versions
             </h2>
             <AlertHistoryViewer
@@ -120,22 +122,6 @@ export default async function AlertPage({ params }: Params) {
             />
           </section>
         )}
-
-        <section aria-labelledby="cite-heading" className="mt-12">
-          <div className="mb-2 flex items-center justify-between gap-3">
-            <h2 id="cite-heading" className="text-lg font-bold">
-              Cite
-            </h2>
-            <CopyCitationButton text={citation} />
-          </div>
-          <p className="border border-rule bg-paper-raised/70 p-4 font-serif text-sm leading-relaxed">
-            National Park Service, &ldquo;{current.title},&rdquo; alert for {park.name}, first seen{' '}
-            {formatInstantDay(alert.firstSeenAt)}. Recorded by Landlog: {permalink}
-          </p>
-          <p className="mt-3 text-sm text-ink-muted">
-            Times are when Landlog captured a version, in US Eastern time. The change was made at or before then.
-          </p>
-        </section>
       </main>
     </>
   )

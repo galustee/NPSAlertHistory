@@ -45,13 +45,13 @@ export default function ChangeRow({
         {stats && (stats.added > 0 || stats.removed > 0) && (
           <>
             <span aria-hidden="true">·</span>
-            <span className="tabular">
-              +{stats.added} −{stats.removed} words
+            <span className="font-mono text-xs tabular">
+              +{stats.added} −{stats.removed}w
             </span>
           </>
         )}
       </p>
-      <Link href={alertPath(c.park.code, c.row.nps_alert_id)} className="mt-1.5 block font-display text-lg font-semibold leading-snug no-underline hover:underline">
+      <Link href={alertPath(c.park.code, c.row.nps_alert_id, c.row.title)} className="mt-1.5 block text-base font-semibold leading-snug no-underline hover:underline">
         {c.row.title}
       </Link>
       {titleChanged && c.previous && (

@@ -77,15 +77,13 @@ export default async function DatePage(props: Props) {
         size="md"
         title={label(from, to)}
         kicker={
-          <Link href={parkPath(code)} className="text-band-ink/85">
-            {park.name}
+          <Link href={parkPath(code)} className="text-ink-muted no-underline hover:text-ink hover:underline">
+            ← {park.name}
           </Link>
         }
-      >
-        <p>Alerts posted {range ? 'during these dates' : 'on this day'}, as worded then.</p>
-      </TitleBand>
+      />
 
-      <main id="main" className="mx-auto max-w-5xl px-5 py-8 sm:px-8 *:max-w-3xl">
+      <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8 *:max-w-3xl">
         <nav aria-label="Other dates" className="mb-5 flex flex-wrap gap-2 text-sm">
           {lastYear.to >= RECORD_START_DAY && (
             <Link href={href(lastYear.from, lastYear.to)} className="btn-secondary">
@@ -102,23 +100,23 @@ export default async function DatePage(props: Props) {
           </Link>
         </nav>
 
-        <div className="mb-10 border border-rule bg-surface p-4 sm:p-5">
+        <div className="mb-8 border border-rule bg-surface p-4 sm:p-5">
           <DateLookupForm parkCode={code} from={from} to={range ? to : ''} />
         </div>
 
         {beforeRecord ? (
-          <p className="max-w-3xl border border-rule bg-surface px-5 py-4">
-            Landlog&rsquo;s record begins {short(RECORD_START_DAY)}.
+          <p className="max-w-3xl border border-rule bg-surface px-5 py-4 text-sm">
+            Record begins {short(RECORD_START_DAY)}.
           </p>
         ) : from > today ? (
-          <p className="border border-rule bg-surface px-5 py-4">These dates are in the future.</p>
+          <p className="border border-rule bg-surface px-5 py-4 text-sm">These dates are in the future.</p>
         ) : (
           <>
             <Results heading={`Posted (${certain.length})`} items={certain} code={code} empty="None recorded." />
             {possible.length > 0 && (
               <Results
                 heading={`Possibly still posted (${possible.length})`}
-                note="Taken down at an unknown time after their last recorded change."
+                note="Removal time unrecorded."
                 items={possible}
                 code={code}
               />
@@ -132,9 +130,9 @@ export default async function DatePage(props: Props) {
 
 function Results({ heading, note, items, code, empty }: { heading: string; note?: string; items: InEffect[]; code: string; empty?: string }) {
   return (
-    <section className="mb-12">
-      <h2 className="mb-1 border-b-2 border-rule-strong pb-2 text-2xl font-bold">{heading}</h2>
-      {note && <p className="mb-3 mt-2 max-w-3xl text-sm text-ink-muted">{note}</p>}
+    <section className="mb-10">
+      <h2 className="mb-1 border-b border-rule-strong pb-2 text-lg font-semibold">{heading}</h2>
+      {note && <p className="mb-3 mt-2 max-w-3xl font-mono text-xs text-ink-muted">{note}</p>}
       {items.length === 0 && empty && <p className="mt-4 border border-rule bg-surface px-5 py-6 text-ink-muted">{empty}</p>}
       {items.length > 0 && (
         <ol className="mt-4 divide-y divide-rule border border-rule bg-surface">
@@ -143,7 +141,7 @@ function Results({ heading, note, items, code, empty }: { heading: string; note?
             return (
               <li key={alert.npsAlertId} className="px-5 py-5">
                 <h3 className="text-lg font-semibold leading-snug">
-                  <Link href={`${alertPath(code, alert.npsAlertId)}#v${n}`} className="no-underline hover:underline">
+                  <Link href={`${alertPath(code, alert.npsAlertId, alert.current.title)}#v${n}`} className="no-underline hover:underline">
                     {wording.title}
                   </Link>
                 </h3>

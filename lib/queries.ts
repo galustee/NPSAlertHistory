@@ -16,6 +16,7 @@ import {
   fetchRowsBefore,
   searchRows,
   fetchRowsForAlerts,
+  fetchParkRowsByAlertPrefix,
   type AlertRow,
   type ParkRow,
   type RowCursor,
@@ -24,10 +25,16 @@ import { classifyChanges, groupAlerts, type AlertRecord, type Change } from '@/l
 import { categoryKey, type CategoryKey } from '@/lib/categories'
 import { designationGroup } from '@/lib/designation'
 import { CATEGORY_NAMES, formatCursor, parseCursor, type ChangeFilters } from '@/lib/filters'
-import { canonicalParkCode } from '@/lib/paths'
+import { alertSlug, canonicalParkCode, parseAlertParam } from '@/lib/paths'
 import { dayKey } from '@/lib/time'
 import { firstNpsDay, monthsBetween, RECORD_START_DAY } from '@/lib/timeline'
 import { hazardCalendar, type HazardCalendar } from '@/lib/hazards'
+import {
+  computeCategoryTransitions,
+  computeHazardGeography,
+  type CategoryTransitionSummary,
+  type HazardGeography,
+} from '@/lib/analytics'
 
 const REVALIDATE_SECONDS = 300
 
@@ -65,6 +72,12 @@ export interface ParkSummary {
   group: string
   activeAlerts: number
   activeByCategory?: ParkCategoryCounts
+  /** Total distinct alerts recorded in the archive for this unit. */
+  recordedAlerts: number
+  /** Total Closure + Danger alerts recorded in the archive for this unit. */
+  severeAlerts: number
+  /** Total distinct versions recorded across all alerts for this unit. */
+  totalVersions: number
   lastChangeAt: string | null
 }
 
@@ -74,16 +87,28 @@ export interface SiteIndex {
   activeByCategory: Record<CategoryKey, number>
   /** New alerts per month mentioning each hazard. */
   hazards: HazardCalendar
+  /** Hazard mentions mapped by park and month across the full archive. */
+  hazardGeo: HazardGeography
+  /** Version-to-version category escalations and downgrades across the archive. */
+  transitions: CategoryTransitionSummary
 }
 
 /** One pass over every row: per-park and per-alert summaries for the directory and home page. */
 export const getSiteIndex = cached(async (): Promise<SiteIndex> => {
   const [parks, rows] = await Promise.all([fetchParks(), fetchEveryRow()])
   const parkById = new Map(parks.map((p) => [p.id, p]))
+  const parkLookupById = new Map(
+    parks
+      .filter((p) => Boolean(p.park_code))
+      .map((p) => [p.id, { code: canonicalParkCode(p.park_code), name: p.name }])
+  )
   const records = groupAlerts(rows)
 
   const alerts: AlertSummary[] = []
-  const perCode = new Map<string, { active: number; byCat: ParkCategoryCounts; last: string }>()
+  const perCode = new Map<
+    string,
+    { active: number; recorded: number; severe: number; versions: number; byCat: ParkCategoryCounts; last: string }
+  >()
   const activeByCategory: Record<CategoryKey, number> = { closure: 0, danger: 0, caution: 0, info: 0, other: 0 }
 
   for (const r of records) {
@@ -103,10 +128,20 @@ export const getSiteIndex = cached(async (): Promise<SiteIndex> => {
       firstNpsDate: firstNpsDay(r),
       editSeenAt: r.versions.slice(0, -1).map((v) => v.seenAt).reverse(),
     })
-    const stat = perCode.get(code) ?? { active: 0, byCat: { closure: 0, danger: 0, caution: 0, info: 0 }, last: '' }
+    const stat = perCode.get(code) ?? {
+      active: 0,
+      recorded: 0,
+      severe: 0,
+      versions: 0,
+      byCat: { closure: 0, danger: 0, caution: 0, info: 0 },
+      last: '',
+    }
+    const cat = categoryKey(r.current.category)
+    stat.recorded++
+    if (cat === 'closure' || cat === 'danger') stat.severe++
+    stat.versions += r.versions.length
     if (r.isActive) {
       stat.active++
-      const cat = categoryKey(r.current.category)
       activeByCategory[cat]++
       if (cat !== 'other') stat.byCat[cat]++
     }
@@ -114,7 +149,10 @@ export const getSiteIndex = cached(async (): Promise<SiteIndex> => {
     perCode.set(code, stat)
   }
 
-  const hazards = hazardCalendar(records, monthsBetween(RECORD_START_DAY.slice(0, 7), dayKey(new Date()).slice(0, 7)))
+  const months = monthsBetween(RECORD_START_DAY.slice(0, 7), dayKey(new Date()).slice(0, 7))
+  const hazards = hazardCalendar(records, months)
+  const hazardGeo = computeHazardGeography(records, parkLookupById, months)
+  const transitions = computeCategoryTransitions(records, parkLookupById)
 
   // Collapse locale-prefixed park rows (e.g. "es-es/cham") into their canonical code.
   const canonicalParks = new Map<string, ParkRow>()
@@ -129,6 +167,8 @@ export const getSiteIndex = cached(async (): Promise<SiteIndex> => {
 
   return {
     hazards,
+    hazardGeo,
+    transitions,
     parks: [...canonicalParks.values()]
       .map((p) => {
         const stat = perCode.get(p.park_code)
@@ -139,6 +179,9 @@ export const getSiteIndex = cached(async (): Promise<SiteIndex> => {
           group: designationGroup(p.designation),
           activeAlerts: stat?.active ?? 0,
           activeByCategory: stat?.byCat ?? { closure: 0, danger: 0, caution: 0, info: 0 },
+          recordedAlerts: stat?.recorded ?? 0,
+          severeAlerts: stat?.severe ?? 0,
+          totalVersions: stat?.versions ?? 0,
           lastChangeAt: stat?.last || null,
         }
       })
@@ -190,15 +233,26 @@ export interface AlertDetail {
   alert: AlertRecord
 }
 
-export const getAlert = cached(async (code: string, npsAlertId: string): Promise<AlertDetail | null> => {
+export const getAlert = cached(async (code: string, rawAlertId: string): Promise<AlertDetail | null> => {
   const clean = canonicalParkCode(code)
   const matched = await fetchParksByCode(clean)
   if (matched.length === 0) return null
   const park: ParkRow = { ...matched[0], park_code: clean }
-  const ids = new Set(matched.map((p) => p.id))
-  const rows = (await fetchRowsForAlerts([npsAlertId])).filter((r) => ids.has(r.park_id))
-  const [alert] = groupAlerts(rows)
-  return alert ? { park, alert } : null
+  const parkIds = matched.map((p) => p.id)
+  const parsed = parseAlertParam(rawAlertId)
+  const lookupKey = parsed.kind === 'prefix' ? parsed.prefix : parsed.id
+  let rows = await fetchParkRowsByAlertPrefix(parkIds, lookupKey)
+  if (parsed.kind === 'exact') {
+    const exactLower = parsed.id.toLowerCase()
+    rows = rows.filter((r) => r.nps_alert_id.toLowerCase() === exactLower)
+  }
+  const alerts = groupAlerts(rows)
+  if (alerts.length === 0) return null
+  if (alerts.length === 1) return { park, alert: alerts[0] }
+  // Disambiguate in the vanishingly rare case of an 8-hex prefix collision within one park.
+  const rawLower = rawAlertId.trim().toLowerCase()
+  const bySlug = alerts.find((a) => alertSlug(a.npsAlertId, a.current.title) === rawLower)
+  return { park, alert: bySlug ?? alerts[0] }
 }, 'alert')
 
 export interface ChangeWithPark extends Change {

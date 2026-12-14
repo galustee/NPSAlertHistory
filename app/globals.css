@@ -18,6 +18,9 @@
   --band: #1e3328;
   --band-ink: #f7f5f0;
   --band-accent: #c5963e;
+  --chart: #1e3328;
+  --chart-ink: #f7f5f0;
+  --chart-soft: #496b57;
   --link: #191a17;
   --focus: #b45309;
 
@@ -49,17 +52,20 @@
     --ink-muted: #a6a298;
     --rule: #383a35;
     --rule-strong: #eceae4;
-    --band: #1a2d23;
+    --band: #254a36;
     --band-ink: #f4f2ec;
-    --band-accent: #d4a64e;
+    --band-accent: #e0b252;
+    --chart: #5bb884;
+    --chart-ink: #111a14;
+    --chart-soft: #7bc89c;
     --link: #eceae4;
     --focus: #f0a64a;
 
     /* Closure flips to a light bar with dark type. */
     --cat-closure: #eceae4;
     --cat-closure-ink: #161715;
-    --cat-danger: #dc3c32;
-    --cat-info: #2e78b5;
+    --cat-danger: #e5483e;
+    --cat-info: #3b8fd1;
     --cat-other: #a6a298;
     --cat-other-ink: #161715;
 
@@ -83,9 +89,13 @@
   --color-band: var(--band);
   --color-band-ink: var(--band-ink);
   --color-band-accent: var(--band-accent);
-  --font-sans: var(--font-public-sans), ui-sans-serif, system-ui, sans-serif;
+  --color-chart: var(--chart);
+  --color-chart-ink: var(--chart-ink);
+  --color-chart-soft: var(--chart-soft);
+  --font-sans: var(--font-ibm-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-serif: var(--font-source-serif), ui-serif, Georgia, serif;
-  --font-display: var(--font-national-park), var(--font-public-sans), ui-sans-serif, sans-serif;
+  --font-display: var(--font-sans);
 }
 
 @layer base {
@@ -156,12 +166,12 @@ del.diff-del {
   padding: 0 0.12em;
 }
 
-/* Headings and big numerals in National Park, drawn from NPS trail signs. */
+/* Crisp editorial tracking for headings in IBM Plex Sans. */
 h1,
 h2,
-h3,
-.font-display {
-  font-family: var(--font-display);
+h3 {
+  font-family: var(--font-sans);
+  letter-spacing: -0.02em;
 }
 
 /* Architectural form controls (no raw OS select chrome). */
@@ -202,6 +212,11 @@ h3,
   background-size: 12px 12px;
 }
 
+.field-select option {
+  background-color: var(--surface);
+  color: var(--ink);
+}
+
 @media (prefers-color-scheme: dark) {
   .field-select {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 4.25L6 7.75L9.5 4.25' stroke='%23a6a298' stroke-width='1.5' stroke-linecap='square'/%3E%3C/svg%3E");
@@ -217,10 +232,9 @@ h3,
   color: var(--band-ink);
   border: 1px solid var(--band);
   padding: 0.5rem 1.15rem;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 0.9375rem;
-  letter-spacing: 0.01em;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 0.875rem;
   cursor: pointer;
   transition: opacity 0.12s ease, background-color 0.12s ease;
 }
