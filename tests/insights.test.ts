@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { busiestParks, mostEditedGroups, staleness, titleStem, toCsv, versionHistogram, weeklyActivity } from '../lib/insights'
+import { alertAgeDistribution, busiestParks, mostEditedGroups, staleness, titleStem, toCsv, versionHistogram, weeklyActivity } from '../lib/insights'
 import type { AlertSummary } from '../lib/queries'
 
 function a(
@@ -74,6 +74,28 @@ test('versionHistogram and busiestParks', () => {
 test('staleness counts pre-record and unchanged alerts posted now', () => {
   const alerts = [a('x', 'mora', '2026-01-03T00:00:00Z', 'Park Closure', 1, { nps: '2025-12-01' }), a('y', 'mora', '2026-11-01T00:00:00Z', 'Caution', 1)]
   assert.deepEqual(staleness(alerts, '2026-12-13T00:00:00Z'), { postedNow: 2, beforeRecord: 1, unchanged180: 1 })
+})
+
+test('alertAgeDistribution buckets active alerts by days unchanged and ignores inactive alerts', () => {
+  const alerts = [
+    a('fresh', 'mora', '2026-12-10T00:00:00Z', 'Caution', 1),
+    a('month', 'yose', '2026-11-20T00:00:00Z', 'Information', 1),
+    a('stale', 'acad', '2026-02-01T00:00:00Z', 'Park Closure', 1),
+    a('past', 'gett', '2026-01-10T00:00:00Z', 'Information', 1, { active: false }),
+  ]
+  const buckets = alertAgeDistribution(alerts, '2026-12-13T00:00:00Z')
+  assert.deepEqual(
+    buckets.map((b) => [b.key, b.count]),
+    [
+      ['lt7', 1],
+      ['d7_30', 1],
+      ['d30_90', 0],
+      ['d90_180', 0],
+      ['gte180', 1],
+    ]
+  )
+  assert.equal(buckets[4].samples[0].npsAlertId, 'stale')
+  assert.ok(buckets[4].samples[0].daysUnchanged >= 300)
 })
 
 test('csv quoting', () => {

@@ -1,11 +1,17 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import TitleBand from '@/app/components/TitleBand'
-import ChangeList from '@/app/components/ChangeList'
-import { getRecentChanges, getSiteIndex } from '@/lib/queries'
-import { CATEGORY_ORDER } from '@/lib/categories'
+import HomeDashboard, { type DispatchItem } from '@/app/components/HomeDashboard'
+import type { MapParkItem } from '@/app/components/ParkMap'
+import { getRecentChanges, getSiteIndex, type ChangeWithPark } from '@/lib/queries'
+import { categoryKey } from '@/lib/categories'
+import { mostEditedGroups, staleness } from '@/lib/insights'
+import { getParkGeo } from '@/lib/park-locations'
+import { parkMapData } from '@/lib/park-map'
+import { alertPath, parkPath } from '@/lib/paths'
 import { RECORD_START_DAY } from '@/lib/timeline'
-import { formatDayKey } from '@/lib/time'
+import { dayKey, formatClock, formatDayKey, formatInstantDay } from '@/lib/time'
+import { diffExcerpt, diffStats, wordDiff } from '@/lib/word-diff'
 
 // Rendered per request; data comes from the five-minute cache in lib/queries.ts.
 export const dynamic = 'force-dynamic'
@@ -14,17 +20,90 @@ export const metadata: Metadata = { alternates: { canonical: '/' } }
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const fmt = (n: number) => n.toLocaleString('en-US')
-const SHORT = { closure: 'Closure', danger: 'Danger', caution: 'Caution', info: 'Information', other: 'Other' } as const
+
+function groupRecentChanges(changes: ChangeWithPark[]): DispatchItem[] {
+  const seen = new Map<string, { primary: ChangeWithPark; parks: { code: string; name: string }[] }>()
+  const order: string[] = []
+
+  for (const c of changes) {
+    // Collapse simultaneous identical cross-park alerts within the same hour bucket
+    const hourKey = c.row.fetched_at.slice(0, 13)
+    const key = `${hourKey}|${c.kind}|${c.row.category ?? ''}|${c.row.title}|${c.row.description ?? ''}`
+    const existing = seen.get(key)
+    if (existing) {
+      if (!existing.parks.some((p) => p.code === c.park.code)) {
+        existing.parks.push({ code: c.park.code, name: c.park.name })
+      }
+    } else {
+      seen.set(key, { primary: c, parks: [{ code: c.park.code, name: c.park.name }] })
+      order.push(key)
+    }
+  }
+
+  const nowDay = dayKey(new Date())
+
+  return order.map((key) => {
+    const { primary: c, parks } = seen.get(key)!
+    const prev = c.previous
+    const bodyDiff = prev ? wordDiff(prev.description ?? '', c.row.description ?? '') : null
+    const stats = bodyDiff ? diffStats(bodyDiff) : null
+    const diffSegments = bodyDiff ? diffExcerpt(bodyDiff, 18) : null
+    const desc = (c.row.description ?? '').trim()
+    const excerptText = !diffSegments && desc ? (desc.length > 160 ? desc.slice(0, 159).trimEnd() + '…' : desc) : null
+
+    const itemDay = dayKey(c.row.fetched_at)
+    const timeLabel = itemDay === nowDay ? formatClock(c.row.fetched_at) : formatInstantDay(c.row.fetched_at)
+
+    return {
+      id: c.row.id,
+      href: alertPath(c.park.code, c.row.nps_alert_id),
+      parks,
+      title: c.row.title,
+      category: c.row.category,
+      categoryKey: categoryKey(c.row.category),
+      kind: c.kind,
+      seenAt: new Date(c.row.fetched_at).toISOString(),
+      timeLabel,
+      statsLabel: stats ? `Edited · +${stats.added} −${stats.removed}w` : null,
+      excerptText,
+      diffSegments,
+    }
+  })
+}
 
 export default async function Home() {
-  const [index, changes] = await Promise.all([getSiteIndex(), getRecentChanges(60)])
-  const { parks, activeByCategory } = index
+  const [index, changes, geo] = await Promise.all([getSiteIndex(), getRecentChanges(60), getParkGeo()])
+  const { parks, alerts, activeByCategory } = index
   const postedNow = parks.reduce((n, p) => n + p.activeAlerts, 0)
   const parksWithAlerts = parks.filter((p) => p.activeAlerts > 0).length
+  const now = new Date().toISOString()
 
   const lastDay = changesSince(changes, DAY_MS)
-  const shown = lastDay.length >= 5 ? lastDay : changes.slice(0, 15)
-  const newCount = lastDay.filter((c) => c.kind === 'posted').length
+  const rawDispatch = lastDay.length >= 5 ? lastDay : changes.slice(0, 24)
+  const dispatch = groupRecentChanges(rawDispatch)
+  const dispatchHeading = lastDay.length >= 5 ? 'Last 24 hours' : 'Latest dispatch'
+
+  const mapParks: MapParkItem[] =
+    geo.size > 0
+      ? parkMapData(parks, alerts, geo).map((p) => ({
+          code: p.code,
+          name: p.name,
+          x: p.xy ? p.xy[0] : null,
+          y: p.xy ? p.xy[1] : null,
+          postedNow: p.postedNow,
+          worst: p.worst,
+          counts: p.counts,
+          alerts: p.alerts,
+          states: p.states,
+          systemWide: p.systemWide,
+        }))
+      : []
+
+  const stale = staleness(alerts, now)
+  const topEdited = mostEditedGroups(alerts, 1)[0] ?? null
+  const featuredPark = parks.find((p) => p.activeAlerts > 0) ?? parks[0] ?? null
+  const july4 = `${new Date().getUTCFullYear()}-07-04`
+  const lookupDate = july4 <= now.slice(0, 10) && july4 >= RECORD_START_DAY ? july4 : RECORD_START_DAY
 
   return (
     <>
@@ -34,76 +113,88 @@ export default async function Home() {
         </p>
       </TitleBand>
 
-      <main id="main" className="mx-auto max-w-5xl px-5 py-8 sm:px-8">
-        <ul aria-label="Posted now by category" className="grid grid-cols-2 border-l border-t border-rule bg-surface sm:grid-cols-4">
-          {CATEGORY_ORDER.map((key) => (
-            <li key={key} className="border-b border-r border-rule">
+      <main id="main" className="mx-auto max-w-5xl px-5 py-7 sm:px-8">
+        <HomeDashboard
+          activeByCategory={activeByCategory}
+          mapParks={mapParks}
+          dispatch={dispatch}
+          dispatchHeading={dispatchHeading}
+          parksForDatalist={parks.map((p) => ({ code: p.code, name: p.name }))}
+        />
+
+        {/* Editorial Highlight Strip: What the archive reveals */}
+        <section aria-labelledby="archive-highlights-heading" className="mt-10">
+          <h2 id="archive-highlights-heading" className="mb-3 border-b-2 border-rule-strong pb-2 text-xl font-bold">
+            What the archive reveals
+          </h2>
+          <div className="grid gap-4 md:grid-cols-3">
+            <article className="flex flex-col justify-between border border-rule bg-surface p-4">
+              <div>
+                <p className="text-[0.7rem] font-semibold uppercase tracking-[0.08em] text-ink-muted">Alert longevity</p>
+                <p className="mt-2 font-display text-3xl font-bold leading-none tabular">
+                  {stale.unchanged180 > 0 ? fmt(stale.unchanged180) : fmt(alerts.length)}
+                </p>
+                <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+                  {stale.unchanged180 > 0
+                    ? `Active alerts have gone 180+ days without a single edit — ${Math.round((stale.unchanged180 / Math.max(1, stale.postedNow)) * 100)}% of everything currently posted on NPS.gov.`
+                    : `Distinct alerts archived across ${fmt(parks.length)} National Park Service units, preserving every wording change even after removal.`}
+                </p>
+              </div>
+              <Link href="/numbers#staleness" className="mt-4 inline-block text-sm font-semibold no-underline hover:underline">
+                Inspect alert age →
+              </Link>
+            </article>
+
+            <article className="flex flex-col justify-between border border-rule bg-surface p-4">
+              <div>
+                <p className="text-[0.7rem] font-semibold uppercase tracking-[0.08em] text-ink-muted">Most edited subject</p>
+                {topEdited ? (
+                  <>
+                    <p className="mt-2 font-display text-3xl font-bold leading-none tabular">
+                      {fmt(topEdited.versions)} <span className="text-base font-normal text-ink-muted">versions</span>
+                    </p>
+                    <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+                      <strong className="font-medium text-ink">{topEdited.stem}</strong> at {topEdited.parkName}
+                      {topEdited.alerts > 1 ? ` (across ${topEdited.alerts} alerts)` : ''}.
+                    </p>
+                  </>
+                ) : (
+                  <p className="mt-2 text-sm text-ink-muted">Track word-by-word diffs across every revised park bulletin.</p>
+                )}
+              </div>
               <Link
-                href={`/changes?category=${key}`}
-                className="group relative flex flex-col justify-between gap-1 px-4 pb-3.5 pt-4 no-underline hover:bg-paper-raised/60"
+                href={topEdited ? alertPath(topEdited.parkCode, topEdited.top.npsAlertId) : '/numbers#edited'}
+                className="mt-4 inline-block text-sm font-semibold no-underline hover:underline"
               >
-                <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1" style={{ background: `var(--cat-${key})` }} />
-                <span className="font-display text-3xl font-bold leading-none tracking-tight tabular sm:text-4xl">
-                  {fmt(activeByCategory[key])}
-                </span>
-                <span className="mt-1 flex items-center gap-1.5 text-sm text-ink-muted group-hover:text-ink">
-                  <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0" style={{ background: `var(--cat-${key})` }} />
-                  <span className="truncate font-medium group-hover:underline">{SHORT[key]}</span>
-                </span>
+                Read version diffs →
               </Link>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2 text-sm text-ink-muted">
-          <span>Posted now, by NPS category.</span>
-          <span className="flex flex-wrap gap-x-4 gap-y-1">
-            <Link href="/numbers#map" className="no-underline hover:underline">
-              US park map →
-            </Link>
-            <Link href="/numbers" className="no-underline hover:underline">
-              Seasonal hazards &amp; trends →
-            </Link>
-          </span>
-        </div>
+            </article>
 
-        <form action="/parks" role="search" className="mt-8">
-          <label htmlFor="park-q" className="sr-only">
-            Find a park
-          </label>
-          <div className="flex gap-2">
-            <input
-              id="park-q"
-              name="q"
-              type="search"
-              list="home-park-names"
-              autoComplete="off"
-              placeholder="Find a park (e.g. Yosemite)"
-              className="field-control min-h-12 border-rule-strong text-base sm:text-lg"
-            />
-            <datalist id="home-park-names">
-              {parks.map((p) => (
-                <option key={p.code} value={p.name} />
-              ))}
-            </datalist>
-            <button type="submit" className="btn-primary min-h-12 px-6 text-base sm:text-lg">
-              Go
-            </button>
+            <article className="flex flex-col justify-between border border-rule bg-surface p-4">
+              <div>
+                <p className="text-[0.7rem] font-semibold uppercase tracking-[0.08em] text-ink-muted">Historical date lookup</p>
+                <p className="mt-2 font-display text-xl font-bold leading-snug">
+                  Check what was closed on any past day
+                </p>
+                <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+                  Reconstruct the exact alert wording in effect for any park on a holiday weekend or date range.
+                </p>
+              </div>
+              <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold">
+                {featuredPark && (
+                  <Link
+                    href={`${parkPath(featuredPark.code)}/on/${lookupDate}`}
+                    className="no-underline hover:underline"
+                  >
+                    Try {featuredPark.name.split(' ')[0]} →
+                  </Link>
+                )}
+                <Link href="/search" className="text-ink-muted no-underline hover:text-ink hover:underline">
+                  Search archive →
+                </Link>
+              </div>
+            </article>
           </div>
-        </form>
-
-        <section aria-labelledby="changes-heading" className="mt-12">
-          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <h2 id="changes-heading" className="text-2xl font-bold">
-              {lastDay.length >= 5 ? 'Last 24 hours' : 'Latest changes'}
-            </h2>
-            <p className="text-sm text-ink-muted tabular">
-              {lastDay.length >= 5 && `${fmt(newCount)} new, ${fmt(lastDay.length - newCount)} edited · `}
-              <Link href="/changes" className="font-medium text-ink no-underline hover:underline">
-                All changes →
-              </Link>
-            </p>
-          </div>
-          {shown.length === 0 ? <p className="py-6 text-ink-muted">No changes recorded yet.</p> : <ChangeList changes={shown} headingLevel={3} />}
         </section>
       </main>
     </>

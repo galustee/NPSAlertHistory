@@ -46,4 +46,10 @@ test('parkMapData keeps parks with alerts posted now, normalizes codes, and flag
       ['opot', 'closure', true, true],
     ]
   )
+  const yose = data.find((p) => p.code === 'yose')!
+  assert.deepEqual(yose.counts, { closure: 0, danger: 1, caution: 0, info: 1, other: 0 })
+  assert.deepEqual(
+    yose.alerts.map((a) => a.category),
+    ['danger', 'info']
+  )
 })

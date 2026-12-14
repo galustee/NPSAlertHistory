@@ -105,14 +105,9 @@ export default async function ParkPage({ params }: Params) {
 
         <section aria-labelledby="year-heading" className="mt-12">
           <h2 id="year-heading" className="mb-3 border-b-2 border-rule-strong pb-2 text-2xl font-bold">
-            Past 12 months
+            Alert timeline
           </h2>
-          <div className="hidden sm:block">
-            <ParkTimeline records={[...current, ...past]} parkCode={park.park_code} now={nowIso()} />
-          </div>
-          <p className="border border-rule bg-surface px-4 py-3 text-sm text-ink-muted sm:hidden">
-            The timeline needs a wider screen. Every alert is listed on this page.
-          </p>
+          <ParkTimeline records={[...current, ...past]} parkCode={park.park_code} now={nowIso()} />
         </section>
 
         {past.length > 0 && (

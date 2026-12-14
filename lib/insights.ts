@@ -183,6 +183,76 @@ export function staleness(alerts: AlertSummary[], now: string): Staleness {
   return { postedNow, beforeRecord, unchanged180 }
 }
 
+export type AgeBucketKey = 'lt7' | 'd7_30' | 'd30_90' | 'd90_180' | 'gte180'
+
+export interface AgedAlertSample {
+  parkCode: string
+  parkName: string
+  npsAlertId: string
+  title: string
+  category: string | null
+  daysUnchanged: number
+  latestSeenAt: string
+  versionCount: number
+}
+
+export interface AlertAgeBucket {
+  key: AgeBucketKey
+  label: string
+  shortLabel: string
+  count: number
+  /** Up to 10 oldest active alerts in this bucket, oldest first. */
+  samples: AgedAlertSample[]
+}
+
+const AGE_BUCKETS: { key: AgeBucketKey; label: string; shortLabel: string; min: number; max: number }[] = [
+  { key: 'lt7', label: 'Under 7 days', shortLabel: '< 7d', min: 0, max: 7 },
+  { key: 'd7_30', label: '7–30 days', shortLabel: '7–30d', min: 7, max: 30 },
+  { key: 'd30_90', label: '30–90 days', shortLabel: '30–90d', min: 30, max: 90 },
+  { key: 'd90_180', label: '90–180 days', shortLabel: '90–180d', min: 90, max: 180 },
+  { key: 'gte180', label: '180+ days (stale)', shortLabel: '180+d', min: 180, max: Infinity },
+]
+
+/** Active alerts bucketed by how many days have elapsed since their last recorded change. */
+export function alertAgeDistribution(alerts: AlertSummary[], now: string): AlertAgeBucket[] {
+  const nowMs = Date.parse(now)
+  const buckets = AGE_BUCKETS.map((b) => ({
+    key: b.key,
+    label: b.label,
+    shortLabel: b.shortLabel,
+    min: b.min,
+    max: b.max,
+    items: [] as AgedAlertSample[],
+  }))
+
+  for (const a of alerts) {
+    if (!a.isActive) continue
+    const days = Math.max(0, Math.floor((nowMs - Date.parse(a.latestSeenAt)) / 86_400_000))
+    const bucket = buckets.find((b) => days >= b.min && days < b.max) ?? buckets[buckets.length - 1]
+    bucket.items.push({
+      parkCode: a.parkCode,
+      parkName: a.parkName,
+      npsAlertId: a.npsAlertId,
+      title: a.title,
+      category: a.category,
+      daysUnchanged: days,
+      latestSeenAt: a.latestSeenAt,
+      versionCount: a.versionCount,
+    })
+  }
+
+  return buckets.map(({ key, label, shortLabel, items }) => {
+    items.sort((a, b) => b.daysUnchanged - a.daysUnchanged || a.latestSeenAt.localeCompare(b.latestSeenAt))
+    return {
+      key,
+      label,
+      shortLabel,
+      count: items.length,
+      samples: items.slice(0, 10),
+    }
+  })
+}
+
 function csvCell(v: unknown): string {
   const s = v === null || v === undefined ? '' : String(v)
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s

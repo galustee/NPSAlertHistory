@@ -1,17 +1,17 @@
 import { getSiteIndex } from '@/lib/queries'
-import { busiestParks, mostEditedGroups, staleness, toCsv, versionHistogram, weeklyActivity } from '@/lib/insights'
+import { alertAgeDistribution, busiestParks, mostEditedGroups, staleness, toCsv, versionHistogram, weeklyActivity } from '@/lib/insights'
 import { CATEGORY_ORDER } from '@/lib/categories'
 import { CATEGORY_NAMES } from '@/lib/filters'
 import { alertPath } from '@/lib/paths'
 import { SITE_URL } from '@/lib/site'
-import { getParkLocations } from '@/lib/park-locations'
+import { getParkGeo, getParkLocations } from '@/lib/park-locations'
 import { parkMapData } from '@/lib/park-map'
 
 export const INSIGHT_FILES = ['alerts-by-week', 'hazards-by-month', 'versions-per-alert', 'most-edited', 'parks', 'posted-now-by-park'] as const
 export type InsightFile = (typeof INSIGHT_FILES)[number]
 
 export async function getInsights(now: string) {
-  const [index, locations] = await Promise.all([getSiteIndex(), getParkLocations()])
+  const [index, locations] = await Promise.all([getSiteIndex(), getParkGeo()])
   const { alerts, parks } = index
   return {
     map: locations.size > 0 ? parkMapData(parks, alerts, locations) : null,
@@ -21,6 +21,7 @@ export async function getInsights(now: string) {
     edited: mostEditedGroups(alerts, 10),
     busiest: busiestParks(alerts, parks, 10),
     stale: staleness(alerts, now),
+    ageBuckets: alertAgeDistribution(alerts, now),
     totalAlerts: alerts.length,
   }
 }
