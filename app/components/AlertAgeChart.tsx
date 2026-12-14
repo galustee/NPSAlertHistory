@@ -17,6 +17,14 @@ const COHORT_COLOR: Record<AgeBucketKey, string> = {
   gte180: '#b83728',
 }
 
+const COHORT_INK: Record<AgeBucketKey, string> = {
+  lt7: 'var(--chart-ink)',
+  d7_30: 'var(--chart-ink)',
+  d30_90: '#191a17',
+  d90_180: '#191a17',
+  gte180: '#ffffff',
+}
+
 /**
  * "Zombie Alerts" age distribution: 100% stacked cohort bar of active alerts
  * grouped by days since their last captured change, with clickable cohort
@@ -50,8 +58,8 @@ export default function AlertAgeChart({ buckets, totalActive }: { buckets: Alert
               type="button"
               onClick={() => setSelected((prev) => (prev === b.key ? null : b.key))}
               title={`${b.label}: ${fmt(b.count)} (${Math.round(pct)}%) — click to inspect`}
-              style={{ width: `${pct}%`, backgroundColor: COHORT_COLOR[b.key] }}
-              className={`relative flex h-full cursor-pointer items-center justify-center overflow-hidden border-r border-surface/50 text-xs font-semibold text-white transition-opacity last:border-r-0 ${
+              style={{ width: `${pct}%`, backgroundColor: COHORT_COLOR[b.key], color: COHORT_INK[b.key] }}
+              className={`relative flex h-full cursor-pointer items-center justify-center overflow-hidden border-r border-surface/50 text-xs font-semibold transition-opacity last:border-r-0 ${
                 selected && !isSel ? 'opacity-55 hover:opacity-85' : 'opacity-100'
               }`}
             >

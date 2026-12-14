@@ -21,6 +21,7 @@ const park = (code: string, activeAlerts: number): ParkSummary => ({
   group: 'Other',
   activeAlerts,
   recordedAlerts: activeAlerts,
+  severeAlerts: 0,
   totalVersions: activeAlerts,
   lastChangeAt: null,
 })

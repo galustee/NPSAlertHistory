@@ -9,26 +9,30 @@ const fmt = (n: number) => n.toLocaleString('en-US')
 
 const W = 760
 const H = 340
-const PAD = { top: 24, right: 24, bottom: 42, left: 52 }
+const PAD = { top: 26, right: 24, bottom: 42, left: 52 }
 
-function dotColor(p: ParkBehaviorPoint): string {
-  if (p.severeShare >= 0.55) return 'var(--cat-danger)'
-  if (p.severeShare >= 0.25) return 'var(--band-accent)'
-  return 'var(--chart)'
+function isNationalPark(p: ParkBehaviorPoint): boolean {
+  return p.group === 'National Park'
 }
 
 /**
- * 2D Park Alert Behavior Scatterplot:
+ * 2D Park Severity Scatterplot:
  * - X-axis: 1-yr alerts recorded (log scale)
- * - Y-axis: toggleable between Versions/alert (edit churn) and % Closure + Danger
- * - Dashed median crosshairs divide parks into four operational quadrants.
+ * - Y-axis: Closure & Danger share (0%–100%)
+ * - Highlights National Parks vs other NPS units; dashed crosshairs show medians.
  */
 export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehaviorSummary }) {
   const router = useRouter()
-  const [yMode, setYMode] = useState<'churn' | 'severity'>('churn')
+  const [scope, setScope] = useState<'all' | 'np'>('all')
   const [hovered, setHovered] = useState<ParkBehaviorPoint | null>(null)
 
-  const { points } = behavior
+  const points = useMemo(
+    () => (scope === 'np' ? behavior.points.filter(isNationalPark) : behavior.points),
+    [behavior.points, scope]
+  )
+
+  const npCount = useMemo(() => behavior.points.filter(isNationalPark).length, [behavior.points])
+
   const innerW = W - PAD.left - PAD.right
   const innerH = H - PAD.top - PAD.bottom
 
@@ -40,19 +44,7 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
     return { minX: Math.log10(lo * 0.85), maxX: Math.log10(hi * 1.15), xTicks: ticks }
   }, [points])
 
-  const { maxY, yTicks } = useMemo(() => {
-    if (yMode === 'severity') {
-      return { maxY: 1, yTicks: [0, 0.25, 0.5, 0.75, 1] }
-    }
-    const rawMax = Math.max(2, ...points.map((p) => p.versionsPerAlert))
-    // Cap display at a clean ceiling so one extreme outlier doesn't crush the field.
-    const ceil = rawMax <= 5 ? Math.ceil(rawMax) : Math.ceil(rawMax / 2) * 2
-    const step = ceil <= 6 ? 1 : ceil <= 12 ? 2 : Math.ceil(ceil / 5)
-    const ticks: number[] = []
-    for (let v = 1; v <= ceil; v += step) ticks.push(v)
-    if (ticks[ticks.length - 1] !== ceil) ticks.push(ceil)
-    return { maxY: ceil, yTicks: ticks }
-  }, [points, yMode])
+  const yTicks = [0, 0.25, 0.5, 0.75, 1]
 
   const xPos = (alerts: number) => {
     const lx = Math.log10(Math.max(1, alerts))
@@ -60,46 +52,51 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
     return PAD.left + Math.min(1, Math.max(0, frac)) * innerW
   }
 
-  const yPos = (p: ParkBehaviorPoint) => {
-    const val = yMode === 'severity' ? p.severeShare : p.versionsPerAlert
-    const minVal = yMode === 'severity' ? 0 : 1
-    const frac = (val - minVal) / Math.max(0.1, maxY - minVal)
-    // Reserve 8px above the X-axis so baseline dots and labels never collide with the axis rule.
-    return PAD.top + (1 - Math.min(1, Math.max(0, frac))) * (innerH - 8)
-  }
+  // Reserve 8px above the X-axis so 0% dots and labels never collide with the axis line.
+  const yPos = (share: number) => PAD.top + (1 - Math.min(1, Math.max(0, share))) * (innerH - 8)
 
-  const medX = xPos(Math.max(1, behavior.medianAlerts))
-  const medY =
-    yMode === 'severity'
-      ? PAD.top + (1 - behavior.medianSevereShare) * (innerH - 8)
-      : PAD.top +
-        (1 - Math.min(1, Math.max(0, (behavior.medianVersionsPerAlert - 1) / Math.max(0.1, maxY - 1)))) *
-          (innerH - 8)
+  const { medAlerts, medSevere } = useMemo(() => {
+    if (points.length === 0) return { medAlerts: 1, medSevere: 0 }
+    const med = (arr: number[]) => {
+      const s = [...arr].sort((a, b) => a - b)
+      const m = Math.floor(s.length / 2)
+      return s.length % 2 === 1 ? s[m] : (s[m - 1] + s[m]) / 2
+    }
+    return {
+      medAlerts: Math.round(med(points.map((p) => p.alerts)) * 10) / 10,
+      medSevere: med(points.map((p) => p.severeShare)),
+    }
+  }, [points])
 
-  // Pick up to 8 non-overlapping outlier parks to annotate with 4-letter codes.
+  const medX = xPos(Math.max(1, medAlerts))
+  const medY = yPos(medSevere)
+
+  // Draw other units first so National Park dots sit crisply on top.
+  const drawOrder = useMemo(
+    () => [...points].sort((a, b) => Number(isNationalPark(a)) - Number(isNationalPark(b))),
+    [points]
+  )
+
+  // Pick up to 9 non-overlapping notable parks to annotate with 4-letter codes.
   const labeled = useMemo(() => {
     const scored = [...points].sort((a, b) => {
-      const scoreA =
-        Math.log10(a.alerts + 1) * 1.4 +
-        (yMode === 'severity' ? a.severeShare * 2 : a.versionsPerAlert * 0.6)
-      const scoreB =
-        Math.log10(b.alerts + 1) * 1.4 +
-        (yMode === 'severity' ? b.severeShare * 2 : b.versionsPerAlert * 0.6)
+      const boostA = isNationalPark(a) ? 1.2 : 0
+      const boostB = isNationalPark(b) ? 1.2 : 0
+      const scoreA = Math.log10(a.alerts + 1) * 1.5 + a.severeShare * 1.4 + boostA
+      const scoreB = Math.log10(b.alerts + 1) * 1.5 + b.severeShare * 1.4 + boostB
       return scoreB - scoreA
     })
     const chosen: { p: ParkBehaviorPoint; x: number; y: number }[] = []
     for (const p of scored) {
-      if (chosen.length >= 8) break
+      if (chosen.length >= 9) break
       const x = xPos(p.alerts)
-      const y = yPos(p)
-      const collides = chosen.some((c) => Math.abs(c.x - x) < 44 && Math.abs(c.y - y) < 16)
+      const y = yPos(p.severeShare)
+      const collides = chosen.some((c) => Math.abs(c.x - x) < 46 && Math.abs(c.y - y) < 16)
       if (!collides) chosen.push({ p, x, y })
     }
     return chosen
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [points, yMode, minX, maxX, maxY])
-
-  const yLabel = (v: number) => (yMode === 'severity' ? `${Math.round(v * 100)}%` : `${v}×`)
+  }, [points, minX, maxX])
 
   return (
     <div className="border border-rule bg-surface p-4 sm:p-5">
@@ -112,60 +109,58 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
               <span aria-hidden="true" className="text-ink-muted">·</span>
               <span>{fmt(hovered.alerts)} alerts</span>
               <span aria-hidden="true" className="text-ink-muted">·</span>
-              <span>{hovered.versionsPerAlert.toFixed(1)}× ver/alert</span>
-              <span aria-hidden="true" className="text-ink-muted">·</span>
-              <span>{Math.round(hovered.severeShare * 100)}% severe</span>
+              <span>
+                {fmt(hovered.severeAlerts)} closure/danger ({Math.round(hovered.severeShare * 100)}%)
+              </span>
             </span>
           ) : (
             <span className="text-ink-muted">
-              {fmt(points.length)} parks · median {behavior.medianAlerts} alerts ·{' '}
-              {yMode === 'churn'
-                ? `${behavior.medianVersionsPerAlert.toFixed(1)}× ver/alert`
-                : `${Math.round(behavior.medianSevereShare * 100)}% severe`}
+              {fmt(points.length)} parks · median {medAlerts} alerts · {Math.round(medSevere * 100)}% closure/danger
             </span>
           )}
         </div>
 
-        <div role="group" aria-label="Scatterplot Y-axis metric" className="inline-flex shrink-0 border border-rule bg-paper text-xs">
-          <button
-            type="button"
-            aria-pressed={yMode === 'churn'}
-            onClick={() => setYMode('churn')}
-            className={`cursor-pointer px-2.5 py-1 font-medium transition-colors ${
-              yMode === 'churn' ? 'bg-band text-band-ink' : 'text-ink-muted hover:text-ink'
-            }`}
-          >
-            Versions / alert
-          </button>
-          <button
-            type="button"
-            aria-pressed={yMode === 'severity'}
-            onClick={() => setYMode('severity')}
-            className={`cursor-pointer border-l border-rule px-2.5 py-1 font-medium transition-colors ${
-              yMode === 'severity' ? 'bg-band text-band-ink' : 'text-ink-muted hover:text-ink'
-            }`}
-          >
-            Closure &amp; Danger %
-          </button>
-        </div>
+        {npCount > 0 && npCount < behavior.points.length && (
+          <div role="group" aria-label="Filter parks in scatterplot" className="inline-flex shrink-0 border border-rule bg-paper text-xs">
+            <button
+              type="button"
+              aria-pressed={scope === 'all'}
+              onClick={() => setScope('all')}
+              className={`cursor-pointer px-2.5 py-1 font-medium transition-colors ${
+                scope === 'all' ? 'bg-band text-band-ink' : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              All units ({behavior.points.length})
+            </button>
+            <button
+              type="button"
+              aria-pressed={scope === 'np'}
+              onClick={() => setScope('np')}
+              className={`cursor-pointer border-l border-rule px-2.5 py-1 font-medium transition-colors ${
+                scope === 'np' ? 'bg-band text-band-ink' : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              National Parks ({npCount})
+            </button>
+          </div>
+        )}
       </div>
 
       <svg
         viewBox={`0 0 ${W} ${H}`}
         className="block h-auto w-full"
         role="img"
-        aria-label={`Scatterplot of ${points.length} National Park Service units comparing 1-year alert volume against ${yMode === 'churn' ? 'average versions per alert' : 'share of closure and danger alerts'}.`}
+        aria-label={`Scatterplot of ${points.length} National Park Service units comparing 1-year alert count against share of closure and danger alerts.`}
         onMouseLeave={() => setHovered(null)}
       >
         {/* Y gridlines & ticks */}
         {yTicks.map((t) => {
-          const minVal = yMode === 'severity' ? 0 : 1
-          const y = PAD.top + (1 - (t - minVal) / Math.max(0.1, maxY - minVal)) * (innerH - 8)
+          const y = yPos(t)
           return (
             <g key={t}>
-              <line x1={PAD.left} x2={W - PAD.right} y1={y} y2={y} stroke="var(--rule)" strokeWidth={1} strokeOpacity={0.65} />
+              <line x1={PAD.left} x2={W - PAD.right} y1={y} y2={y} stroke="var(--rule)" strokeWidth={1} strokeOpacity={0.6} />
               <text x={PAD.left - 8} y={y + 3.5} textAnchor="end" fontSize={10.5} fill="var(--ink-muted)">
-                {yLabel(t)}
+                {Math.round(t * 100)}%
               </text>
             </g>
           )
@@ -176,7 +171,7 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
           const x = xPos(t)
           return (
             <g key={t}>
-              <line x1={x} x2={x} y1={PAD.top} y2={H - PAD.bottom} stroke="var(--rule)" strokeWidth={1} strokeOpacity={0.5} />
+              <line x1={x} x2={x} y1={PAD.top} y2={H - PAD.bottom} stroke="var(--rule)" strokeWidth={1} strokeOpacity={0.45} />
               <text x={x} y={H - PAD.bottom + 15} textAnchor="middle" fontSize={10.5} fill="var(--ink-muted)">
                 {t}
               </text>
@@ -185,15 +180,15 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
         })}
 
         {/* Median crosshairs */}
-        <line x1={medX} x2={medX} y1={PAD.top} y2={H - PAD.bottom} stroke="var(--ink-muted)" strokeWidth={1} strokeDasharray="4 4" strokeOpacity={0.7} />
-        <line x1={PAD.left} x2={W - PAD.right} y1={medY} y2={medY} stroke="var(--ink-muted)" strokeWidth={1} strokeDasharray="4 4" strokeOpacity={0.7} />
+        <line x1={medX} x2={medX} y1={PAD.top} y2={H - PAD.bottom} stroke="var(--ink-muted)" strokeWidth={1} strokeDasharray="4 4" strokeOpacity={0.65} />
+        <line x1={PAD.left} x2={W - PAD.right} y1={medY} y2={medY} stroke="var(--ink-muted)" strokeWidth={1} strokeDasharray="4 4" strokeOpacity={0.65} />
 
-        {/* Subtle quadrant labels */}
-        <text x={W - PAD.right - 4} y={PAD.top + 12} textAnchor="end" fontSize={9.5} fill="var(--ink-muted)" opacity={0.85}>
-          {yMode === 'churn' ? 'HIGH VOLUME · FREQUENT EDITS' : 'HIGH VOLUME · HIGH SEVERITY'}
+        {/* Quiet top-edge quadrant labels outside dot clusters */}
+        <text x={PAD.left + 6} y={PAD.top - 8} textAnchor="start" fontSize={9.5} fill="var(--ink-muted)">
+          FEWER ALERTS · MOSTLY SEVERE
         </text>
-        <text x={W - PAD.right - 4} y={H - PAD.bottom - 14} textAnchor="end" fontSize={9.5} fill="var(--ink-muted)" opacity={0.85}>
-          {yMode === 'churn' ? 'HIGH VOLUME · RARELY EDITED' : 'HIGH VOLUME · MOSTLY INFO/CAUTION'}
+        <text x={W - PAD.right} y={PAD.top - 8} textAnchor="end" fontSize={9.5} fill="var(--ink-muted)">
+          HIGH VOLUME · MOSTLY SEVERE
         </text>
 
         {/* Axes */}
@@ -206,19 +201,20 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
         </text>
 
         {/* Data dots */}
-        {points.map((p) => {
+        {drawOrder.map((p) => {
           const cx = xPos(p.alerts)
-          const cy = yPos(p)
+          const cy = yPos(p.severeShare)
+          const isNP = isNationalPark(p)
           const isHov = hovered?.code === p.code
-          const r = isHov ? 6.5 : 4.2
+          const r = isHov ? 7 : isNP ? 5 : 3.8
           return (
             <circle
               key={p.code}
               cx={cx}
               cy={cy}
               r={r}
-              fill={dotColor(p)}
-              fillOpacity={isHov ? 1 : 0.78}
+              fill={isNP ? 'var(--band-accent)' : 'var(--chart)'}
+              fillOpacity={isHov ? 1 : isNP ? 0.92 : 0.65}
               stroke={isHov ? 'var(--ink)' : 'var(--surface)'}
               strokeWidth={isHov ? 1.8 : 1}
               className="cursor-pointer transition-all"
@@ -226,16 +222,16 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
               onClick={() => router.push(parkPath(p.code))}
             >
               <title>
-                {p.name}: {p.alerts} alerts, {p.versionsPerAlert.toFixed(1)} ver/alert, {Math.round(p.severeShare * 100)}% severe
+                {p.name}: {p.alerts} alerts, {p.severeAlerts} closure/danger ({Math.round(p.severeShare * 100)}%)
               </title>
             </circle>
           )
         })}
 
-        {/* Auto-labeled outlier park codes */}
+        {/* Auto-labeled notable park codes */}
         {labeled.map(({ p, x, y }) => {
-          const alignRight = x > W - PAD.right - 45
-          const nearBottom = y > H - PAD.bottom - 16
+          const alignRight = x > W - PAD.right - 48
+          const nearBottom = y > H - PAD.bottom - 18
           return (
             <text
               key={p.code}
@@ -253,24 +249,19 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
         })}
       </svg>
 
-      {/* Color legend */}
+      {/* Legend */}
       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[0.7rem] text-ink-muted">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <span>Severity share:</span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2.5 w-2.5 rounded-full bg-chart" />
-            &lt;25%
-          </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block h-2.5 w-2.5 rounded-full bg-band-accent" />
-            25–54%
+            National Park
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2.5 w-2.5 rounded-full bg-[var(--cat-danger)]" />
-            55%+ closure/danger
+            <span className="inline-block h-2.5 w-2.5 rounded-full bg-chart opacity-80" />
+            Other NPS unit
           </span>
         </div>
-        <span>Dashed lines: medians</span>
+        <span>Y-axis: % Park Closure or Danger · Dashed: medians</span>
       </div>
     </div>
   )

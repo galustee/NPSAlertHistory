@@ -73,6 +73,8 @@ export interface ParkSummary {
   activeByCategory?: ParkCategoryCounts
   /** Total distinct alerts recorded in the archive for this unit. */
   recordedAlerts: number
+  /** Total Closure + Danger alerts recorded in the archive for this unit. */
+  severeAlerts: number
   /** Total distinct versions recorded across all alerts for this unit. */
   totalVersions: number
   lastChangeAt: string | null
@@ -104,7 +106,7 @@ export const getSiteIndex = cached(async (): Promise<SiteIndex> => {
   const alerts: AlertSummary[] = []
   const perCode = new Map<
     string,
-    { active: number; recorded: number; versions: number; byCat: ParkCategoryCounts; last: string }
+    { active: number; recorded: number; severe: number; versions: number; byCat: ParkCategoryCounts; last: string }
   >()
   const activeByCategory: Record<CategoryKey, number> = { closure: 0, danger: 0, caution: 0, info: 0, other: 0 }
 
@@ -128,15 +130,17 @@ export const getSiteIndex = cached(async (): Promise<SiteIndex> => {
     const stat = perCode.get(code) ?? {
       active: 0,
       recorded: 0,
+      severe: 0,
       versions: 0,
       byCat: { closure: 0, danger: 0, caution: 0, info: 0 },
       last: '',
     }
+    const cat = categoryKey(r.current.category)
     stat.recorded++
+    if (cat === 'closure' || cat === 'danger') stat.severe++
     stat.versions += r.versions.length
     if (r.isActive) {
       stat.active++
-      const cat = categoryKey(r.current.category)
       activeByCategory[cat]++
       if (cat !== 'other') stat.byCat[cat]++
     }
@@ -175,6 +179,7 @@ export const getSiteIndex = cached(async (): Promise<SiteIndex> => {
           activeAlerts: stat?.active ?? 0,
           activeByCategory: stat?.byCat ?? { closure: 0, danger: 0, caution: 0, info: 0 },
           recordedAlerts: stat?.recorded ?? 0,
+          severeAlerts: stat?.severe ?? 0,
           totalVersions: stat?.versions ?? 0,
           lastChangeAt: stat?.last || null,
         }

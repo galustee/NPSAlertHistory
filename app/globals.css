@@ -19,6 +19,7 @@
   --band-ink: #f7f5f0;
   --band-accent: #c5963e;
   --chart: #1e3328;
+  --chart-ink: #f7f5f0;
   --chart-soft: #496b57;
   --link: #191a17;
   --focus: #b45309;
@@ -53,17 +54,18 @@
     --rule-strong: #eceae4;
     --band: #254a36;
     --band-ink: #f4f2ec;
-    --band-accent: #d4a64e;
-    --chart: #4e9a6f;
-    --chart-soft: #70b58d;
+    --band-accent: #e0b252;
+    --chart: #5bb884;
+    --chart-ink: #111a14;
+    --chart-soft: #7bc89c;
     --link: #eceae4;
     --focus: #f0a64a;
 
     /* Closure flips to a light bar with dark type. */
     --cat-closure: #eceae4;
     --cat-closure-ink: #161715;
-    --cat-danger: #dc3c32;
-    --cat-info: #2e78b5;
+    --cat-danger: #e5483e;
+    --cat-info: #3b8fd1;
     --cat-other: #a6a298;
     --cat-other-ink: #161715;
 
@@ -88,6 +90,7 @@
   --color-band-ink: var(--band-ink);
   --color-band-accent: var(--band-accent);
   --color-chart: var(--chart);
+  --color-chart-ink: var(--chart-ink);
   --color-chart-soft: var(--chart-soft);
   --font-sans: var(--font-ibm-plex-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-ibm-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace;

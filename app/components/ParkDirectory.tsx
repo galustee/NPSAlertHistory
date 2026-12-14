@@ -5,12 +5,8 @@ import { useMemo, useState } from 'react'
 import type { ParkCategoryCounts, ParkSummary } from '@/lib/queries'
 import { formatInstantDay } from '@/lib/time'
 
-type SortKey = 'name' | 'active' | 'recorded' | 'vpa' | 'lastChange'
+type SortKey = 'name' | 'active' | 'recorded' | 'severe' | 'lastChange'
 type SortDir = 'asc' | 'desc'
-
-function versionsPerAlert(p: ParkSummary): number {
-  return p.recordedAlerts > 0 ? p.totalVersions / p.recordedAlerts : 0
-}
 
 const SEGMENTS: { key: keyof ParkCategoryCounts; label: string; color: string }[] = [
   { key: 'closure', label: 'closure', color: 'var(--cat-closure)' },
@@ -98,8 +94,8 @@ export default function ParkDirectory({
         const diff = (a.recordedAlerts - b.recordedAlerts) * dir
         return diff !== 0 ? diff : b.activeAlerts - a.activeAlerts || a.name.localeCompare(b.name)
       }
-      if (sortKey === 'vpa') {
-        const diff = (versionsPerAlert(a) - versionsPerAlert(b)) * dir
+      if (sortKey === 'severe') {
+        const diff = (a.severeAlerts - b.severeAlerts) * dir
         return diff !== 0 ? diff : b.recordedAlerts - a.recordedAlerts || a.name.localeCompare(b.name)
       }
       if (sortKey === 'lastChange') {
@@ -221,8 +217,8 @@ export default function ParkDirectory({
                 className="py-2.5 pr-4"
               />
               <SortHeader
-                label="Ver/alert"
-                column="vpa"
+                label="Severe"
+                column="severe"
                 active={sortKey}
                 dir={sortDir}
                 onToggle={toggleSort}
@@ -243,7 +239,7 @@ export default function ParkDirectory({
           <tbody>
             {visible.map((p) => {
               const st = statesByCode[p.code]
-              const vpa = versionsPerAlert(p)
+              const severePct = p.recordedAlerts > 0 ? Math.round((p.severeAlerts / p.recordedAlerts) * 100) : 0
               return (
                 <tr key={p.code} className="border-b border-rule transition-colors last:border-b-0 hover:bg-paper-raised/45">
                   <td className="py-2.5 pl-4 pr-3">
@@ -278,7 +274,13 @@ export default function ParkDirectory({
                     )}
                   </td>
                   <td className="hidden py-2.5 pr-4 text-right font-mono text-xs text-ink-muted tabular md:table-cell">
-                    {p.recordedAlerts > 0 ? `${vpa.toFixed(1)}×` : '—'}
+                    {p.severeAlerts > 0 ? (
+                      <span>
+                        <span className="font-medium text-ink">{p.severeAlerts}</span> ({severePct}%)
+                      </span>
+                    ) : (
+                      '—'
+                    )}
                   </td>
                   <td className="hidden py-2.5 pr-4 text-right font-mono text-xs text-ink-muted tabular sm:table-cell">
                     {p.lastChangeAt ? formatInstantDay(p.lastChangeAt) : '—'}

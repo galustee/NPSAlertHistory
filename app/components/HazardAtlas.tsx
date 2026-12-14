@@ -367,9 +367,9 @@ export default function HazardAtlas({
                       const share = v / denom
                       const isCellActive = isRowSelected && selectedMonthIdx === i
                       const cellBg = v
-                        ? `color-mix(in oklab, var(--chart) ${Math.round(16 + share * 80)}%, var(--surface))`
+                        ? `color-mix(in oklab, var(--chart) ${Math.round(18 + share * 78)}%, var(--surface))`
                         : undefined
-                      const cellColor = share > 0.45 ? 'var(--band-ink)' : v ? 'var(--ink)' : 'var(--ink-muted)'
+                      const cellColor = share > 0.45 ? 'var(--chart-ink)' : v ? 'var(--ink)' : 'var(--ink-muted)'
                       return (
                         <td
                           key={atlas.months[i]}

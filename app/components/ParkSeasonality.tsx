@@ -105,12 +105,12 @@ export default function ParkSeasonality({
       <div className="flex flex-col gap-3 border-t border-rule pt-3 md:border-l md:border-t-0 md:pl-5 md:pt-0">
         <dl className="grid grid-cols-3 gap-2 font-mono tabular">
           <div>
-            <dt className="text-[0.68rem] uppercase text-ink-muted">Versions</dt>
-            <dd className="mt-0.5 text-base font-semibold text-ink">{fmt(dossier.totalVersions)}</dd>
+            <dt className="text-[0.68rem] uppercase text-ink-muted">1-yr alerts</dt>
+            <dd className="mt-0.5 text-base font-semibold text-ink">{fmt(totalAlerts)}</dd>
           </div>
           <div>
-            <dt className="text-[0.68rem] uppercase text-ink-muted">Ver/alert</dt>
-            <dd className="mt-0.5 text-base font-semibold text-ink">{dossier.versionsPerAlert.toFixed(1)}×</dd>
+            <dt className="text-[0.68rem] uppercase text-ink-muted">Closures</dt>
+            <dd className="mt-0.5 text-base font-semibold text-ink">{fmt(dossier.categoryTotals.closure)}</dd>
           </div>
           <div>
             <dt className="text-[0.68rem] uppercase text-ink-muted">Severe</dt>

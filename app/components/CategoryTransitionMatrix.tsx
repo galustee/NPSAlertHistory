@@ -119,7 +119,14 @@ export default function CategoryTransitionMatrix({
                     v > 0
                       ? `color-mix(in oklab, ${isEsc ? 'var(--cat-danger)' : 'var(--chart)'} ${Math.round(16 + share * 68)}%, var(--surface))`
                       : 'var(--surface)'
-                  const color = v > 0 && share > 0.55 ? '#ffffff' : v > 0 ? 'var(--ink)' : 'var(--ink-muted)'
+                  const color =
+                    v > 0 && share > 0.55
+                      ? isEsc
+                        ? '#ffffff'
+                        : 'var(--chart-ink)'
+                      : v > 0
+                        ? 'var(--ink)'
+                        : 'var(--ink-muted)'
                   return (
                     <td
                       key={colCat}
