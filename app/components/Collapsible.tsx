@@ -13,9 +13,10 @@ export default function Collapsible({ label, children }: { label: string; childr
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen(!open)}
-        className="mb-2 min-h-11 border border-rule-strong px-3 font-semibold sm:hidden"
+        className="btn-secondary mb-3 min-h-11 gap-1.5 font-semibold sm:hidden"
       >
-        {open ? '▾' : '▸'} {label}
+        <span aria-hidden="true">{open ? '▾' : '▸'}</span>
+        <span>{label}</span>
       </button>
       <div id={id} className={open ? 'block' : 'hidden sm:block'}>
         {children}

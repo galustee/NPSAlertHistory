@@ -75,14 +75,36 @@ export function versionHistogram(alerts: AlertSummary[]): VersionBin[] {
   return bins
 }
 
+const BARE_DATE_OR_PREFIX =
+  /^(?:update(?:d)?\s*)?(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z.]*\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s*\d{2,4})?|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?|\d{4}-\d{2}-\d{2}|alert|notice|update|advisory)$/i
+
 /**
- * The recurring part of a title: the text before a colon or dash that
- * introduces a status ("Paradise Road Status: Gate closed" → "Paradise Road
- * Status"), else the whole title.
+ * The recurring part of a title: the text before a colon (not inside a clock
+ * time like "8:00") or dash that introduces a status ("Paradise Road Status:
+ * Gate closed" → "Paradise Road Status"), with trailing date/time stamps
+ * stripped. Bare date prefixes ("Sept 1: Road Closed") fall through to the
+ * substantive part or full title.
  */
 export function titleStem(title: string): string {
-  const m = title.match(/^(.{6,60}?)\s*(?::|\s[-–—]\s)/)
-  return (m ? m[1] : title).trim()
+  const clean = title.trim().replace(/\s+/g, ' ')
+  // Split on a non-time colon (skip ":00", ":30", etc.) or spaced dash.
+  const m = clean.match(/^(.{3,64}?)\s*(?:(?::(?!\d{2}\b))|\s[-–—]\s)\s*(.+)$/)
+  let stem = clean
+  if (m) {
+    const left = m[1].trim()
+    const right = m[2].trim()
+    if (BARE_DATE_OR_PREFIX.test(left)) {
+      stem = right.length >= 6 ? right : clean
+    } else if (left.length >= 6) {
+      stem = left
+    }
+  }
+  // Drop trailing date/time stamps such as "4/21/26 8:00 AM" or "12/14 - 12/17".
+  const stripped = stem
+    .replace(/\s+(?:on\s+|for\s+|as\s+of\s+)?\d{1,2}\/\d{1,2}(?:\/\d{2,4})?(?:\s*(?:[-–—]\s*\d{1,2}\/\d{1,2}(?:\/\d{2,4})?|\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)?.*))?$/i, '')
+    .replace(/\s+(?:at\s+)?\d{1,2}:\d{2}(?:\s*(?:a\.?m\.?|p\.?m\.?))?.*$/i, '')
+    .trim()
+  return stripped.length >= 6 && !BARE_DATE_OR_PREFIX.test(stripped) ? stripped : stem
 }
 
 export interface EditedGroup {
@@ -159,6 +181,76 @@ export function staleness(alerts: AlertSummary[], now: string): Staleness {
     if (a.latestSeenAt < cutoff) unchanged180++
   }
   return { postedNow, beforeRecord, unchanged180 }
+}
+
+export type AgeBucketKey = 'lt7' | 'd7_30' | 'd30_90' | 'd90_180' | 'gte180'
+
+export interface AgedAlertSample {
+  parkCode: string
+  parkName: string
+  npsAlertId: string
+  title: string
+  category: string | null
+  daysUnchanged: number
+  latestSeenAt: string
+  versionCount: number
+}
+
+export interface AlertAgeBucket {
+  key: AgeBucketKey
+  label: string
+  shortLabel: string
+  count: number
+  /** Up to 10 oldest active alerts in this bucket, oldest first. */
+  samples: AgedAlertSample[]
+}
+
+const AGE_BUCKETS: { key: AgeBucketKey; label: string; shortLabel: string; min: number; max: number }[] = [
+  { key: 'lt7', label: 'Under 7 days', shortLabel: '< 7d', min: 0, max: 7 },
+  { key: 'd7_30', label: '7–30 days', shortLabel: '7–30d', min: 7, max: 30 },
+  { key: 'd30_90', label: '30–90 days', shortLabel: '30–90d', min: 30, max: 90 },
+  { key: 'd90_180', label: '90–180 days', shortLabel: '90–180d', min: 90, max: 180 },
+  { key: 'gte180', label: '180+ days (stale)', shortLabel: '180+d', min: 180, max: Infinity },
+]
+
+/** Active alerts bucketed by how many days have elapsed since their last recorded change. */
+export function alertAgeDistribution(alerts: AlertSummary[], now: string): AlertAgeBucket[] {
+  const nowMs = Date.parse(now)
+  const buckets = AGE_BUCKETS.map((b) => ({
+    key: b.key,
+    label: b.label,
+    shortLabel: b.shortLabel,
+    min: b.min,
+    max: b.max,
+    items: [] as AgedAlertSample[],
+  }))
+
+  for (const a of alerts) {
+    if (!a.isActive) continue
+    const days = Math.max(0, Math.floor((nowMs - Date.parse(a.latestSeenAt)) / 86_400_000))
+    const bucket = buckets.find((b) => days >= b.min && days < b.max) ?? buckets[buckets.length - 1]
+    bucket.items.push({
+      parkCode: a.parkCode,
+      parkName: a.parkName,
+      npsAlertId: a.npsAlertId,
+      title: a.title,
+      category: a.category,
+      daysUnchanged: days,
+      latestSeenAt: a.latestSeenAt,
+      versionCount: a.versionCount,
+    })
+  }
+
+  return buckets.map(({ key, label, shortLabel, items }) => {
+    items.sort((a, b) => b.daysUnchanged - a.daysUnchanged || a.latestSeenAt.localeCompare(b.latestSeenAt))
+    return {
+      key,
+      label,
+      shortLabel,
+      count: items.length,
+      samples: items.slice(0, 10),
+    }
+  })
 }
 
 function csvCell(v: unknown): string {

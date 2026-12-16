@@ -24,6 +24,8 @@ export function ogCard({ kicker, title, facts }: { kicker?: string; title: strin
         <div
           style={{
             display: 'flex',
+            alignItems: 'center',
+            gap: 16,
             fontSize: 26,
             fontWeight: 700,
             letterSpacing: 8,
@@ -31,7 +33,20 @@ export function ogCard({ kicker, title, facts }: { kicker?: string; title: strin
             borderBottom: '2px solid rgba(255,255,255,0.25)',
           }}
         >
-          LANDLOG
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'flex-end',
+              width: 18,
+              height: 26,
+              background: '#f7f5f0',
+              paddingBottom: 4,
+            }}
+          >
+            <div style={{ display: 'flex', width: '100%', height: 4, background: '#e2b45a' }} />
+          </div>
+          <span>LANDLOG</span>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', flexGrow: 1, justifyContent: 'center' }}>
           {kicker && (

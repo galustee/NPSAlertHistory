@@ -52,16 +52,26 @@ export async function fetchParks(): Promise<ParkRow[]> {
   )
 }
 
-export async function fetchParkByCode(code: string): Promise<ParkRow | null> {
-  if (USE_FIXTURES) return (await fixtures()).PARKS.find((p) => p.park_code === code) ?? null
+export async function fetchParksByCode(code: string): Promise<ParkRow[]> {
+  const clean = code.toLowerCase()
+  const candidates = [clean, `es-es/${clean}`]
+  if (USE_FIXTURES) {
+    return (await fixtures()).PARKS.filter((p) => candidates.includes(p.park_code.toLowerCase()))
+  }
   const supabase = await db()
   const { data, error } = await supabase
     .from('parks')
     .select('id, park_code, name, designation')
-    .eq('park_code', code)
-    .maybeSingle()
+    .in('park_code', candidates)
   if (error) throw error
-  return data
+  const rows = (data ?? []) as ParkRow[]
+  // Prefer the exact canonical row first when both exist.
+  return rows.sort((a, b) => Number(b.park_code === clean) - Number(a.park_code === clean))
+}
+
+export async function fetchParkByCode(code: string): Promise<ParkRow | null> {
+  const rows = await fetchParksByCode(code)
+  return rows[0] ?? null
 }
 
 /** Every version row of every alert. Several thousand rows; callers cache the result they derive. */
@@ -74,17 +84,24 @@ export async function fetchEveryRow(): Promise<AlertRow[]> {
 }
 
 export async function fetchParkRows(parkId: string): Promise<AlertRow[]> {
-  if (USE_FIXTURES) return (await fixtures()).ALERT_ROWS.filter((r) => r.park_id === parkId)
+  return fetchParkRowsForIds([parkId])
+}
+
+export async function fetchParkRowsForIds(parkIds: string[]): Promise<AlertRow[]> {
+  const unique = [...new Set(parkIds)]
+  if (unique.length === 0) return []
+  if (USE_FIXTURES) {
+    const ids = new Set(unique)
+    return (await fixtures()).ALERT_ROWS.filter((r) => ids.has(r.park_id))
+  }
   const supabase = await db()
-  return fetchAllRows<AlertRow>((from, to) =>
-    supabase
-      .from(ALERT_ROWS)
-      .select(ROW_COLUMNS)
-      .eq('park_id', parkId)
+  return fetchAllRows<AlertRow>((from, to) => {
+    const q = supabase.from(ALERT_ROWS).select(ROW_COLUMNS)
+    return (unique.length === 1 ? q.eq('park_id', unique[0]) : q.in('park_id', unique))
       .order('fetched_at')
       .order('id')
       .range(from, to)
-  )
+  })
 }
 
 export async function fetchRecentRows(limit: number): Promise<AlertRow[]> {
@@ -129,6 +146,29 @@ export async function fetchRowsForAlerts(npsAlertIds: string[]): Promise<AlertRo
     )
   )
   return results.flat()
+}
+
+/** Fetch version rows for a park whose nps_alert_id starts with `prefix` (case-insensitive). */
+export async function fetchParkRowsByAlertPrefix(parkIds: string[], prefix: string): Promise<AlertRow[]> {
+  const unique = [...new Set(parkIds)]
+  if (unique.length === 0 || !prefix) return []
+  const needle = prefix.toLowerCase()
+  if (USE_FIXTURES) {
+    const ids = new Set(unique)
+    return (await fixtures()).ALERT_ROWS.filter(
+      (r) => ids.has(r.park_id) && r.nps_alert_id.toLowerCase().startsWith(needle)
+    )
+  }
+  const supabase = await db()
+  const pattern = `${likeEscape(prefix)}%`
+  return fetchAllRows<AlertRow>((from, to) => {
+    const q = supabase.from(ALERT_ROWS).select(ROW_COLUMNS)
+    return (unique.length === 1 ? q.eq('park_id', unique[0]) : q.in('park_id', unique))
+      .ilike('nps_alert_id', pattern)
+      .order('fetched_at')
+      .order('id')
+      .range(from, to)
+  })
 }
 
 /** Position in the newest-first order (fetched_at desc, id asc). */

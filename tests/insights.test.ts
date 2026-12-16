@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { busiestParks, mostEditedGroups, staleness, titleStem, toCsv, versionHistogram, weeklyActivity } from '../lib/insights'
+import { alertAgeDistribution, busiestParks, mostEditedGroups, staleness, titleStem, toCsv, versionHistogram, weeklyActivity } from '../lib/insights'
 import type { AlertSummary } from '../lib/queries'
 
 function a(
@@ -45,6 +45,10 @@ test('titleStem keeps the recurring part of a status title', () => {
   assert.equal(titleStem('Paradise Road Status: Gate at Longmire CLOSED today'), 'Paradise Road Status')
   assert.equal(titleStem('Tioga Road - Closed for the season'), 'Tioga Road')
   assert.equal(titleStem('Bear activity near campground'), 'Bear activity near campground')
+  assert.equal(titleStem('Hurricane Ridge Road Status 4/21/26 8:00 AM'), 'Hurricane Ridge Road Status')
+  assert.equal(titleStem('Hurricane Ridge Road CLOSED 5/16/26 7:30 AM'), 'Hurricane Ridge Road CLOSED')
+  assert.equal(titleStem('Sept 1: Hoh Rain Forest Road Closed'), 'Hoh Rain Forest Road Closed')
+  assert.equal(titleStem('Update: Skyline Drive Closed'), 'Skyline Drive Closed')
 })
 
 test('mostEditedGroups merges re-posted status boards', () => {
@@ -70,6 +74,28 @@ test('versionHistogram and busiestParks', () => {
 test('staleness counts pre-record and unchanged alerts posted now', () => {
   const alerts = [a('x', 'mora', '2026-01-03T00:00:00Z', 'Park Closure', 1, { nps: '2025-12-01' }), a('y', 'mora', '2026-11-01T00:00:00Z', 'Caution', 1)]
   assert.deepEqual(staleness(alerts, '2026-12-13T00:00:00Z'), { postedNow: 2, beforeRecord: 1, unchanged180: 1 })
+})
+
+test('alertAgeDistribution buckets active alerts by days unchanged and ignores inactive alerts', () => {
+  const alerts = [
+    a('fresh', 'mora', '2026-12-10T00:00:00Z', 'Caution', 1),
+    a('month', 'yose', '2026-11-20T00:00:00Z', 'Information', 1),
+    a('stale', 'acad', '2026-02-01T00:00:00Z', 'Park Closure', 1),
+    a('past', 'gett', '2026-01-10T00:00:00Z', 'Information', 1, { active: false }),
+  ]
+  const buckets = alertAgeDistribution(alerts, '2026-12-13T00:00:00Z')
+  assert.deepEqual(
+    buckets.map((b) => [b.key, b.count]),
+    [
+      ['lt7', 1],
+      ['d7_30', 1],
+      ['d30_90', 0],
+      ['d90_180', 0],
+      ['gte180', 1],
+    ]
+  )
+  assert.equal(buckets[4].samples[0].npsAlertId, 'stale')
+  assert.ok(buckets[4].samples[0].daysUnchanged >= 300)
 })
 
 test('csv quoting', () => {

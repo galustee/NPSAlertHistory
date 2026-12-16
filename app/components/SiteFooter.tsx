@@ -2,22 +2,20 @@ import Link from 'next/link'
 
 export default function SiteFooter() {
   return (
-    <footer className="mt-20 border-t border-rule-strong">
-      <div className="mx-auto max-w-5xl px-5 py-8 text-sm text-ink-muted sm:px-8">
+    <footer className="mt-16 border-t border-rule">
+      <div className="mx-auto flex max-w-5xl flex-col gap-2 px-5 py-6 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between sm:px-8">
         <p>
-          Alert text from the{' '}
+          Data from the{' '}
           <a href="https://www.nps.gov/subjects/developer/index.htm" rel="noopener noreferrer">
             National Park Service API
           </a>
-          , unedited. Landlog is not affiliated with the National Park Service.
+          . Independent archive, not affiliated with NPS.
         </p>
-        <p className="mt-2">
-          <Link href="/data">Data and methods</Link>
-          {' · '}
-          <a href="https://github.com/galustee/NPSAlertHistory" rel="noopener noreferrer">
-            Source code
-          </a>
-        </p>
+        <nav aria-label="Footer" className="flex items-center gap-x-4 shrink-0">
+          <Link href="/data" className="no-underline hover:text-ink hover:underline">
+            About
+          </Link>
+        </nav>
       </div>
     </footer>
   )

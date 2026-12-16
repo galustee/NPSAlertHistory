@@ -19,30 +19,38 @@ export default function AlertCard({
   headingLevel?: 2 | 3
 }) {
   const { current, versions } = alert
-  const href = alertPath(parkCode, alert.npsAlertId)
+  const href = alertPath(parkCode, alert.npsAlertId, current.title)
   const Heading = headingLevel === 2 ? 'h2' : 'h3'
   const edited = versions.length > 1
   const sourceUrl = safeExternalUrl(current.url)
 
   return (
-    <article id={`alert-${alert.npsAlertId}`} className="mt-5 scroll-mt-6 border border-rule">
+    <article id={`alert-${alert.npsAlertId}`} className="mt-5 scroll-mt-6 border border-rule bg-surface shadow-[0_1px_0_rgba(25,26,23,0.04)]">
       <Overbar category={current.category}>
         {edited ? `${versions.length} versions · changed ${formatInstantDay(current.seenAt)}` : `first seen ${formatInstantDay(current.seenAt)}`}
         {!alert.isActive && ' · no longer posted'}
       </Overbar>
-      <div className="px-5 pb-4 pt-3">
-        <Heading className="text-2xl font-semibold leading-tight">
+      <div className="px-5 pb-4 pt-3.5">
+        <Heading className="text-xl font-bold leading-snug sm:text-2xl">
           <Link href={href} className="no-underline hover:underline">
             {current.title}
           </Link>
         </Heading>
-        {current.description && <p className="mt-2 whitespace-pre-line font-serif text-[1.0625rem] leading-relaxed">{current.description}</p>}
-        <p className="mt-3 flex flex-wrap gap-x-3 text-sm">
-          {edited && <Link href={`${href}#history-heading`}>All {versions.length} versions</Link>}
-          {!edited && <Link href={href}>Alert page</Link>}
+        {current.description && <p className="mt-2.5 whitespace-pre-line font-serif text-[1.0625rem] leading-relaxed text-ink">{current.description}</p>}
+        <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-rule/70 pt-3 text-sm">
+          {edited && (
+            <Link href={`${href}#history-heading`} className="font-medium no-underline hover:underline">
+              All {versions.length} versions →
+            </Link>
+          )}
+          {!edited && (
+            <Link href={href} className="font-medium no-underline hover:underline">
+              Alert record →
+            </Link>
+          )}
           {sourceUrl && (
-            <a href={sourceUrl} rel="noopener noreferrer">
-              NPS.gov
+            <a href={sourceUrl} rel="noopener noreferrer" className="text-ink-muted no-underline hover:text-ink hover:underline">
+              Official NPS.gov notice ↗
             </a>
           )}
         </p>

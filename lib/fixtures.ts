@@ -55,7 +55,7 @@ export const ALERT_ROWS: AlertRow[] = [
   row('mora', 'a-carbon', '2026-10-15T19:00:00Z', 'Carbon River Road washout', 'The Carbon River Road is closed to vehicles beyond the entrance. Hikers and cyclists may continue on the old road bed.', 'Park Closure', '2026-10-15'),
   row('mora', 'a-mowich', '2026-09-30T18:15:00Z', 'Mowich Lake Road closed for the season', 'Mowich Lake Road has closed for the season. It is expected to reopen in early July.', 'Information', '2026-09-30'),
   row('mora', 'a-sunrise', '2026-07-01T16:30:00Z', 'Sunrise Road open', 'Sunrise Road is open for the summer season. Expect delays for construction near White River.', 'Information', '2026-07-01', false),
-  row('yose', 'a-tioga', '2026-11-14T20:15:00Z', 'Tioga Road closed', 'Tioga Road (Highway 120 through the park) is closed for the season because of snow.', 'Park Closure', '2026-11-14'),
+  row('yose', '66925B3A-390A-40B0-AEBE-D4EB6D5A0528', '2026-11-14T20:15:00Z', 'Tioga Road closed', 'Tioga Road (Highway 120 through the park) is closed for the season because of snow.', 'Park Closure', '2026-11-14'),
   row('yose', 'a-rockfall', '2026-12-09T18:45:00Z', 'Rockfall near Half Dome Village', 'A rockfall occurred above Half Dome Village. Some trails nearby are closed while geologists assess the area.', 'Danger', '2026-12-09'),
   row('yose', 'a-rockfall', '2026-12-11T15:30:00Z', 'Rockfall near Half Dome Village', 'A rockfall occurred above Half Dome Village. The Mist Trail remains closed while geologists assess the area. Other trails have reopened.', 'Danger', '2026-12-11'),
   row('yose', 'a-chains', '2026-12-13T14:00:00Z', 'Tire chains may be required', 'Chain controls may be in effect on all park roads. Carry chains in every vehicle.', 'Caution', '2026-12-13'),

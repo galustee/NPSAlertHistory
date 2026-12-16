@@ -1,12 +1,26 @@
 import type { AlertVersion } from '@/lib/alert-history'
+import { diffStats, wordDiff } from '@/lib/word-diff'
+
+export interface LaneTick {
+  n: number
+  at: string
+  /** Words added vs previous version (0 for initial version). */
+  added: number
+  /** Words removed vs previous version (0 for initial version). */
+  removed: number
+  /** True when the alert's category changed on this version. */
+  catChanged: boolean
+  /** Full title of this version for hover readout. */
+  title: string
+}
 
 export interface Lane {
   /** Title shown for the lane, with any prefix shared by every lane removed. */
   label: string
   /** Full titles in this lane. */
   titles: string[]
-  /** Version numbers (1 = first recorded) and capture times. */
-  ticks: { n: number; at: string }[]
+  /** Version numbers (1 = first recorded) and capture times with edit magnitude. */
+  ticks: LaneTick[]
 }
 
 /**
@@ -16,10 +30,22 @@ export interface Lane {
  */
 export function versionLanes(versions: AlertVersion[], max = 6): Lane[] {
   const total = versions.length
-  const byTitle = new Map<string, { n: number; at: string }[]>()
+  const byTitle = new Map<string, LaneTick[]>()
   versions.forEach((v, i) => {
+    const prev = versions[i + 1]
+    let added = 0
+    let removed = 0
+    let catChanged = false
+    if (prev) {
+      const bodyDiff = wordDiff(prev.description, v.description)
+      const titleDiff = prev.title !== v.title ? wordDiff(prev.title, v.title) : []
+      const stats = diffStats([...bodyDiff, ...titleDiff])
+      added = stats.added
+      removed = stats.removed
+      catChanged = (prev.category ?? '') !== (v.category ?? '')
+    }
     const list = byTitle.get(v.title) ?? []
-    list.push({ n: total - i, at: v.seenAt })
+    list.push({ n: total - i, at: v.seenAt, added, removed, catChanged, title: v.title })
     byTitle.set(v.title, list)
   })
   const ranked = [...byTitle.entries()].sort((a, b) => b[1].length - a[1].length)

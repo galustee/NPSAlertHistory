@@ -3,58 +3,67 @@ import Link from 'next/link'
 import NavLinks from '@/app/components/NavLinks'
 
 /**
- * The black band at the top of every page: the site name and navigation,
- * then the page name set large.
+ * Slim warm-paper top bar (~52px) with a 2px forest-green top accent and
+ * crisp 1px rule. When `title` is omitted (e.g. homepage), data starts
+ * immediately above the fold.
  */
 export default function TitleBand({
   title,
   kicker,
+  aside,
   children,
-  size = 'lg',
+  size = 'sm',
 }: {
-  title: string
+  title?: string
   kicker?: React.ReactNode
+  aside?: React.ReactNode
   children?: React.ReactNode
-  /** 'md' for long titles such as alert headlines; 'sm' for utility pages, where the title sits below the band. */
+  /** 'md' for long alert headlines; 'sm' for standard page headings. */
   size?: 'lg' | 'md' | 'sm'
 }) {
-  if (size === 'sm') {
-    return (
-      <header>
-        <div className="bg-band text-band-ink">
-          <div className="mx-auto max-w-5xl px-5 sm:px-8">
-            <SiteNav />
-          </div>
-        </div>
-        <div className="mx-auto max-w-5xl px-5 pt-8 sm:px-8">
-          {kicker && <div className="mb-1 text-sm text-ink-muted">{kicker}</div>}
-          <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
-          {children && <div className="mt-2 max-w-3xl text-ink-muted">{children}</div>}
-        </div>
-      </header>
-    )
-  }
   return (
-    <header className="bg-band text-band-ink">
-      <div className="mx-auto max-w-5xl px-5 sm:px-8">
-        <SiteNav />
-        <div className="pb-7 pt-8 sm:pb-9 sm:pt-12">
-          {kicker && <div className="mb-2 text-base text-band-ink/70">{kicker}</div>}
-          <h1 className={`font-bold leading-[1.08] tracking-tight ${size === 'lg' ? 'text-4xl sm:text-6xl' : 'max-w-4xl text-[1.75rem] sm:text-4xl'}`}>
-            {title}
-          </h1>
-          {children && <div className="mt-4 max-w-3xl text-base text-band-ink/85 sm:text-lg">{children}</div>}
+    <header>
+      <div className="border-t-2 border-t-chart border-b border-b-rule bg-paper">
+        <div className="mx-auto max-w-5xl px-5 sm:px-8">
+          <SiteNav />
         </div>
       </div>
+      {title && (
+        <div className="mx-auto max-w-5xl px-5 pt-5 sm:px-8 sm:pt-6">
+          {kicker && (
+            <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-ink-muted">
+              {kicker}
+            </div>
+          )}
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h1
+              className={`font-semibold leading-[1.15] tracking-[-0.02em] text-ink ${
+                size === 'md' ? 'max-w-4xl text-2xl sm:text-3xl' : 'text-2xl sm:text-[1.75rem]'
+              }`}
+            >
+              {title}
+            </h1>
+            {aside && <div className="shrink-0">{aside}</div>}
+          </div>
+          {children && <div className="mt-1.5 max-w-3xl text-sm text-ink-muted">{children}</div>}
+        </div>
+      )}
     </header>
   )
 }
 
 function SiteNav() {
   return (
-    <nav aria-label="Main" className="flex flex-col border-b border-white/20 text-sm sm:flex-row sm:items-center sm:justify-between sm:py-2">
-      <Link href="/" className="py-3 font-display text-xl font-bold uppercase tracking-[0.06em] text-band-ink no-underline sm:py-1.5">
-        Landlog
+    <nav aria-label="Main" className="flex min-h-[52px] flex-wrap items-center justify-between gap-x-6 gap-y-1 py-1.5">
+      <Link
+        href="/"
+        className="inline-flex items-center gap-2 py-1 text-[0.95rem] font-semibold tracking-[-0.02em] text-ink no-underline"
+      >
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[14px] shrink-0">
+          <rect x="4" y="2" width="16" height="20" fill="var(--chart)" />
+          <rect x="4" y="15" width="16" height="2.6" fill="var(--paper)" />
+        </svg>
+        <span>Landlog</span>
       </Link>
       <NavLinks />
     </nav>

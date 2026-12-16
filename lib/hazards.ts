@@ -12,16 +12,25 @@ export interface Hazard {
 }
 
 export const HAZARDS: Hazard[] = [
-  { label: 'Snow', search: 'snow', pattern: /\bsnow/i },
+  { label: 'Snow', search: 'snow', pattern: /\bsnow(?!(?:mass|bird|berry|ball|drop)\b)/i },
   { label: 'Ice', search: 'ice', pattern: /\b(ice|icy)\b/i },
   { label: 'Flooding', search: 'flood', pattern: /\bflood/i },
   { label: 'Fire', search: 'fire', pattern: /\b(wildfire|fire danger|fire restrictions?|burn ban|prescribed (?:fire|burn)|fire activity)\b/i },
   { label: 'Smoke', search: 'smoke', pattern: /\bsmoke\b/i },
   { label: 'Heat', search: 'heat', pattern: /\b(extreme heat|excessive heat|heat (?:advisory|warning)|high temperatures)\b/i },
   { label: 'Rockfall, landslide', search: 'rockfall', pattern: /\b(rock ?fall|rock ?slide|landslide|mudslide|debris flow)/i },
-  { label: 'Storm, hurricane', search: 'storm', pattern: /\b(hurricane|tropical storm|winter storm|storm damage)\b/i },
+  {
+    label: 'Storm, hurricane',
+    search: 'storm',
+    pattern: /\b(hurricane(?!\s+(?:ridge|hill|pass|creek|wash|deck|gap|trail|road|point)\b)|tropical storm|winter storm|storm damage)\b/i,
+  },
   { label: 'Algal bloom', search: 'algae', pattern: /\b(algal|algae|cyanobacteria)\b/i },
-  { label: 'Bears', search: 'bear', pattern: /\bbears?\b/i },
+  {
+    label: 'Bears',
+    search: 'bear',
+    pattern:
+      /\bbears?(?!\s+(?:lake|creek|valley|mountain|mtn|meadow|canyon|river|gulch|pass|island|rock|paw|trap|brook|pond|hollow|swamp|springs?|road|rd|trail|campground|beach|bluff|head|hill|knob|gap|peak|ridge|run|basin)\b)\b/i,
+  },
   { label: 'Water system', search: 'water', pattern: /\b(boil water|water (?:outage|main|system|line|is not available|service)|no water)\b/i },
   { label: 'Construction', search: 'construction', pattern: /\bconstruction\b/i },
 ]

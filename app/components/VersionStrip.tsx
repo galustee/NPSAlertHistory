@@ -1,11 +1,30 @@
-import type { Lane } from '@/lib/version-lanes'
+'use client'
+
+import { useState } from 'react'
+import type { Lane, LaneTick } from '@/lib/version-lanes'
 import { formatInstant, formatInstantDay } from '@/lib/time'
 
 /**
- * Every recorded version on a time axis, one lane per title. Position is the
- * capture time; each tick links to that version below.
+ * Interactive edit-magnitude seismograph: every recorded version on a time
+ * axis, one lane per title. Tick height encodes log(1 + added + removed words);
+ * crimson cap dots mark category escalations/changes. Clicking any tick opens
+ * that version below.
  */
-export default function VersionStrip({ lanes, start, end }: { lanes: Lane[]; start: string; end: string }) {
+export default function VersionStrip({
+  lanes,
+  start,
+  end,
+  activeVersion = null,
+  onSelectVersion,
+}: {
+  lanes: Lane[]
+  start: string
+  end: string
+  activeVersion?: number | null
+  onSelectVersion?: (n: number) => void
+}) {
+  const [hovered, setHovered] = useState<LaneTick | null>(null)
+
   const t0 = Date.parse(start)
   const t1 = Date.parse(end)
   const pct = (at: string) => `${(((Date.parse(at) - t0) / Math.max(1, t1 - t0)) * 100).toFixed(2)}%`
@@ -26,28 +45,90 @@ export default function VersionStrip({ lanes, start, end }: { lanes: Lane[]; sta
     return f > 0.16 && f < 0.84
   }
 
+  const allTicks = lanes.flatMap((l) => l.ticks)
+  const maxLogDelta = Math.max(1, ...allTicks.map((t) => Math.log2(1 + t.added + t.removed)))
+  const heightPx = (t: LaneTick) => {
+    const delta = t.added + t.removed
+    if (t.n === 1 && delta === 0) return 14
+    const ratio = Math.log2(1 + delta) / maxLogDelta
+    return Math.round(7 + ratio * 19)
+  }
+
+  const inspected = hovered ?? (activeVersion !== null ? allTicks.find((t) => t.n === activeVersion) ?? null : null)
+  const hasCatChange = allTicks.some((t) => t.catChanged)
+
   return (
-    <figure className="mb-8">
-      <figcaption className="mb-2 text-sm text-ink-muted">Each mark is a version, placed by when it was captured, in a row for its title.</figcaption>
-      <div className="space-y-2" aria-hidden="true">
+    <figure className="mb-6 border border-rule bg-surface p-4" onMouseLeave={() => setHovered(null)}>
+      {/* Live hover/active seismograph readout */}
+      <div className="mb-3 flex min-h-6 flex-wrap items-center justify-between gap-2 border-b border-rule/70 pb-2 font-mono text-xs tabular" aria-live="polite">
+        {inspected ? (
+          <span className="flex flex-wrap items-center gap-x-2 text-ink">
+            <strong className="font-semibold">v{inspected.n}</strong>
+            <span className="text-ink-muted">{formatInstant(inspected.at)}</span>
+            <span aria-hidden="true" className="text-ink-muted">·</span>
+            <span>
+              {inspected.n === 1 ? 'first recorded' : `+${inspected.added} −${inspected.removed}w`}
+            </span>
+            {inspected.catChanged && (
+              <span className="font-semibold text-[var(--cat-danger)]">· category changed</span>
+            )}
+          </span>
+        ) : (
+          <span className="text-ink-muted">
+            {allTicks.length} versions · {formatInstantDay(start)} – {formatInstantDay(end)}
+          </span>
+        )}
+        {hasCatChange && (
+          <span className="inline-flex items-center gap-1.5 text-[0.7rem] text-ink-muted">
+            <span className="inline-block h-2 w-2 rounded-full bg-[var(--cat-danger)]" aria-hidden="true" />
+            category change
+          </span>
+        )}
+      </div>
+
+      <div className="space-y-3" aria-hidden="true">
         {lanes.map((lane) => (
           <div key={lane.label}>
-            <div className="truncate text-sm" title={lane.titles.join('\n')}>
-              {lane.label} <span className="text-ink-muted tabular">({lane.ticks.length})</span>
+            <div className="truncate text-sm font-medium" title={lane.titles.join('\n')}>
+              {lane.label} <span className="font-normal text-ink-muted tabular">({lane.ticks.length})</span>
             </div>
-            <div className="relative h-5 border-b border-rule">
-              {lane.ticks.map((t) => (
-                <a
-                  key={t.n}
-                  href={`#v${t.n}`}
-                  tabIndex={-1}
-                  title={`Version ${t.n}, ${formatInstant(t.at)}`}
-                  className="group absolute bottom-0 flex h-5 w-2 -translate-x-1/2 justify-center"
-                  style={{ left: pct(t.at) }}
-                >
-                  <span className="block h-4 w-0.5 bg-ink group-hover:h-5 group-hover:w-1" />
-                </a>
-              ))}
+            <div className="relative h-7 border-b border-rule">
+              {lane.ticks.map((t) => {
+                const isActive = activeVersion === t.n
+                const isHov = hovered?.n === t.n
+                const h = heightPx(t)
+                return (
+                  <a
+                    key={t.n}
+                    href={`#v${t.n}`}
+                    tabIndex={-1}
+                    onMouseEnter={() => setHovered(t)}
+                    onClick={
+                      onSelectVersion
+                        ? (e) => {
+                            e.preventDefault()
+                            onSelectVersion(t.n)
+                          }
+                        : undefined
+                    }
+                    title={`Version ${t.n}, ${formatInstant(t.at)}${t.n > 1 ? ` (+${t.added} −${t.removed} words)` : ''}`}
+                    className="group absolute bottom-0 flex h-7 w-3 -translate-x-1/2 flex-col items-center justify-end no-underline"
+                    style={{ left: pct(t.at) }}
+                  >
+                    {t.catChanged && (
+                      <span className="mb-0.5 block h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--cat-danger)]" />
+                    )}
+                    <span
+                      style={{ height: `${h}px` }}
+                      className={`block transition-all ${
+                        isActive || isHov
+                          ? 'w-1 bg-band-accent'
+                          : 'w-[2px] bg-chart group-hover:w-1 group-hover:bg-band-accent'
+                      }`}
+                    />
+                  </a>
+                )
+              })}
             </div>
           </div>
         ))}

@@ -26,8 +26,9 @@ test('park codes are four lowercase letters', () => {
   }
 })
 
-test('alert ids are UUID-like', () => {
+test('alert ids are UUID-like or readable slugs', () => {
   assert.ok(alertIdSchema.safeParse('FFFD3415-3713-473D-A2F9-70E3C53943E1').success)
+  assert.ok(alertIdSchema.safeParse('tioga-road-closed-66925b3a').success)
   assert.ok(!alertIdSchema.safeParse('1,2)').success)
   assert.ok(!alertIdSchema.safeParse('a'.repeat(65)).success)
 })
