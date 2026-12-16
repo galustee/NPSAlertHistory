@@ -47,3 +47,4 @@ next-env.d.ts
 __pycache__/
 archive/harvest-out/
 archive/probe-out/
+archive/eot-out/
