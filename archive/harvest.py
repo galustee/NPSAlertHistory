@@ -36,6 +36,7 @@ SKIP_CODES = {'', 'es-es/cham'}
 PAGE_ROWS = 50000
 # An alert counts as gone only after this many successive captures without it.
 ABSENT_TO_END = 2
+FETCH_TRIES = 3
 
 
 def park_codes(arg):
@@ -108,21 +109,29 @@ def fetch_park(code):
     rows = read_cdx(code)
     if not rows:
         return
-    first = {}
+    # Up to FETCH_TRIES copies per version: one copy can 404 while another
+    # copy of the same content loads.
+    copies = {}
     for r in rows:
-        if r['statuscode'] == '200' and r['digest'] not in first:
-            first[r['digest']] = r  # rows come oldest first
-    for digest, r in first.items():
+        if r['statuscode'] == '200':
+            lst = copies.setdefault(r['digest'], [])
+            if len(lst) < FETCH_TRIES:
+                lst.append(r)
+    for digest, cands in copies.items():
         path = os.path.join(OUT, 'raw', code, safe(digest) + '.json.gz')
         if os.path.exists(path):
             continue
-        url = f"https://web.archive.org/web/{r['timestamp']}id_/{r['original']}"
-        status, body = get(url, timeout=120)
-        if status != 200:
-            dead_letter('fetch', code, {'digest': digest, 'url': url, 'status': status})
-            continue
-        write_atomic(path, gzip.compress(body))
-    print(f'fetch {code}: {len(first)} versions', flush=True)
+        tried = []
+        for r in cands:
+            url = f"https://web.archive.org/web/{r['timestamp']}id_/{r['original']}"
+            status, body = get(url, timeout=120)
+            tried.append({'url': url, 'status': status})
+            if status == 200:
+                write_atomic(path, gzip.compress(body))
+                break
+        else:
+            dead_letter('fetch', code, {'digest': digest, 'tried': tried})
+    print(f'fetch {code}: {len(copies)} versions', flush=True)
 
 
 # ---------- build ----------
