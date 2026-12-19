@@ -1,14 +1,25 @@
-# Licence: not settled
+# Licence
 
-This dataset is a DRAFT and must not be published until its licence is settled.
-See the "Licence" section of README.md for the position of each source:
+NPS Park Alerts from Web Archives (2016-2026), compiled by Landlog, is licensed
+under the Creative Commons Attribution-NonCommercial 4.0 International licence
+(CC BY-NC 4.0): https://creativecommons.org/licenses/by-nc/4.0/
 
-- NPS alert text: U.S. federal government work, public domain in the U.S.
-- End of Term Web Archive (`end_of_term`): CC0 1.0.
-- Internet Archive Wayback Machine (`wayback_alerts_json`): access under the Internet Archive's terms; content is NPS text.
-- Arquivo.pt (`arquivo_pt`): reuse terms not yet checked.
-- Parks Alerts bot posts (`parks_alerts_bot`): no licence; ask the operator (Jon Sagara) before republishing.
+You may share and adapt it for non-commercial purposes if you give appropriate
+credit, link to the licence and say if you made changes. The full legal code
+is at https://creativecommons.org/licenses/by-nc/4.0/legalcode.
 
-Replace this file with the chosen licence text once decided, and update
-`license` in README.md, `licenses` in build_cards.py, and `license` in
-CITATION.cff and .zenodo.json to match.
+The licence covers the compilation: its structure, ids, derived timelines,
+events and coverage tables. It places no restriction on the underlying alert
+text, which the U.S. National Park Service created and which is in the public
+domain under 17 U.S.C. § 105.
+
+Sources and attribution:
+
+- U.S. National Park Service (nps.gov): alert text, public domain. The NPS
+  Arrowhead symbol is a registered trademark and is not included or implied.
+  This dataset is not endorsed by the NPS.
+- Internet Archive Wayback Machine (https://web.archive.org): historical
+  captures of nps.gov alert feeds, retrieved under its Terms of Use
+  (https://archive.org/about/terms.php).
+- End of Term Web Archive (https://registry.opendata.aws/eot-web-archive):
+  historical captures, CC0, accessed December 2026.

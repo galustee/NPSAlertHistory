@@ -25,21 +25,21 @@ ALERT_KEYS = [
 SCHEMA = {
     'archive_alerts': ('One row per alert', ALERT_KEYS + [
         ('nps_alert_id_norm', S, 'The id as bare upper-case hex, for joining to the polled dataset'),
-        ('synthetic_id', S, 'bot:... for bot-only alerts, archive:... for feed alerts with no id'),
-        ('first_seen_at', D, 'First capture or post that showed the alert (UTC)'),
-        ('last_seen_at', D, 'Last capture or post that showed it (UTC)'),
-        ('start_not_before', D, 'The alert started after this; null when unknown'),
+        ('synthetic_id', S, 'archive:... for feed alerts with no NPS id'),
+        ('first_seen_at', D, 'First capture that showed the alert (UTC)'),
+        ('last_seen_at', D, 'Last capture that showed it (UTC)'),
+        ('start_not_before', D, 'The alert started after this (previous non-empty capture); null when unknown'),
         ('start_censored', B, 'True when the start is unknown (no earlier capture)'),
         ('removed_at', D, 'First capture without the alert, when end_observed'),
         ('end_observed', B, 'True when the archive saw the alert go'),
-        ('nps_issued_at', D, 'Earliest Issued time from a bot post'),
+        ('nps_issued_at', D, 'Always null in this release (schema compatibility)'),
         ('version_count', N, 'Number of wordings'),
-        ('sighting_count', N, 'Captures and posts that showed it'),
+        ('sighting_count', N, 'Captures that showed it'),
         ('max_gap_days', N, 'Longest stretch between two sightings, in days'),
         ('sources', S, 'JSON list of source tags backing the alert'),
         ('source_count', N, 'Number of sources'),
-        ('bot_post_count', N, 'Bot posts linked to the alert'),
-        ('evidence', S, 'feed or bot_only'),
+        ('bot_post_count', N, 'Always 0 in this release (schema compatibility)'),
+        ('evidence', S, 'Always feed in this release'),
         ('overlaps_collected_period', B, 'Last seen on or after 2026-01-03, when polling began'),
         ('era', S, 'Always archive'),
     ]),
@@ -58,19 +58,19 @@ SCHEMA = {
         ('sighting_count', N, 'Sightings of this wording'),
         ('sources', S, 'JSON list of sources that saw this wording'),
         ('first_source', S, 'Source of the first sighting'),
-        ('raw', S, 'Original feed record as archived (JSON object); null for bot wordings'),
+        ('raw', S, 'Original feed record as archived (JSON object)'),
         ('era', S, 'Always archive'),
     ]),
     'archive_alert_events': ('Appeared, edited, removed and reappeared events, each a time window', ALERT_KEYS + [
         ('type', S, 'appeared, edited, removed or reappeared'),
-        ('occurred_at', D, 'Capture or post that showed the change (UTC)'),
+        ('occurred_at', D, 'Capture that showed the change (UTC)'),
         ('not_before', D, 'The change happened after this; null when unknown'),
         ('version_seq', N, 'Wording after the change'),
         ('evidence_sources', S, 'JSON list of sources behind the event'),
         ('era', S, 'Always archive'),
     ]),
     'archive_sightings': ('One row per alert version and UTC day it was seen', ALERT_KEYS + [
-        ('version_seq', N, 'Wording seen; null when only a bot post saw the alert'),
+        ('version_seq', N, 'Wording seen'),
         ('day', S, 'UTC date'),
         ('first_at', D, 'First sighting that day'),
         ('last_at', D, 'Last sighting that day'),
@@ -85,24 +85,6 @@ SCHEMA = {
         ('alert_count', N, 'Alerts in the copy'),
         ('used_for_timeline', B, 'False for empty copies'),
         ('feed_retired', B, 'Empty copy after the feed went dead in late 2025'),
-    ]),
-    'archive_bot_posts': ('One row per Parks Alerts bot post', [
-        ('archive_alert_id', S, 'Alert the post was linked to'),
-        ('park_code', S, 'NPS unit code'),
-        ('platform', S, 'mastodon or bluesky'),
-        ('account', S, 'Bot account'),
-        ('post_id', S, 'Platform post id'),
-        ('post_url', S, 'Link to the post'),
-        ('posted_at', D, 'When the bot posted (UTC)'),
-        ('issued_at', D, 'Issued time the post quoted'),
-        ('issued_time_is_midnight', B, 'True when Issued was date-only (from about Sep 2025)'),
-        ('alert_category', S, 'Category in the post'),
-        ('alert_title', S, 'Title in the post (may be truncated)'),
-        ('alert_description', S, 'Description in the post'),
-        ('alert_url', S, 'Link in the post'),
-        ('duplicate_of_post_id', S, 'Primary post when this is a cross-platform duplicate'),
-        ('match', S, 'title, title_prefix, title_similar, chain, unmatched or duplicate'),
-        ('source', S, 'Always parks_alerts_bot'),
     ]),
     'park_coverage': ('One row per park and year with any capture', [
         ('park_code', S, 'NPS unit code'),
@@ -143,18 +125,16 @@ def main():
     meta = {
         'title': 'NPS Park Alerts from Web Archives 2016-2026',
         'id': 'KAGGLE_USERNAME/nps-alert-history-archive',
-        'subtitle': 'Closures and cautions at 474 U.S. park units, rebuilt from web archives',
+        'subtitle': 'Ten years of U.S. national park closures, rebuilt from web archive copies',
         'description': body,
         'isPrivate': True,
-        # Licence not decided: "other" points readers to the Licence section.
-        'licenses': [{'name': 'other'}],
+        'licenses': [{'name': 'CC-BY-NC-4.0'}],
         'keywords': ['united states', 'government', 'travel', 'text data', 'time series', 'tabular'],
         'expectedUpdateFrequency': 'not specified',
         'userSpecifiedSources': (
-            'Internet Archive Wayback Machine ([web.archive.org](https://web.archive.org)), '
-            '[Arquivo.pt](https://arquivo.pt), [End of Term Web Archive](https://eotarchive.org) '
-            'copies of nps.gov/{park}/nps-alerts-{park}.json, and Parks Alerts bot posts by Jon Sagara '
-            'on Mastodon and Bluesky. Alert text: U.S. National Park Service.'),
+            'Internet Archive Wayback Machine ([web.archive.org](https://web.archive.org)) and '
+            '[End of Term Web Archive](https://registry.opendata.aws/eot-web-archive) (CC0) copies of '
+            'nps.gov/{park}/nps-alerts-{park}.json. Alert text: U.S. National Park Service (public domain).'),
         'resources': resources,
     }
     assert 6 <= len(meta['title']) <= 50, len(meta['title'])
