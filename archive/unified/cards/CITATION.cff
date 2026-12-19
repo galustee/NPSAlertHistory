@@ -1,0 +1,27 @@
+# DRAFT: licence not settled (see LICENSE.md). Add `license:` and `doi:` before release.
+cff-version: 1.2.0
+message: "If you use this dataset, please cite it as below."
+type: dataset
+title: "NPS Park Alerts from Web Archives (2016-2026)"
+authors:
+  - name: "Landlog"
+    website: "https://landlog.io"
+date-released: "2026-12-19"
+version: "2026-12-19"
+url: "https://landlog.io"
+repository-code: "https://github.com/galustee/NPSAlertHistory"
+abstract: >-
+  U.S. National Park Service alerts (closures, cautions, dangers and notices)
+  from 2016 to 2026, reconstructed from Internet Archive Wayback Machine,
+  Arquivo.pt and End of Term Web Archive copies of the nps.gov alert file each
+  park page loaded, plus Parks Alerts bot posts. 17,338 alerts, 32,476
+  wordings and 50,391 change events across 474 park units, with start and end
+  times given as windows.
+keywords:
+  - national parks
+  - National Park Service
+  - alerts
+  - closures
+  - web archives
+  - Wayback Machine
+  - time series

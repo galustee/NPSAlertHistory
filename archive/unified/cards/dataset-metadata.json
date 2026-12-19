@@ -1,0 +1,519 @@
+{
+  "title": "NPS Park Alerts from Web Archives 2016-2026",
+  "id": "KAGGLE_USERNAME/nps-alert-history-archive",
+  "subtitle": "Closures and cautions at 474 U.S. park units, rebuilt from web archives",
+  "description": "# NPS Park Alerts from Web Archives (2016-2026)\n\nClosures, cautions, dangers and general notices that U.S. National Park Service\n(NPS) units posted on nps.gov, **rebuilt from web archive copies** of the alert\nfile each park page loaded, plus posts by the Parks Alerts social media bots.\n\nNPS shows only the alerts that are live right now and keeps no public history.\nThis dataset recovers what it can of the years before\n[Landlog](https://landlog.io) began polling the NPS API on January 3, 2026.\n\n| | |\n| --- | --- |\n| Alerts | **17,338** (15,514 from archived feed copies, 1,824 known only from bot posts) |\n| Wordings (versions) | 32,476 |\n| Change events | 50,391 (17,338 appeared, 13,484 edited, 16,681 removed, 2,888 reappeared) |\n| Parks | 474 with archive captures, 449 with at least one alert |\n| Period | Nov 2015 to Dec 2026 (feed copies end in late 2025; bot posts run Jan 2024 onward) |\n| Archived copies | 1,064,673 pooled captures of the alert file |\n| Built | 2026-12-19 from `archive/unified/build.py` |\n\n> **This is an archive reconstruction, not a log.** Archives copied each park's\n> alert file at irregular moments: daily for a few big parks, weekly or monthly\n> for most, rarely for small ones. Start and end times are **windows**, often\n> weeks wide, and the archive misses roughly 35 to 65% of all alerts in a\n> typical year (see [Completeness](#completeness)). Only 115 park-years have\n> near-continuous coverage. Read [How to read the times](#how-to-read-the-times)\n> before doing any duration or count analysis.\n\n## Companion dataset\n\nThis is the **archive** dataset (`era = 'archive'`). Landlog's **polled**\ndataset, *U.S. National Park Service Alert History*, covers January 3, 2026 on,\nfrom the NPS API every 15 minutes. The two are published separately on purpose\nand are never merged: polled data is a complete record, archive data is a\nsample. They share column names and the same `content_hash`, so you can read\nthem side by side (see [Joining to the polled dataset](#joining-to-the-polled-dataset)).\n\n## Sources\n\n| `source` tag | What it is | Years | Alerts it backs |\n| --- | --- | --- | --- |\n| `wayback_alerts_json` | Internet Archive [Wayback Machine](https://web.archive.org) copies of `nps.gov/{park}/nps-alerts-{park}.json` | Nov 2015 to late 2025 | 15,397 |\n| `arquivo_pt` | [Arquivo.pt](https://arquivo.pt) (Portuguese web archive) copies of the same file | 2016 to 2021 | 1,654 |\n| `end_of_term` | [End of Term Web Archive](https://eotarchive.org) copies of the same file | 2016-17, Dec 2020, Oct 2024 to Mar 2025 | 1,217 |\n| `parks_alerts_bot` | Posts by the Parks Alerts bots by Jon Sagara on Mastodon (`@NatlParksAlerts_Parks`, `@NatlParksAlerts_Monuments`) and Bluesky (`*.parksalerts.com`) | Jan 2024 to Dec 2026 | 3,170 |\n\nAn alert can have several sources: 13,660 have one, 3,279 two, 376 three and\n23 all four. Every row lists its sources.\n\nThe feed file was the JSON that each nps.gov park page fetched to show its\nalert banner. NPS stopped filling it in late 2025 (it has been empty since),\nso feed-based coverage ends there. The bot posts carry on into 2026.\n\n## Collection method\n\n1. **Harvest.** Every archived copy of each park's alert file was listed\n   through each archive's index (Wayback CDX, Arquivo.pt's API, End of Term's\n   public S3 indexes) and downloaded at one request per second or less. Bot\n   posts were read through the public Mastodon and Bluesky APIs. Code:\n   [`archive/`](https://github.com/galustee/NPSAlertHistory/tree/main/archive).\n2. **Pool.** The three feed archives copied the same file, so their copies are\n   merged into one time-ordered series per park. Copies of the same park at the\n   same second are one capture (20,582 duplicates merged, 2,589 of them held by\n   two archives).\n3. **Track.** Walking each park's series in time order: an alert is one\n   `(park_code, nps_alert_id)`; each distinct title and description is a\n   version; a wording change while the alert is up is an `edited` event.\n4. **Removal.** An alert is `removed` after two successive non-empty captures\n   without it, dated to the first of them. Empty captures are not taken as\n   evidence of removal, because big parks have bursts of empty copies.\n5. **Retired feed.** Empty captures after a park's last non-empty one, and\n   after September 1, 2025, are flagged `feed_retired` (27,398 captures) and\n   count neither as coverage nor as \"no alerts\".\n6. **Bot posts are presence only.** A post proves an alert was up when it was\n   posted; no post proves nothing. The bots post new alerts and edits, so posts\n   are chained (same park and category, at most 14 days apart, matching titles\n   once dates and numbers are dropped). A chain is attached to a feed alert with\n   the same or similar title seen within 120 days, or else becomes a `bot_only`\n   alert with a `synthetic_id`. Mastodon and Bluesky posts of the same alert\n   within 3 days count once.\n\nNo text was edited, translated or labelled by hand. All rules are constants at\nthe top of `build.py` and are recorded in `summary.json`.\n\n## Files and schema\n\nGzip-compressed JSON Lines, UTF-8, one object per line. Times are UTC ISO 8601\n(`...Z`). Lists are JSON arrays.\n\n| File | One row per | Rows |\n| --- | --- | --- |\n| `archive_alerts` | alert | 17,338 |\n| `archive_alert_versions` | distinct wording of an alert | 32,476 |\n| `archive_alert_events` | appeared, edited, removed or reappeared event | 50,391 |\n| `archive_sightings` | alert version and UTC day it was seen | 321,204 |\n| `archive_captures` | pooled archive copy of a park's alert file | 1,064,673 |\n| `archive_bot_posts` | bot post | 11,279 |\n| `park_coverage` | park and year | 4,734 |\n| `summary.json` | build | counts and rules |\n\nJoin everything on `archive_alert_id` (16 hex characters, stable across builds\nfor the same park and alert id) and `park_code` (the four-letter NPS unit code,\nsuch as `yose`).\n\n### `archive_alerts`\n\n| Column | Type | Meaning |\n| --- | --- | --- |\n| `archive_alert_id` | string | Key of this dataset |\n| `park_code` | string | NPS unit code |\n| `nps_alert_id` | string, null | NPS's id as written in the feed (null for synthetic ids) |\n| `nps_alert_id_norm` | string, null | The id as bare upper-case hex, for joining to the polled dataset |\n| `synthetic_id` | string, null | `bot:...` for bot-only alerts, `archive:...` for feed alerts that had no id |\n| `first_seen_at` | datetime | First capture or post that showed the alert |\n| `last_seen_at` | datetime | Last capture or post that showed it |\n| `start_not_before` | datetime, null | The alert started after this (the previous non-empty capture, or the bot's Issued time) |\n| `start_censored` | boolean | True when there is no earlier capture, so the start is unknown |\n| `removed_at` | datetime, null | First capture without it (when `end_observed`) |\n| `end_observed` | boolean | True when the archive saw it go; false means it was still up at the last capture, or the end is unknown |\n| `nps_issued_at` | datetime, null | Earliest \"Issued\" time from a bot post |\n| `version_count` | integer | Number of wordings |\n| `sighting_count` | integer | Captures and posts that showed it |\n| `max_gap_days` | number, null | Longest stretch between two sightings |\n| `sources` | list of string | Source tags backing the alert |\n| `source_count` | integer | Length of `sources` |\n| `bot_post_count` | integer | Bot posts linked to it |\n| `evidence` | string | `feed` or `bot_only` |\n| `overlaps_collected_period` | boolean | Last seen on or after Jan 3, 2026, when polling began |\n| `era` | string | Always `archive` |\n\n### `archive_alert_versions`\n\n| Column | Type | Meaning |\n| --- | --- | --- |\n| `archive_alert_id`, `park_code`, `nps_alert_id` | string | As above |\n| `seq` | integer | 1 for the first wording seen, then 2, 3 ... |\n| `content_hash` | string | SHA-256 of the normalised wording, computed exactly as the polled dataset's |\n| `text_key` | string | Short hash of park, title and description used to tell wordings apart |\n| `title`, `description` | string | Alert text as published (description is plain text) |\n| `category` | string, null | `Park Closure`, `Information`, `Caution`, `Danger` (a few null or `Warning`) |\n| `url` | string, null | Link NPS attached to the alert |\n| `nps_start_date`, `nps_end_date` | string, null | Dates from the feed record when it had them |\n| `first_seen_at`, `last_seen_at` | datetime | First and last sighting of this wording |\n| `sighting_count` | integer | Sightings of this wording |\n| `sources` | list of string | Sources that saw this wording |\n| `first_source` | string | Source of the first sighting |\n| `raw` | object, null | The original feed record, as archived (null for bot wordings) |\n| `era` | string | `archive` |\n\n### `archive_alert_events`\n\n| Column | Type | Meaning |\n| --- | --- | --- |\n| `archive_alert_id`, `park_code`, `nps_alert_id` | string | As above |\n| `type` | string | `appeared`, `edited`, `removed`, `reappeared` |\n| `occurred_at` | datetime | The capture or post that showed the change |\n| `not_before` | datetime, null | The change happened after this; null when unknown |\n| `version_seq` | integer, null | Wording after the change (null when a bot post showed it and the feed wording is unknown) |\n| `evidence_sources` | list of string | Sources behind the event |\n| `era` | string | `archive` |\n\n### `archive_sightings`\n\nOne row per alert version per UTC day it was seen: `archive_alert_id`,\n`park_code`, `nps_alert_id`, `version_seq`, `day` (date), `first_at`, `last_at`\n(datetime), `count` (integer) and `sources` (list). This is the ground truth of\nwhat the archives show; everything else is inferred from it.\n\n### `archive_captures`\n\nOne row per pooled capture: `park_code`, `captured_at`, `sources`, `refs`\n(object of source tag to the archived copy's URL or record), `alert_count`,\n`used_for_timeline` (false for empty copies) and `feed_retired`. Use it to see\nexactly when a park was and wasn't looked at.\n\n### `archive_bot_posts`\n\nOne row per post: `archive_alert_id` (the alert it was linked to), `park_code`,\n`platform` (`mastodon` or `bluesky`), `account`, `post_id`, `post_url`,\n`posted_at`, `issued_at`, `issued_time_is_midnight` (true from about September\n2025, when the bots' Issued times became date-only), `alert_category`,\n`alert_title`, `alert_description`, `alert_url`, `duplicate_of_post_id`,\n`match` (`title`, `title_prefix`, `title_similar`, `chain`, `unmatched` or\n`duplicate`) and `source`.\n\n### `park_coverage`\n\nOne row per park and year with any capture: `park_code`, `year`,\n`capture_days`, `weeks_with_capture`, `near_continuous` (45 or more ISO weeks\nwith a usable capture) and `sources`.\n\n## How to read the times\n\n- **Every time is a window.** An alert started in `(start_not_before,\n  first_seen_at]` and, when `end_observed`, ended in `(last_seen_at,\n  removed_at]`. Events have `not_before` and `occurred_at`. Use both ends.\n- **Windows are wide.** Median start window by year runs from 10 days (2024) to\n  90 days (2018); median end window from 16 to 61 days. Half of all alerts have\n  a gap over 31 days between two sightings (`max_gap_days`), so an alert \"up\"\n  across a gap is an inference, not an observation.\n- **Day-level claims** are only fit for park-years with\n  `park_coverage.near_continuous = true` (115 of 4,734).\n  They cluster in 2017, 2020 and 2021; Yosemite (8 years), Yellowstone (6),\n  Glacier, Grand Canyon and Statue of Liberty (5 each) lead.\n- **Bot-only alerts** have the bot's wording (sometimes truncated), no NPS id\n  and never an observed end.\n- **Start censoring.** 604 alerts have no capture before their first sighting\n  (`start_censored`), mostly the first copy of a park's file.\n\n## Coverage by year\n\n| Year | Parks captured | Near-continuous park-years | Alerts first seen (of which bot-only) |\n| --- | --- | --- | --- |\n| 2016 | 444 | 0 | 1,167 (0) |\n| 2017 | 453 | 28 | 1,264 (0) |\n| 2018 | 436 | 2 | 1,068 (0) |\n| 2019 | 442 | 3 | 1,125 (0) |\n| 2020 | 459 | 19 | 2,090 (0) |\n| 2021 | 452 | 32 | 1,859 (0) |\n| 2022 | 450 | 11 | 2,156 (0) |\n| 2023 | 448 | 11 | 1,849 (0) |\n| 2024 | 423 | 7 | 2,271 (759) |\n| 2025 | 451 | 2 | 1,880 (566) |\n| 2026 | 265 | 0 | 594 (499) |\n\nThere is a known thin stretch from **October to December 2025**: the feed had\ngone empty, polling had not started, and only bot posts cover it.\n\n## Completeness\n\nTwo independent estimates (`archive/unified/completeness.py`; aggregates only):\n\n1. **Baseline.** Landlog's 2026 polling saw about 2,970 new alerts a year\n   across all parks. If earlier years were similar, the archive holds 34 to 66%\n   of each year's alerts.\n2. **Detection model.** Simulating alerts with real 2026 lifetimes (median 15\n   days, 90th percentile 330 days) against each park-year's actual capture\n   times gives the share a capture would have caught. The mean chance of\n   detecting an alert runs from 0.32 (2018) to 0.60 (2022).\n\n| Year | Alerts in archive | Model estimate of true total | Share captured |\n| --- | --- | --- | --- |\n| 2016 | 1,167 | 2,764 | 42% |\n| 2017 | 1,264 | 2,385 | 53% |\n| 2018 | 1,068 | 3,184 | 34% |\n| 2019 | 1,125 | 2,796 | 40% |\n| 2020 | 2,090 | 4,183 | 50% |\n| 2021 | 1,859 | 3,287 | 57% |\n| 2022 | 2,156 | 3,392 | 64% |\n| 2023 | 1,849 | 3,476 | 53% |\n| 2024 | 2,271 | 3,442 | 66% |\n| 2025 | 1,880 | 3,326 | 57% |\n\nShort alerts are missed most. Bot posts don't close the gap: in 2026 only\nabout 12% of the alerts Landlog polled had a matching bot post.\n\n## Suitable uses\n\n- Text analysis of alert wording and how it changed over a decade.\n- Which kinds of closures and hazards parks post, by park, category and season,\n  **as a sample**, not as complete counts.\n- Long-lived alerts (months or more), which the archive catches well.\n- Day-level timelines for the 115 near-continuous park-years.\n- Research on web archive coverage of government sites.\n\n**Not suitable** for complete counts or rates across parks or years without the\ncompleteness adjustment, for durations of short alerts, or for any safety or\ntrip decision. Check [nps.gov](https://www.nps.gov) for current conditions.\n\n## Biases and limitations\n\n- **Archive attention is uneven.** Popular parks were copied far more often\n  (Yosemite and Yellowstone near-daily, small sites a few times a year), so raw\n  counts over-represent famous parks.\n- **Short alerts vanish.** An alert up for a few days is caught only if a copy\n  happened in that window.\n- **2024 onward leans on bot posts**, whose wording is the bot's and whose\n  alerts have no end. The bots also missed alerts and had outages.\n- **Matching is heuristic.** Bot posts are linked to feed alerts by title and\n  timing; some links are wrong and some true links were missed (`match` says\n  which rule linked each post).\n- **Removal can be early** when a capture was partial or the park briefly\n  pulled an alert; `reappeared` events show when it came back.\n- **Text quirks.** Some feed records were URL-encoded; text is decoded. Long\n  bot posts are truncated.\n\n## Joining to the polled dataset\n\n- Same alert: `(park_code, nps_alert_id_norm)`. The feed writes ids 8-4-4-16;\n  the API may write 8-4-4-4-12, so compare the normalised form.\n- Same wording: `content_hash`.\n- 1,531 archive alerts were last seen on or after January 3, 2026\n  (`overlaps_collected_period`), almost all from bot posts. For that period,\n  prefer the polled dataset.\n- Never add archive counts to polled counts as if they were one series.\n\n## Licence\n\n**Not settled. Do not publish until it is.**\n\n- NPS alert text is a work of the U.S. federal government and in the public\n  domain in the United States.\n- `end_of_term` data: the End of Term Web Archive releases its data under\n  CC0 1.0.\n- `wayback_alerts_json`: the Internet Archive's terms govern access to its\n  copies; the underlying content is public domain NPS text.\n- `arquivo_pt`: Arquivo.pt's terms of reuse have not been checked.\n- `parks_alerts_bot`: the bot posts carry no licence. The alert text inside\n  them is NPS's, but the posts, their selection and the account metadata are\n  the operator's. Ask the operator before republishing them.\n\nUntil this is settled, a release could leave out `archive_bot_posts` and the\n1,824 bot-only alerts, or ask the bot operator for permission. The compilation\nitself (structure, ids, windows, coverage tables) is Landlog's own work.\n\n## Citation\n\n```bibtex\n@misc{landlog_nps_alert_archive_2026,\n  title        = {NPS Park Alerts from Web Archives (2016-2026)},\n  author       = {{Landlog}},\n  year         = {2026},\n  howpublished = {\\url{https://landlog.io}},\n  note         = {Reconstructed from Internet Archive Wayback Machine, Arquivo.pt and End of Term Web Archive copies of nps.gov alert files, and Parks Alerts bot posts}\n}\n```\n\nPlease also credit the archives: Internet Archive Wayback Machine, Arquivo.pt,\nthe End of Term Web Archive, and the Parks Alerts bots by Jon Sagara.\n\n## Maintenance\n\n- Maintainer: Landlog ([landlog.io](https://landlog.io),\n  [GitHub](https://github.com/galustee/NPSAlertHistory)). Report problems as\n  GitHub issues.\n- Update frequency: **rarely.** The feed archive is closed (the file has been\n  empty since late 2025), so new versions come only from rebuilds (new archive\n  copies found, better matching) or new bot posts.\n- Versions are dated builds; `summary.json` records the build time, inputs and\n  rules. `archive_alert_id` is stable across builds.\n- Rebuild: `python -I archive/unified/build.py --wayback ... --arquivo ... --eot ... --bots ... --out ...`\n\nThis dataset is not produced or endorsed by the National Park Service, the\nInternet Archive, Arquivo.pt, the End of Term project or the Parks Alerts bot.",
+  "isPrivate": true,
+  "licenses": [
+    {
+      "name": "other"
+    }
+  ],
+  "keywords": [
+    "united states",
+    "government",
+    "travel",
+    "text data",
+    "time series",
+    "tabular"
+  ],
+  "expectedUpdateFrequency": "not specified",
+  "userSpecifiedSources": "Internet Archive Wayback Machine ([web.archive.org](https://web.archive.org)), [Arquivo.pt](https://arquivo.pt), [End of Term Web Archive](https://eotarchive.org) copies of nps.gov/{park}/nps-alerts-{park}.json, and Parks Alerts bot posts by Jon Sagara on Mastodon and Bluesky. Alert text: U.S. National Park Service.",
+  "resources": [
+    {
+      "path": "archive_alerts.jsonl.gz",
+      "description": "One row per alert (17,338 rows)",
+      "schema": {
+        "fields": [
+          {
+            "name": "archive_alert_id",
+            "type": "string",
+            "description": "Key of this dataset (16 hex characters, stable across builds)"
+          },
+          {
+            "name": "park_code",
+            "type": "string",
+            "description": "NPS unit code, such as yose"
+          },
+          {
+            "name": "nps_alert_id",
+            "type": "string",
+            "description": "NPS's alert id as written in the feed; null for synthetic ids"
+          },
+          {
+            "name": "nps_alert_id_norm",
+            "type": "string",
+            "description": "The id as bare upper-case hex, for joining to the polled dataset"
+          },
+          {
+            "name": "synthetic_id",
+            "type": "string",
+            "description": "bot:... for bot-only alerts, archive:... for feed alerts with no id"
+          },
+          {
+            "name": "first_seen_at",
+            "type": "datetime",
+            "description": "First capture or post that showed the alert (UTC)"
+          },
+          {
+            "name": "last_seen_at",
+            "type": "datetime",
+            "description": "Last capture or post that showed it (UTC)"
+          },
+          {
+            "name": "start_not_before",
+            "type": "datetime",
+            "description": "The alert started after this; null when unknown"
+          },
+          {
+            "name": "start_censored",
+            "type": "boolean",
+            "description": "True when the start is unknown (no earlier capture)"
+          },
+          {
+            "name": "removed_at",
+            "type": "datetime",
+            "description": "First capture without the alert, when end_observed"
+          },
+          {
+            "name": "end_observed",
+            "type": "boolean",
+            "description": "True when the archive saw the alert go"
+          },
+          {
+            "name": "nps_issued_at",
+            "type": "datetime",
+            "description": "Earliest Issued time from a bot post"
+          },
+          {
+            "name": "version_count",
+            "type": "numeric",
+            "description": "Number of wordings"
+          },
+          {
+            "name": "sighting_count",
+            "type": "numeric",
+            "description": "Captures and posts that showed it"
+          },
+          {
+            "name": "max_gap_days",
+            "type": "numeric",
+            "description": "Longest stretch between two sightings, in days"
+          },
+          {
+            "name": "sources",
+            "type": "string",
+            "description": "JSON list of source tags backing the alert"
+          },
+          {
+            "name": "source_count",
+            "type": "numeric",
+            "description": "Number of sources"
+          },
+          {
+            "name": "bot_post_count",
+            "type": "numeric",
+            "description": "Bot posts linked to the alert"
+          },
+          {
+            "name": "evidence",
+            "type": "string",
+            "description": "feed or bot_only"
+          },
+          {
+            "name": "overlaps_collected_period",
+            "type": "boolean",
+            "description": "Last seen on or after 2026-01-03, when polling began"
+          },
+          {
+            "name": "era",
+            "type": "string",
+            "description": "Always archive"
+          }
+        ]
+      }
+    },
+    {
+      "path": "archive_alert_versions.jsonl.gz",
+      "description": "One row per distinct wording of an alert (32,476 rows)",
+      "schema": {
+        "fields": [
+          {
+            "name": "archive_alert_id",
+            "type": "string",
+            "description": "Key of this dataset (16 hex characters, stable across builds)"
+          },
+          {
+            "name": "park_code",
+            "type": "string",
+            "description": "NPS unit code, such as yose"
+          },
+          {
+            "name": "nps_alert_id",
+            "type": "string",
+            "description": "NPS's alert id as written in the feed; null for synthetic ids"
+          },
+          {
+            "name": "seq",
+            "type": "numeric",
+            "description": "1 for the first wording seen, then 2, 3 ..."
+          },
+          {
+            "name": "content_hash",
+            "type": "string",
+            "description": "SHA-256 of the normalised wording, same as the polled dataset's"
+          },
+          {
+            "name": "text_key",
+            "type": "string",
+            "description": "Short hash of park, title and description"
+          },
+          {
+            "name": "title",
+            "type": "string",
+            "description": "Alert title as published"
+          },
+          {
+            "name": "description",
+            "type": "string",
+            "description": "Alert text, plain text"
+          },
+          {
+            "name": "category",
+            "type": "string",
+            "description": "Park Closure, Information, Caution or Danger"
+          },
+          {
+            "name": "url",
+            "type": "string",
+            "description": "Link NPS attached to the alert"
+          },
+          {
+            "name": "nps_start_date",
+            "type": "string",
+            "description": "Start date from the feed record, when present"
+          },
+          {
+            "name": "nps_end_date",
+            "type": "string",
+            "description": "End date from the feed record, when present"
+          },
+          {
+            "name": "first_seen_at",
+            "type": "datetime",
+            "description": "First sighting of this wording (UTC)"
+          },
+          {
+            "name": "last_seen_at",
+            "type": "datetime",
+            "description": "Last sighting of this wording (UTC)"
+          },
+          {
+            "name": "sighting_count",
+            "type": "numeric",
+            "description": "Sightings of this wording"
+          },
+          {
+            "name": "sources",
+            "type": "string",
+            "description": "JSON list of sources that saw this wording"
+          },
+          {
+            "name": "first_source",
+            "type": "string",
+            "description": "Source of the first sighting"
+          },
+          {
+            "name": "raw",
+            "type": "string",
+            "description": "Original feed record as archived (JSON object); null for bot wordings"
+          },
+          {
+            "name": "era",
+            "type": "string",
+            "description": "Always archive"
+          }
+        ]
+      }
+    },
+    {
+      "path": "archive_alert_events.jsonl.gz",
+      "description": "Appeared, edited, removed and reappeared events, each a time window (50,391 rows)",
+      "schema": {
+        "fields": [
+          {
+            "name": "archive_alert_id",
+            "type": "string",
+            "description": "Key of this dataset (16 hex characters, stable across builds)"
+          },
+          {
+            "name": "park_code",
+            "type": "string",
+            "description": "NPS unit code, such as yose"
+          },
+          {
+            "name": "nps_alert_id",
+            "type": "string",
+            "description": "NPS's alert id as written in the feed; null for synthetic ids"
+          },
+          {
+            "name": "type",
+            "type": "string",
+            "description": "appeared, edited, removed or reappeared"
+          },
+          {
+            "name": "occurred_at",
+            "type": "datetime",
+            "description": "Capture or post that showed the change (UTC)"
+          },
+          {
+            "name": "not_before",
+            "type": "datetime",
+            "description": "The change happened after this; null when unknown"
+          },
+          {
+            "name": "version_seq",
+            "type": "numeric",
+            "description": "Wording after the change"
+          },
+          {
+            "name": "evidence_sources",
+            "type": "string",
+            "description": "JSON list of sources behind the event"
+          },
+          {
+            "name": "era",
+            "type": "string",
+            "description": "Always archive"
+          }
+        ]
+      }
+    },
+    {
+      "path": "archive_sightings.jsonl.gz",
+      "description": "One row per alert version and UTC day it was seen (321,204 rows)",
+      "schema": {
+        "fields": [
+          {
+            "name": "archive_alert_id",
+            "type": "string",
+            "description": "Key of this dataset (16 hex characters, stable across builds)"
+          },
+          {
+            "name": "park_code",
+            "type": "string",
+            "description": "NPS unit code, such as yose"
+          },
+          {
+            "name": "nps_alert_id",
+            "type": "string",
+            "description": "NPS's alert id as written in the feed; null for synthetic ids"
+          },
+          {
+            "name": "version_seq",
+            "type": "numeric",
+            "description": "Wording seen; null when only a bot post saw the alert"
+          },
+          {
+            "name": "day",
+            "type": "string",
+            "description": "UTC date"
+          },
+          {
+            "name": "first_at",
+            "type": "datetime",
+            "description": "First sighting that day"
+          },
+          {
+            "name": "last_at",
+            "type": "datetime",
+            "description": "Last sighting that day"
+          },
+          {
+            "name": "count",
+            "type": "numeric",
+            "description": "Sightings that day"
+          },
+          {
+            "name": "sources",
+            "type": "string",
+            "description": "JSON list of sources"
+          }
+        ]
+      }
+    },
+    {
+      "path": "archive_captures.jsonl.gz",
+      "description": "One row per pooled archive copy of a park alert file (1,064,673 rows)",
+      "schema": {
+        "fields": [
+          {
+            "name": "park_code",
+            "type": "string",
+            "description": "NPS unit code"
+          },
+          {
+            "name": "captured_at",
+            "type": "datetime",
+            "description": "When the archive copied the file (UTC)"
+          },
+          {
+            "name": "sources",
+            "type": "string",
+            "description": "JSON list of archives holding this copy"
+          },
+          {
+            "name": "refs",
+            "type": "string",
+            "description": "JSON object: source tag to archived copy URL or record"
+          },
+          {
+            "name": "alert_count",
+            "type": "numeric",
+            "description": "Alerts in the copy"
+          },
+          {
+            "name": "used_for_timeline",
+            "type": "boolean",
+            "description": "False for empty copies"
+          },
+          {
+            "name": "feed_retired",
+            "type": "boolean",
+            "description": "Empty copy after the feed went dead in late 2025"
+          }
+        ]
+      }
+    },
+    {
+      "path": "archive_bot_posts.jsonl.gz",
+      "description": "One row per Parks Alerts bot post (11,279 rows)",
+      "schema": {
+        "fields": [
+          {
+            "name": "archive_alert_id",
+            "type": "string",
+            "description": "Alert the post was linked to"
+          },
+          {
+            "name": "park_code",
+            "type": "string",
+            "description": "NPS unit code"
+          },
+          {
+            "name": "platform",
+            "type": "string",
+            "description": "mastodon or bluesky"
+          },
+          {
+            "name": "account",
+            "type": "string",
+            "description": "Bot account"
+          },
+          {
+            "name": "post_id",
+            "type": "string",
+            "description": "Platform post id"
+          },
+          {
+            "name": "post_url",
+            "type": "string",
+            "description": "Link to the post"
+          },
+          {
+            "name": "posted_at",
+            "type": "datetime",
+            "description": "When the bot posted (UTC)"
+          },
+          {
+            "name": "issued_at",
+            "type": "datetime",
+            "description": "Issued time the post quoted"
+          },
+          {
+            "name": "issued_time_is_midnight",
+            "type": "boolean",
+            "description": "True when Issued was date-only (from about Sep 2025)"
+          },
+          {
+            "name": "alert_category",
+            "type": "string",
+            "description": "Category in the post"
+          },
+          {
+            "name": "alert_title",
+            "type": "string",
+            "description": "Title in the post (may be truncated)"
+          },
+          {
+            "name": "alert_description",
+            "type": "string",
+            "description": "Description in the post"
+          },
+          {
+            "name": "alert_url",
+            "type": "string",
+            "description": "Link in the post"
+          },
+          {
+            "name": "duplicate_of_post_id",
+            "type": "string",
+            "description": "Primary post when this is a cross-platform duplicate"
+          },
+          {
+            "name": "match",
+            "type": "string",
+            "description": "title, title_prefix, title_similar, chain, unmatched or duplicate"
+          },
+          {
+            "name": "source",
+            "type": "string",
+            "description": "Always parks_alerts_bot"
+          }
+        ]
+      }
+    },
+    {
+      "path": "park_coverage.jsonl.gz",
+      "description": "One row per park and year with any capture (4,734 rows)",
+      "schema": {
+        "fields": [
+          {
+            "name": "park_code",
+            "type": "string",
+            "description": "NPS unit code"
+          },
+          {
+            "name": "year",
+            "type": "numeric",
+            "description": "Calendar year"
+          },
+          {
+            "name": "capture_days",
+            "type": "numeric",
+            "description": "Days with a usable capture"
+          },
+          {
+            "name": "weeks_with_capture",
+            "type": "numeric",
+            "description": "ISO weeks with a usable capture"
+          },
+          {
+            "name": "near_continuous",
+            "type": "boolean",
+            "description": "45 or more weeks covered: fit for day-level claims"
+          },
+          {
+            "name": "sources",
+            "type": "string",
+            "description": "JSON list of sources"
+          }
+        ]
+      }
+    },
+    {
+      "path": "summary.json",
+      "description": "Build time, inputs, rules and counts"
+    }
+  ]
+}
