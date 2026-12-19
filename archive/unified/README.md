@@ -43,6 +43,35 @@ can run anywhere. The other inputs stay where their harvests wrote them.
    Empty captures after a park's last non-empty one (and after Sep 1, 2025) are
    flagged `feed_retired` and do not count as coverage or as "no alerts".
 
+## Build of 2026-12-19 (all four sources)
+
+1,064,673 pooled captures from 474 parks (20,582 duplicate captures merged,
+2,589 of them held by two archives; 27,398 retired-feed captures set aside).
+19,886 alerts, 34,214 versions, 51,934 events (19,886 appeared, 12,670 edited,
+16,587 removed, 2,791 reappeared). 15,514 alerts come from the feed archives
+and 4,372 only from bot posts. 13,796 have an observed end; 604 have no start
+bound. Half the alerts have a longest gap between sightings over 31 days.
+Of 11,279 bot posts, 4,159 matched a feed alert, 2,668 were cross-platform
+duplicates and 4,452 became bot-only alerts. 115 park-years are near-continuous
+(most in 2017, 2020 and 2021).
+
+| Year | Parks captured | Near-continuous | Alerts first seen (bot-only) |
+| --- | --- | --- | --- |
+| 2016 | 444 | 0 | 1,167 (0) |
+| 2017 | 454 | 28 | 1,264 (0) |
+| 2018 | 436 | 2 | 1,068 (0) |
+| 2019 | 442 | 3 | 1,125 (0) |
+| 2020 | 459 | 19 | 2,090 (0) |
+| 2021 | 452 | 32 | 1,859 (0) |
+| 2022 | 450 | 11 | 2,156 (0) |
+| 2023 | 448 | 11 | 1,849 (0) |
+| 2024 | 423 | 7 | 3,713 (2,210) |
+| 2025 | 451 | 2 | 2,748 (1,425) |
+| 2026 | 265 | 0 | 832 (737) |
+
+From 2024 most new alerts come from bot posts, so their wording is the bot's
+and their end is unknown.
+
 ## Files (`--out`, gzip JSONL)
 
 | File | One row per | Matches polled table |
