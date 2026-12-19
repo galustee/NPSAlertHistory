@@ -405,16 +405,28 @@ def see(st, t, prev_t, a, sources, bot=None):
         if v is None:
             v = st['versions'][a['text_key']] = {'a': a, 'first': t, 'last': t, 'n': 0, 'sources': set()}
             st['order'].append(a['text_key'])
+        if st['open'] and st.get('wording_unknown'):
+            # The alert (re)appeared on a bot post, whose wording is not the
+            # feed's. The first wording seen afterwards is the one it came back
+            # with, not an edit.
+            ev = st['events'][st['open_event']]
+            st['events'][st['open_event']] = ev[:3] + (a['text_key'],) + ev[4:]
+            st['current'] = a['text_key']
+            st['wording_unknown'] = False
         # A change of wording while the alert is up is an edit (also a change
-        # back to an earlier wording). It happened after the old wording was last seen.
+        # back to an earlier wording). It happened after the old wording was
+        # last seen, and after the alert last came back.
         if st['open'] and st['current'] not in (None, a['text_key']):
-            st['events'].append(('edited', t, st['versions'][st['current']]['last'], a['text_key'], sources))
+            nb = max(st['versions'][st['current']]['last'], st['events'][st['open_event']][1])
+            st['events'].append(('edited', t, nb, a['text_key'], sources))
         v['last'] = max(v['last'], t)
         v['n'] += 1
         v['sources'] |= sources
         tk = a['text_key']
     else:
-        tk = st['current']
+        # A matched bot post: the alert's feed wording at this moment is unknown
+        # unless it was already up.
+        tk = st['current'] if st['open'] else None
     if not st['open']:
         if st['first_seen'] is None:
             nb = prev_t
@@ -425,6 +437,8 @@ def see(st, t, prev_t, a, sources, bot=None):
         else:
             st['events'].append(('reappeared', t, max(st['last_seen'], prev_t or ''), tk, sources))
         st['open'] = True
+        st['open_event'] = len(st['events']) - 1
+        st['wording_unknown'] = tk is None or a is None
     st['absent'] = 0
     st['first_miss'] = None
     if tk is not None:
