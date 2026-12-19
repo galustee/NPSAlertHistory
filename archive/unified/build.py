@@ -354,7 +354,9 @@ def build_park(park, caps, bots, out, stats, coverage):
                 for tk, a in sorted(wordings.items()):
                     see(st, t, prev_t, a, item.sources)
             for nid, st in alerts.items():
-                if nid not in present and st['open']:
+                # Alerts known only from bot posts can't be looked up in the feed
+                # (no NPS id), so missing from it says nothing about them.
+                if nid not in present and st['open'] and not nid.startswith('bot:'):
                     if st['absent'] == 0:
                         st['first_miss'] = t
                     st['absent'] += 1
