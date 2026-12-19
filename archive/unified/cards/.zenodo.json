@@ -1,0 +1,16 @@
+{
+  "title": "NPS Park Alerts from Web Archives (2016-2026)",
+  "upload_type": "dataset",
+  "description": "<p>U.S. National Park Service alerts (closures, cautions, dangers and notices) from 2016 to 2026, reconstructed from Internet Archive Wayback Machine and End of Term Web Archive copies of the nps.gov alert file each park page loaded. 15,395 alerts, 29,435 wordings and 46,798 change events across 474 park units. Start and end times are windows; the archive holds an estimated 32 to 62% of each year's alerts. See README.md for schema, method, coverage and limitations.</p><p>Alert text: U.S. National Park Service, public domain (17 U.S.C. 105). Not endorsed by the NPS.</p>",
+  "creators": [{ "name": "Landlog" }],
+  "access_right": "open",
+  "license": "cc-by-nc-4.0",
+  "keywords": ["national parks", "National Park Service", "alerts", "closures", "web archives", "Wayback Machine", "time series"],
+  "version": "2026-12-19",
+  "language": "eng",
+  "related_identifiers": [
+    { "identifier": "https://github.com/galustee/NPSAlertHistory", "relation": "isSupplementedBy", "resource_type": "software" },
+    { "identifier": "https://landlog.io", "relation": "isDocumentedBy" }
+  ],
+  "notes": "Not produced or endorsed by the National Park Service, the Internet Archive or the End of Term project."
+}
