@@ -47,6 +47,11 @@ BOT_SOURCE = 'parks_alerts_bot'
 ABSENT_TO_END = 2
 # A bot post is matched to a feed alert seen within this many days of the post.
 BOT_MATCH_DAYS = 120
+# A bot post continues a chain of earlier posts (edits of one alert) if its
+# title shares this much of its words with the chain's last title...
+BOT_SIMILAR = 0.5
+# ...and the chain's last post is at most this many days old.
+BOT_CHAIN_DAYS = 14
 # Posts of the same alert on Mastodon and Bluesky within this many days are one post.
 BOT_DUP_DAYS = 3
 # Weeks with a capture needed for a park-year to count as near-continuous coverage.
@@ -275,41 +280,99 @@ def load_bots(path, stats):
     return posts
 
 
-def bot_nid(p):
-    """Id for an alert known only from bot posts: one per park and wording."""
-    return 'bot:' + stable_id(p['park_code'], p['_title'], p['_desc'])
+_MONTHS = ('january february march april may june july august september october november december '
+           'jan feb mar apr jun jul aug sep sept oct nov dec monday tuesday wednesday thursday friday '
+           'saturday sunday mon tue tues wed thu thur thurs fri sat sun today tonight tomorrow am pm').split()
+_STOP = set(_MONTHS) | {'the', 'and', 'for', 'until', 'from', 'with', 'are', 'will', 'update', 'updated', 'status'}
+
+
+def skeleton(title):
+    """A title's words without dates, times, numbers and filler, so the daily
+    rewrites of one alert ("Saturday, April 20, 2024 - Sunny ...") compare equal."""
+    words = re.findall(r'[a-z]{3,}', norm(title))
+    return frozenset(w for w in words if w not in _STOP)
+
+
+def head(title):
+    """The part of a title before a colon ("Paradise Road Status: Closed"), when it is long enough to name the alert."""
+    t = norm(title)
+    h = t.split(':', 1)[0].strip() if ':' in t else ''
+    return h if len(h) >= 12 and skeleton(h) else ''
+
+
+def similar(a, b):
+    if not a or not b:
+        return False
+    return len(a & b) / len(a | b) >= BOT_SIMILAR
 
 
 def match_bots(posts, caps_by_park):
-    """Match each primary bot post to a feed alert of the same park whose title
-    (or title prefix, the bots truncate long ones) matches and which was seen
-    within BOT_MATCH_DAYS of the post."""
-    index = collections.defaultdict(list)   # (park, norm title) -> [(time, nps_id, content)]
+    """Link each primary bot post to an alert.
+
+    The bots post every new alert AND every edit, and parks often retitle an
+    alert when they edit it (Grand Canyon puts the date in its title daily), so
+    a post is linked, in order of preference, to:
+      1. a feed alert of the same park with the same title (or a title prefix:
+         the bots truncate) seen within BOT_MATCH_DAYS        -> 'title' / 'title_prefix'
+      2. the chain of earlier posts it continues: same park and category, a
+         similar title (BOT_SIMILAR word overlap once dates are dropped), and
+         the chain's last post within BOT_CHAIN_DAYS          -> 'chain'
+      3. a feed alert with a similar title, as in 1            -> 'title_similar'
+      4. otherwise a new bot-only alert                         -> 'unmatched'
+    A chain carries the alert it was linked to, so later retitled edits of a
+    feed alert stay on that alert, and edits of a bot-only alert become its
+    versions instead of new alerts.
+    """
+    index = collections.defaultdict(list)   # (park, norm title) -> [(time, nps_id)]
     for park, caps in caps_by_park.items():
         for c in caps:
             for (nid, _), a in c.alerts.items():
-                index[(park, norm(a['title']))].append((c.t, nid, a))
+                index[(park, norm(a['title']))].append((c.t, nid))
     titles_by_park = collections.defaultdict(set)
     for park, title in index:
         titles_by_park[park].add(title)
-    for p in posts:
+    skel = {k: skeleton(k[1]) for k in index}
+
+    def nearest(p, keys):
+        best = None
+        for k in keys:
+            for t, nid in index[k]:
+                gap = abs((parse_ts(t) - p['_t']).total_seconds())
+                if gap <= BOT_MATCH_DAYS * 86400 and (best is None or gap < best[0]):
+                    best = (gap, nid)
+        return best[1] if best else None
+
+    chains = collections.defaultdict(list)   # park -> [chain]
+    for p in posts:                           # time order
         if p['_dup_of'] is not None:
             continue
-        cands = index.get((p['park_code'], p['_title']))
-        method = 'title'
-        if not cands and len(p['_title']) >= 20:
-            pref = [t for t in titles_by_park.get(p['park_code'], ()) if t.startswith(p['_title']) or p['_title'].startswith(t)]
-            cands = [x for t in pref for x in index[(p['park_code'], t)]]
-            method = 'title_prefix'
-        best = None
-        for t, nid, a in cands or ():
-            gap = abs((parse_ts(t) - p['_t']).total_seconds())
-            if gap <= BOT_MATCH_DAYS * 86400 and (best is None or gap < best[0]):
-                best = (gap, nid, a)
-        if best:
-            p['_match'] = (best[1], method)
+        park, sk = p['park_code'], skeleton(p['alert_title'])
+        nid, method = nearest(p, [(park, p['_title'])] if (park, p['_title']) in index else []), 'title'
+        if not nid and len(p['_title']) >= 20:
+            pref = [(park, t) for t in titles_by_park.get(park, ()) if t.startswith(p['_title']) or p['_title'].startswith(t)]
+            nid, method = nearest(p, pref), 'title_prefix'
+        chain = None
+        live = [c for c in chains[park] if (p['_t'] - c['last']).total_seconds() <= BOT_CHAIN_DAYS * 86400
+                and c['category'] == p.get('alert_category')]
+        if nid:
+            chain = next((c for c in live if c['nid'] == nid), None)
         else:
-            p['_match'] = None
+            hd = head(p['alert_title'])
+            chain = max((c for c in live if similar(c['skel'], sk) or c['title'] == p['_title']
+                         or (hd and c['head'] == hd)),
+                        key=lambda c: c['last'], default=None)
+            if chain:
+                nid, method = chain['nid'], 'chain'
+        if not nid:
+            sim = [k for k in titles_by_park.get(park, ()) if similar(skel[(park, k)], sk)]
+            nid, method = nearest(p, [(park, k) for k in sim]), 'title_similar'
+        if not nid:
+            nid, method = 'bot:' + stable_id(park, p['post_id']), 'unmatched'
+        if chain is None:
+            chain = {'nid': nid, 'category': p.get('alert_category')}
+            chains[park].append(chain)
+        chain.update(last=p['_t'], skel=sk, title=p['_title'], head=head(p['alert_title']))
+        p['_match'] = (nid, method)
 
 
 # ---------- timeline ----------
@@ -365,22 +428,18 @@ def build_park(park, caps, bots, out, stats, coverage):
             prev_t = t
         else:
             b = item
-            if b['_match']:
-                nid = b['_match'][0]
-                st = alerts.get(nid)
-                if st is None:
-                    st = alerts[nid] = new_alert(park, nid)
-                see(st, t, prev_t, None, {BOT_SOURCE}, bot=b)
-            else:
-                nid = bot_nid(b)
-                st = alerts.get(nid)
-                if st is None:
-                    st = alerts[nid] = new_alert(park, nid)
+            nid = b['_match'][0]
+            st = alerts.get(nid)
+            if st is None:
+                st = alerts[nid] = new_alert(park, nid)
+            a = None
+            if nid.startswith('bot:'):
+                # A bot-only alert: each post's wording is a version of it.
                 a = {'nps_alert_id': nid, 'title': b['alert_title'], 'description': b.get('alert_description'),
                      'category': b.get('alert_category'), 'url': b.get('alert_url'), 'nps_start_date': None,
                      'nps_end_date': None, 'raw': None, 'first_source': BOT_SOURCE,
                      'text_key': text_key(park, b['alert_title'], b.get('alert_description'))}
-                see(st, t, prev_t, a, {BOT_SOURCE}, bot=b)
+            see(st, t, prev_t, a, {BOT_SOURCE}, bot=b)
     for st in alerts.values():
         emit_alert(st, out, stats)
 
@@ -571,7 +630,7 @@ def main():
     for p in posts:
         prim = p['_dup_of'] or p
         m = prim.get('_match')
-        nid = m[0] if m else bot_nid(prim)
+        nid = m[0]
         out.write('archive_bot_posts', {
             'archive_alert_id': stable_id(prim['park_code'], nid), 'park_code': p['park_code'],
             'platform': p['platform'], 'account': p['account'], 'post_id': p['post_id'], 'post_url': p['post_url'],
@@ -580,11 +639,11 @@ def main():
             'alert_category': p.get('alert_category'), 'alert_title': p['alert_title'],
             'alert_description': p.get('alert_description'), 'alert_url': p.get('alert_url'),
             'duplicate_of_post_id': p['_dup_of']['post_id'] if p['_dup_of'] else None,
-            'match': (m[1] if m else 'unmatched') if not p['_dup_of'] else 'duplicate',
+            'match': m[1] if not p['_dup_of'] else 'duplicate',
             'source': BOT_SOURCE,
         })
         stats.setdefault('bot_match', collections.Counter())[
-            'duplicate' if p['_dup_of'] else (m[1] if m else 'unmatched')] += 1
+            'duplicate' if p['_dup_of'] else m[1]] += 1
 
     qualifying = 0
     for (park, y), c in sorted(coverage.items()):
@@ -600,6 +659,7 @@ def main():
                  near_continuous_park_years=qualifying, captures_by_year=dict(sorted(years.items())),
                  rows=dict(out.counts), built_at=iso(dt.datetime.now(dt.timezone.utc)),
                  rules={'absent_to_end': ABSENT_TO_END, 'bot_match_days': BOT_MATCH_DAYS,
+                        'bot_similar': BOT_SIMILAR, 'bot_chain_days': BOT_CHAIN_DAYS,
                         'bot_dup_days': BOT_DUP_DAYS, 'qualify_weeks': QUALIFY_WEEKS,
                         'collected_start': COLLECTED_START},
                  inputs={k: v for k, v in vars(args).items() if k != 'out' and v})

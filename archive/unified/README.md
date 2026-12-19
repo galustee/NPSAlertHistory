@@ -33,12 +33,19 @@ can run anywhere. The other inputs stay where their harvests wrote them.
    successive non-empty captures without it, dated to the first of them. Empty
    captures are not evidence of removal (big parks have bursts of empty copies).
 4. **Bot posts are presence only.** A post proves the alert existed when it was
-   posted; no post proves nothing. Each post is matched to a feed alert of the
-   same park with the same title (or a title prefix, as the bots truncate)
-   seen within 120 days. Unmatched posts become `bot_only` alerts with a
-   `synthetic_id`. The same alert posted on both Mastodon and Bluesky within 3
-   days counts once (`archive_bot_posts.duplicate_of_post_id`). The bot's
-   "Issued" time is kept as `nps_issued_at` and tightens the start window.
+   posted; no post proves nothing. The bots post every new alert *and every
+   edit*, and parks often retitle an alert as they edit it (Grand Canyon puts
+   the date in its title every day), so posts are linked into chains: a post
+   joins the alert of the same park's earlier post when they share a category,
+   the last post is at most 14 days old, and the titles match once dates and
+   numbers are dropped (half their words in common, or the same text before a
+   colon, as in "Paradise Road Status: ..."). A chain starts on a feed alert with
+   the same title (or title prefix, as the bots truncate) seen within 120 days,
+   or on a similar feed title, or else as a `bot_only` alert with a
+   `synthetic_id` whose later posts become its versions. The same alert posted on
+   both Mastodon and Bluesky within 3 days counts once
+   (`archive_bot_posts.duplicate_of_post_id`). The bot's "Issued" time is kept as
+   `nps_issued_at` and tightens the start window.
 5. **The retired feed.** The old feed file went permanently empty in late 2025.
    Empty captures after a park's last non-empty one (and after Sep 1, 2025) are
    flagged `feed_retired` and do not count as coverage or as "no alerts".
