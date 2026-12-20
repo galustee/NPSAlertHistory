@@ -46,7 +46,6 @@ export default async function TrendsPage() {
     postedExplorer,
     survival,
     ageSummary,
-    coverage,
     pulse,
     behavior,
     transitions,
@@ -79,7 +78,6 @@ export default async function TrendsPage() {
           <Section id="posted" heading="Alerts posted" meta={`${fmt(posted.totalPosted)} in 2026`} flush>
             <ActiveStockChart
               posted={posted}
-              coverage={coverage}
               shockwaves={pulse.shockwaves}
               postedExplorer={postedExplorer}
               allParkCoords={allParkCoords}
@@ -99,7 +97,7 @@ export default async function TrendsPage() {
           </Section>
 
         <Section id="daily" heading="Daily count" meta={`${fmt(pulse.totalPosted)} posted`}>
-          <SystemPulseCalendar pulse={pulse} coverage={coverage} />
+          <SystemPulseCalendar pulse={pulse} />
         </Section>
 
         <Section id="age" heading="Age of active alerts" meta={`${fmt(ageSummary.points.length)} active`}>

@@ -1,8 +1,7 @@
-import { getPollRunCoverage, getSiteIndex } from '@/lib/queries'
+import { getSiteIndex } from '@/lib/queries'
 import { mostEditedGroups, staleness } from '@/lib/insights'
 import { computeParkBehavior, computeSystemPulse } from '@/lib/analytics'
 import { categoryKey } from '@/lib/categories'
-import { dailyCoverageSeries, summarizeMonthlyCoverage } from '@/lib/coverage'
 import {
   computeActiveAgePoints,
   computeExactSurvivalCurves,
@@ -43,7 +42,7 @@ export interface MappedHazardAtlas {
 }
 
 export async function getTrendsData(now: string) {
-  const [index, geo, pollRunMap] = await Promise.all([getSiteIndex(), getParkGeo(), getPollRunCoverage()])
+  const [index, geo] = await Promise.all([getSiteIndex(), getParkGeo()])
   const { alerts, parks, hazardGeo, transitions, volatileAlerts } = index
 
   const hazardAtlas: MappedHazardAtlas = {
@@ -90,9 +89,6 @@ export async function getTrendsData(now: string) {
     .map((p) => p.code)
 
   const endDay = dayKey(now)
-  const extraCounts = new Map(Object.entries(pollRunMap))
-  const coverage = dailyCoverageSeries(RECORD_START_DAY, endDay, undefined, extraCounts)
-  const monthlyCoverage = summarizeMonthlyCoverage(coverage)
 
   // Compact client cross-filter index: only alerts posted since RECORD_START_DAY.
   const explorerParkIdx = new Map<string, number>()
@@ -131,8 +127,6 @@ export async function getTrendsData(now: string) {
     postedExplorer,
     survival: computeExactSurvivalCurves(alerts, now),
     ageSummary: computeActiveAgePoints(alerts, now),
-    coverage,
-    monthlyCoverage,
     pulse: computeSystemPulse(alerts, now),
     behavior: computeParkBehavior(alerts, parks, now, NON_GEOGRAPHIC_PARK_CODES),
     transitions,

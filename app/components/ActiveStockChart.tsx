@@ -7,7 +7,6 @@ import {
   type PostedExplorerData,
   type PostedSeries,
 } from '@/lib/data-science'
-import type { DailyCoverage } from '@/lib/coverage'
 import type { ShockwaveEvent } from '@/lib/analytics'
 import { formatDayKey } from '@/lib/time'
 import PostedSlicePanel from '@/app/components/PostedSlicePanel'
@@ -20,12 +19,9 @@ const PAD_L = 44
 const PAD_R = 16
 const PLOT_W = W - PAD_L - PAD_R
 
-// Stacked new-alerts bars on top, aligned collector polling rate below.
 const BAR_TOP = 30
-const BAR_H = 162
-const COV_TOP = BAR_TOP + BAR_H + 34
-const COV_H = 32
-const H = COV_TOP + COV_H + 26
+const BAR_H = 190
+const H = BAR_TOP + BAR_H + 26
 
 const STACK_KEYS = ['closure', 'danger', 'caution', 'info'] as const
 const STACK_LABELS: Record<(typeof STACK_KEYS)[number], string> = {
@@ -46,10 +42,6 @@ interface Bucket {
   info: number
   total: number
   isPartial: boolean
-  pollMean: number | null
-  pollEra: 'none' | 'inferred' | 'github' | 'era2' | 'mixed'
-  pollDays: number
-  pollOk: number
 }
 
 function monthShort(day: string): string {
@@ -72,19 +64,16 @@ function formatShortDate(day: string): string {
 }
 
 /**
- * Alerts posted: honest stacked new alerts per week or month (never guessing
- * unknown Era 1 removal dates), paired directly above the logged polling rate
- * so readers can see exactly where observation density changed.
+ * Alerts posted: stacked new alerts per week or month (never guessing unknown
+ * Era 1 removal dates), with linked brushing and real-alert drill-down.
  */
 export default function ActiveStockChart({
   posted,
-  coverage,
   shockwaves = [],
   postedExplorer,
   allParkCoords = [],
 }: {
   posted: PostedSeries
-  coverage: DailyCoverage[]
   shockwaves?: ShockwaveEvent[]
   postedExplorer?: PostedExplorerData
   allParkCoords?: { code: string; x: number; y: number }[]
@@ -131,8 +120,6 @@ export default function ActiveStockChart({
   const hasFilter = Boolean(fromDay || toDay || activeCat || pinnedPark)
   const showSlicePanel = Boolean(postedExplorer && (hasFilter || inspectOpen))
 
-  const covByDay = useMemo(() => new Map(coverage.map((c) => [c.day, c])), [coverage])
-
   // Per-bucket counts for the currently pinned park so national context stays visible underneath.
   const parkByBucket = useMemo(() => {
     if (!pinnedPark || !postedExplorer) return null
@@ -159,11 +146,6 @@ export default function ActiveStockChart({
       info: number
       total: number
       daysCount: number
-      pollOk: number
-      pollDays: number
-      hasGithub: boolean
-      hasEra2: boolean
-      hasInferred: boolean
     }>()
 
     for (const d of posted.days) {
@@ -179,11 +161,6 @@ export default function ActiveStockChart({
           info: 0,
           total: 0,
           daysCount: 0,
-          pollOk: 0,
-          pollDays: 0,
-          hasGithub: false,
-          hasEra2: false,
-          hasInferred: false,
         }
         map.set(k, b)
       }
@@ -194,21 +171,6 @@ export default function ActiveStockChart({
       b.info += d.info
       b.total += d.total
       b.daysCount++
-
-      const c = covByDay.get(d.day)
-      if (c) {
-        if (c.era === 'github') {
-          b.pollOk += c.ok
-          b.pollDays++
-          b.hasGithub = true
-        } else if (c.era === 'era2') {
-          b.pollOk += c.ok
-          b.pollDays++
-          b.hasEra2 = true
-        } else if (c.era === 'inferred') {
-          b.hasInferred = true
-        }
-      }
     }
 
     const entries = [...map.entries()].sort(([a], [b]) => a.localeCompare(b))
@@ -220,16 +182,6 @@ export default function ActiveStockChart({
         isLast &&
         ((granularity === 'week' && b.daysCount < 7) ||
           (granularity === 'month' && Number(b.endDay.slice(8, 10)) < 28))
-      const pollEra: Bucket['pollEra'] =
-        b.hasEra2 && b.hasGithub
-          ? 'mixed'
-          : b.hasEra2
-            ? 'era2'
-            : b.hasGithub
-              ? 'github'
-              : b.hasInferred
-                ? 'inferred'
-                : 'none'
       return {
         key,
         label:
@@ -244,22 +196,12 @@ export default function ActiveStockChart({
         info: b.info,
         total: b.total,
         isPartial,
-        pollMean: b.pollDays > 0 ? b.pollOk / b.pollDays : null,
-        pollEra,
-        pollDays: b.pollDays,
-        pollOk: b.pollOk,
       }
     })
-  }, [posted.days, covByDay, granularity])
+  }, [posted.days, granularity])
 
   const n = buckets.length
   const maxTotal = Math.max(1, ...buckets.map((b) => b.total))
-  const maxPollMean = Math.max(
-    1,
-    ...buckets.map((b) => (b.pollMean !== null ? b.pollMean : 0))
-  )
-  const hasEra2Polls = buckets.some((b) => b.pollEra === 'era2' || b.pollEra === 'mixed')
-  const hasLoggedPolls = buckets.some((b) => b.pollMean !== null)
 
   const slotW = PLOT_W / Math.max(1, n)
   const barW = Math.max(3, Math.min(34, slotW * (granularity === 'month' ? 0.68 : 0.78)))
@@ -449,22 +391,6 @@ export default function ActiveStockChart({
               <span className="text-ink-muted">
                 ({hovered.closure} closure, {hovered.danger} danger, {hovered.caution} caution, {hovered.info} info)
               </span>
-              {hovered.pollMean !== null ? (
-                <>
-                  <span aria-hidden="true" className="text-ink-muted">·</span>
-                  <span className="text-ink-muted">
-                    ~{Math.round(hovered.pollMean)} polls/day
-                    {hovered.pollEra === 'era2' ? ' (15-min)' : ''}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span aria-hidden="true" className="text-ink-muted">·</span>
-                  <span className="text-ink-muted">
-                    {hovered.pollEra === 'inferred' ? 'before Mar 5 log' : 'no polling log'}
-                  </span>
-                </>
-              )}
             </span>
           ) : (
             <span className="text-ink-muted">
@@ -527,7 +453,7 @@ export default function ActiveStockChart({
           viewBox={`0 0 ${W} ${H}`}
           className="block h-auto w-full min-w-[600px] select-none"
           role="img"
-          aria-label={`Stacked bar chart of new NPS alerts posted per ${granularity} from ${posted.startDay} to ${posted.endDay}, paired with average collector polls per day.`}
+          aria-label={`Stacked bar chart of new NPS alerts posted per ${granularity} from ${posted.startDay} to ${posted.endDay}.`}
           onMouseLeave={() => {
             if (dragStartIdx === null) setHoverIdx(null)
           }}
@@ -563,7 +489,7 @@ export default function ActiveStockChart({
               x={PAD_L + brushIdxRange[0] * slotW}
               y={BAR_TOP}
               width={(brushIdxRange[1] - brushIdxRange[0] + 1) * slotW}
-              height={COV_TOP + COV_H - BAR_TOP}
+              height={BAR_H}
               fill="var(--band-accent)"
               fillOpacity={dragStartIdx !== null ? 0.22 : 0.14}
               stroke="var(--band-accent)"
@@ -694,52 +620,9 @@ export default function ActiveStockChart({
             )
           })}
 
-          {/* Track 2: Average collector polls per day */}
-          <text x={PAD_L} y={COV_TOP - 7} fontSize={10} fontWeight={600} fill="var(--ink-muted)">
-            Collector polls per day (average)
-          </text>
-          <line
-            x1={PAD_L}
-            x2={W - PAD_R}
-            y1={COV_TOP + COV_H}
-            y2={COV_TOP + COV_H}
-            stroke="var(--rule)"
-            strokeDasharray="2 3"
-            strokeWidth={1}
-          />
-          {hasLoggedPolls && (
-            <text x={PAD_L - 7} y={COV_TOP + 7} textAnchor="end" fontSize={9.5} fill="var(--ink-muted)">
-              {Math.round(maxPollMean)}
-            </text>
-          )}
-          <text x={PAD_L - 7} y={COV_TOP + COV_H + 3} textAnchor="end" fontSize={9.5} fill="var(--ink-muted)">
-            0
-          </text>
-
-          {buckets.map((b, i) => {
-            if (b.pollMean === null || b.pollMean <= 0) return null
-            const h = (b.pollMean / maxPollMean) * COV_H
-            const isEra2 = b.pollEra === 'era2' || b.pollEra === 'mixed'
-            return (
-              <rect
-                key={`cov-${b.key}`}
-                x={xCenter(i) - barW / 2}
-                y={COV_TOP + COV_H - h}
-                width={barW}
-                height={h}
-                fill={isEra2 ? 'var(--band-accent)' : 'var(--viz-neutral)'}
-                fillOpacity={hoverIdx === i ? 1 : 0.72}
-              >
-                <title>
-                  {b.label}: ~{Math.round(b.pollMean)} polls/day ({b.pollOk} completed across {b.pollDays} logged day{b.pollDays === 1 ? '' : 's'})
-                </title>
-              </rect>
-            )
-          })}
-
           {/* Shared X-axis labels */}
           {xLabels.map((t) => (
-            <text key={t.i} x={xCenter(t.i)} y={COV_TOP + COV_H + 16} textAnchor="middle" fontSize={10} fill="var(--ink-muted)">
+            <text key={t.i} x={xCenter(t.i)} y={BAR_TOP + BAR_H + 16} textAnchor="middle" fontSize={10} fill="var(--ink-muted)">
               {t.label}
             </text>
           ))}
@@ -749,7 +632,7 @@ export default function ActiveStockChart({
             x={PAD_L}
             y={BAR_TOP}
             width={PLOT_W}
-            height={COV_TOP + COV_H - BAR_TOP}
+            height={BAR_H}
             fill="transparent"
             className="cursor-crosshair"
             onPointerDown={handlePlotPointerDown}
@@ -786,19 +669,6 @@ export default function ActiveStockChart({
             )
           })}
         </div>
-        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 shrink-0 bg-[var(--viz-neutral)] opacity-75" aria-hidden="true" />
-            GitHub cron
-          </span>
-          {hasEra2Polls && (
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 shrink-0 bg-band-accent" aria-hidden="true" />
-              15-min Era 2
-            </span>
-          )}
-          <span>Gaps = no log</span>
-        </div>
       </div>
 
       {showSlicePanel && sliceResult && (
@@ -824,8 +694,7 @@ export default function ActiveStockChart({
         <p className="mt-1.5 max-w-2xl leading-relaxed">
           Dated by NPS last-indexed day (or first capture if later), starting{' '}
           {formatDayKey(posted.startDay).replace(/^\w+, /, '')}. {fmt(posted.preRecordCount)} alerts already live before
-          collection began are excluded. Polling logs start Mar 5, 2026; dotted gaps indicate missing logs, not zero
-          polls. Faded final bar is incomplete.
+          collection began are excluded. Faded final bar is incomplete.
         </p>
       </details>
     </div>
