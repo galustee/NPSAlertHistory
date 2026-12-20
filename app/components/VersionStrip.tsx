@@ -7,8 +7,8 @@ import { formatInstant, formatInstantDay } from '@/lib/time'
 /**
  * Interactive edit-magnitude seismograph: every recorded version on a time
  * axis, one lane per title. Tick height encodes log(1 + added + removed words);
- * crimson cap dots mark category escalations/changes. Clicking any tick opens
- * that version below.
+ * tick color encodes the alert's category at that revision; cap dots mark
+ * category transitions. Clicking any tick opens that version below.
  */
 export default function VersionStrip({
   lanes,
@@ -39,27 +39,32 @@ export default function VersionStrip({
   }
   const every = months.length > 8 ? 2 : 1
   const span = Math.max(1, t1 - t0)
-  // Month labels that would collide with the start or end date are dropped.
   const clear = (at: string) => {
     const f = (Date.parse(at) - t0) / span
     return f > 0.16 && f < 0.84
   }
 
   const allTicks = lanes.flatMap((l) => l.ticks)
-  const maxLogDelta = Math.max(1, ...allTicks.map((t) => Math.log2(1 + t.added + t.removed)))
+  const maxDelta = Math.max(1, ...allTicks.map((t) => t.added + t.removed))
+  const maxLogDelta = Math.max(1, Math.log2(1 + maxDelta))
   const heightPx = (t: LaneTick) => {
     const delta = t.added + t.removed
     if (t.n === 1 && delta === 0) return 14
     const ratio = Math.log2(1 + delta) / maxLogDelta
     return Math.round(7 + ratio * 19)
   }
+  const heightForDelta = (d: number) => Math.round(7 + (Math.log2(1 + Math.min(d, maxDelta)) / maxLogDelta) * 19)
+  const refDeltas = maxDelta >= 50 ? [5, 25, maxDelta] : maxDelta >= 10 ? [2, maxDelta] : [maxDelta]
 
   const inspected = hovered ?? (activeVersion !== null ? allTicks.find((t) => t.n === activeVersion) ?? null : null)
   const hasCatChange = allTicks.some((t) => t.catChanged)
 
   return (
-    <figure className="mb-6 border border-rule bg-surface p-4" onMouseLeave={() => setHovered(null)}>
-      {/* Live hover/active seismograph readout */}
+    <figure
+      className="mb-6 border border-rule bg-surface p-4"
+      aria-label={`Version history timeline with ${allTicks.length} versions across ${lanes.length} title lanes from ${formatInstantDay(start)} to ${formatInstantDay(end)}.`}
+      onMouseLeave={() => setHovered(null)}
+    >
       <div className="mb-3 flex min-h-6 flex-wrap items-center justify-between gap-2 border-b border-rule/70 pb-2 font-mono text-xs tabular" aria-live="polite">
         {inspected ? (
           <span className="flex flex-wrap items-center gap-x-2 text-ink">
@@ -70,7 +75,7 @@ export default function VersionStrip({
               {inspected.n === 1 ? 'first recorded' : `+${inspected.added} −${inspected.removed}w`}
             </span>
             {inspected.catChanged && (
-              <span className="font-semibold text-[var(--cat-danger)]">· category changed</span>
+              <span className="font-semibold" style={{ color: 'var(--viz-up)' }}>· category changed</span>
             )}
           </span>
         ) : (
@@ -78,15 +83,25 @@ export default function VersionStrip({
             {allTicks.length} versions · {formatInstantDay(start)} – {formatInstantDay(end)}
           </span>
         )}
-        {hasCatChange && (
-          <span className="inline-flex items-center gap-1.5 text-[0.7rem] text-ink-muted">
-            <span className="inline-block h-2 w-2 rounded-full bg-[var(--cat-danger)]" aria-hidden="true" />
-            category change
+        <div className="flex flex-wrap items-center gap-3 text-[0.68rem] text-ink-muted">
+          <span className="inline-flex items-end gap-1.5" aria-hidden="true">
+            {refDeltas.map((d) => (
+              <span key={d} className="inline-flex items-end gap-0.5">
+                <span className="inline-block w-[2px] bg-ink-muted/70" style={{ height: `${Math.min(18, Math.round(heightForDelta(d) * 0.72))}px` }} />
+                <span>{d}w</span>
+              </span>
+            ))}
           </span>
-        )}
+          {hasCatChange && (
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-block h-2 w-2 rounded-full" style={{ background: 'var(--viz-up)' }} aria-hidden="true" />
+              category change
+            </span>
+          )}
+        </div>
       </div>
 
-      <div className="space-y-3" aria-hidden="true">
+      <div className="space-y-3">
         {lanes.map((lane) => (
           <div key={lane.label}>
             <div className="truncate text-sm font-medium" title={lane.titles.join('\n')}>
@@ -97,6 +112,7 @@ export default function VersionStrip({
                 const isActive = activeVersion === t.n
                 const isHov = hovered?.n === t.n
                 const h = heightPx(t)
+                const color = isActive || isHov ? 'var(--band-accent)' : `var(--cat-${t.category ?? 'other'})`
                 return (
                   <a
                     key={t.n}
@@ -116,14 +132,12 @@ export default function VersionStrip({
                     style={{ left: pct(t.at) }}
                   >
                     {t.catChanged && (
-                      <span className="mb-0.5 block h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--cat-danger)]" />
+                      <span className="mb-0.5 block h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: 'var(--viz-up)' }} />
                     )}
                     <span
-                      style={{ height: `${h}px` }}
+                      style={{ height: `${h}px`, background: color }}
                       className={`block transition-all ${
-                        isActive || isHov
-                          ? 'w-1 bg-band-accent'
-                          : 'w-[2px] bg-chart group-hover:w-1 group-hover:bg-band-accent'
+                        isActive || isHov ? 'w-1' : 'w-[2px] group-hover:w-1'
                       }`}
                     />
                   </a>
@@ -132,7 +146,7 @@ export default function VersionStrip({
             </div>
           </div>
         ))}
-        <div className="relative h-5 text-xs text-ink-muted tabular">
+        <div className="relative h-5 text-xs text-ink-muted tabular" aria-hidden="true">
           <span className="absolute left-0 top-1">{formatInstantDay(start)}</span>
           <span className="absolute right-0 top-1">{formatInstantDay(end)}</span>
           {months.map((mo, i) =>

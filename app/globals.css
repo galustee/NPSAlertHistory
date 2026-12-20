@@ -37,6 +37,13 @@
 
   --mark: #f6e28b;
 
+  /* Colorblind-safe diverging ramp (Okabe-Ito inspired: vermilion vs steel blue). */
+  --viz-up: #c23b1d;
+  --viz-up-ink: #ffffff;
+  --viz-down: #1d5f8a;
+  --viz-down-ink: #ffffff;
+  --viz-neutral: #6b665c;
+
   --diff-add-bg: #d4ecd0;
   --diff-del-bg: #f6d5d0;
 
@@ -70,6 +77,12 @@
     --cat-other-ink: #161715;
 
     --mark: #544714;
+
+    --viz-up: #eb6a47;
+    --viz-up-ink: #161715;
+    --viz-down: #5aa3d6;
+    --viz-down-ink: #161715;
+    --viz-neutral: #9e998f;
 
     --diff-add-bg: #1e3d26;
     --diff-del-bg: #4d2420;

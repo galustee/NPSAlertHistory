@@ -1,18 +1,23 @@
 import type { Metadata } from 'next'
 import TitleBand from '@/app/components/TitleBand'
+import ActiveStockChart from '@/app/components/ActiveStockChart'
+import LatSeasonalityChart from '@/app/components/LatSeasonalityChart'
 import HazardAtlas from '@/app/components/HazardAtlas'
 import SystemPulseCalendar from '@/app/components/SystemPulseCalendar'
-import ParkBehaviorChart from '@/app/components/ParkBehaviorChart'
+import SurvivalCurveChart from '@/app/components/SurvivalCurveChart'
+import ActiveAgeBeeswarm from '@/app/components/ActiveAgeBeeswarm'
 import CategoryTransitionMatrix from '@/app/components/CategoryTransitionMatrix'
-import AlertAgeChart from '@/app/components/AlertAgeChart'
+import VolatileAlertsGallery from '@/app/components/VolatileAlertsGallery'
+import ParkBehaviorChart from '@/app/components/ParkBehaviorChart'
 import { getTrendsData } from '@/lib/insights-data'
+import { RECORD_START_DAY } from '@/lib/timeline'
 
 // Rendered per request; data comes from the five-minute cache in lib/queries.ts.
 export const dynamic = 'force-dynamic'
 
 const title = 'Trends'
 const description =
-  'One-year historical patterns across National Park Service alerts: hazard geography, multi-park spikes, severity escalations, park severity profiles, and alert longevity.'
+  'Historical patterns across National Park Service alerts: active alert stock, polling coverage, latitude seasonality, survival half-life, staleness, severity transitions, and park funnel profiles.'
 
 export const metadata: Metadata = {
   title: 'National Park alert trends',
@@ -33,8 +38,19 @@ function monthShort(m: string) {
 
 export default async function TrendsPage() {
   const now = nowIso()
-  const { hazardAtlas, pulse, behavior, transitions, stale, ageBuckets, totalAlerts } =
-    await getTrendsData(now)
+  const {
+    hazardAtlas,
+    latSeasonality,
+    stock,
+    survival,
+    ageSummary,
+    coverage,
+    pulse,
+    behavior,
+    transitions,
+    volatileAlerts,
+    totalAlerts,
+  } = await getTrendsData(now)
 
   const thisMonth = now.slice(0, 7)
   const dayOfMonth = Number(now.slice(8, 10))
@@ -53,16 +69,40 @@ export default async function TrendsPage() {
           </span>
         }
       >
-        <p>Seasonal hazard geography, multi-park spikes, severity escalations, and alert longevity.</p>
+        <p>Historical record of active alert load, hazard geography, lifespan, wording edits, and sampling coverage.</p>
       </TitleBand>
 
       <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8">
-        <Section id="hazards" heading="Hazards across the U.S." flush>
+        <Section id="stock" heading="Year at a glance" meta={`peak ${fmt(stock.maxStock)} live`} flush>
+          <ActiveStockChart stock={stock} coverage={coverage} shockwaves={pulse.shockwaves} />
+        </Section>
+
+        <Section
+          id="latitude"
+          heading="Seasonal march by latitude"
+          meta={`${fmt(latSeasonality.parksMapped)} mapped parks`}
+        >
+          <LatSeasonalityChart data={latSeasonality} />
+        </Section>
+
+        <Section id="hazards" heading="Hazards across the U.S.">
           <HazardAtlas atlas={hazardAtlas} partialMonthNote={partialMonthNote} />
         </Section>
 
         <Section id="pulse" heading="Daily system pulse" meta={`${fmt(pulse.totalPosted)} posted`}>
-          <SystemPulseCalendar pulse={pulse} />
+          <SystemPulseCalendar pulse={pulse} coverage={coverage} />
+        </Section>
+
+        <Section
+          id="survival"
+          heading="How long alerts stay live"
+          meta={`${fmt(survival.totalObserved)} tracked`}
+        >
+          <SurvivalCurveChart summary={survival} />
+        </Section>
+
+        <Section id="staleness" heading="Active alert age" meta={`${fmt(ageSummary.points.length)} active`}>
+          <ActiveAgeBeeswarm summary={ageSummary} />
         </Section>
 
         <Section
@@ -73,12 +113,20 @@ export default async function TrendsPage() {
           <CategoryTransitionMatrix transitions={transitions} />
         </Section>
 
-        <Section id="parks" heading="Alert volume vs. severity" meta={`${fmt(behavior.points.length)} parks`}>
-          <ParkBehaviorChart behavior={behavior} />
+        <Section
+          id="volatile"
+          heading="Most-edited alerts"
+          meta={`${fmt(volatileAlerts.length)} shown`}
+        >
+          <VolatileAlertsGallery
+            items={volatileAlerts}
+            startIso={`${RECORD_START_DAY}T00:00:00Z`}
+            endIso={now}
+          />
         </Section>
 
-        <Section id="staleness" heading="Active alert age" meta={`${fmt(stale.postedNow)} active`}>
-          <AlertAgeChart buckets={ageBuckets} totalActive={stale.postedNow} />
+        <Section id="parks" heading="Park profiles" meta={`${fmt(behavior.points.length)} parks`}>
+          <ParkBehaviorChart behavior={behavior} />
         </Section>
       </main>
     </>

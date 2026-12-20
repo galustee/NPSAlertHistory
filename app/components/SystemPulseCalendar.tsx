@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
 import type { DailyPulseCell, SystemPulse } from '@/lib/analytics'
+import type { DailyCoverage } from '@/lib/coverage'
 import { parkPath } from '@/lib/paths'
 import { formatDayKey } from '@/lib/time'
 
@@ -23,22 +24,31 @@ function monthShort(day: string): string {
 }
 
 /**
- * 365-day daily calendar pulse of new NPS alerts posted across the year,
- * paired with auto-detected multi-park shockwave days.
+ * Daily calendar pulse of new NPS alerts posted across the archive,
+ * paired with a numeric legend, daily polling coverage strip (so sampling
+ * drops are immediately visible), and auto-detected multi-park spike days.
  */
-export default function SystemPulseCalendar({ pulse }: { pulse: SystemPulse }) {
+export default function SystemPulseCalendar({
+  pulse,
+  coverage = [],
+}: {
+  pulse: SystemPulse
+  coverage?: DailyCoverage[]
+}) {
   const router = useRouter()
   const [metric, setMetric] = useState<'all' | 'severe'>('all')
   const [hovered, setHovered] = useState<DailyPulseCell | null>(null)
 
   const shockSet = useMemo(() => new Set(pulse.shockwaves.map((s) => s.day)), [pulse.shockwaves])
+  const covByDay = useMemo(() => new Map(coverage.map((c) => [c.day, c])), [coverage])
+  const maxPolls = useMemo(() => Math.max(1, ...coverage.map((c) => c.ok)), [coverage])
 
-  // Place each day into a (weekCol, dowRow 0=Sun..6=Sat) grid.
-  const { columns, monthHeaders, numCols } = useMemo(() => {
-    if (pulse.days.length === 0) return { columns: [], monthHeaders: [], numCols: 0 }
+  const { columns, monthHeaders, numCols, weeklyCov } = useMemo(() => {
+    if (pulse.days.length === 0) return { columns: [], monthHeaders: [], numCols: 0, weeklyCov: [] }
     const startDow = new Date(pulse.days[0].day + 'T12:00:00Z').getUTCDay()
     const cells: { col: number; row: number; cell: DailyPulseCell }[] = []
     const months: { col: number; label: string }[] = []
+    const weekBuckets = new Map<number, { sum: number; days: number; era: DailyCoverage['era'] }>()
     let lastMonth = ''
 
     pulse.days.forEach((cell, idx) => {
@@ -46,6 +56,18 @@ export default function SystemPulseCalendar({ pulse }: { pulse: SystemPulse }) {
       const col = Math.floor(offset / 7)
       const row = offset % 7
       cells.push({ col, row, cell })
+
+      const c = covByDay.get(cell.day)
+      if (c) {
+        const wb = weekBuckets.get(col) ?? { sum: 0, days: 0, era: c.era }
+        if (c.era === 'github' || c.era === 'era2') {
+          wb.sum += c.ok
+          wb.days++
+          wb.era = c.era
+        }
+        weekBuckets.set(col, wb)
+      }
+
       const ym = cell.day.slice(0, 7)
       if (ym !== lastMonth) {
         if (months.length === 0 || col - months[months.length - 1].col >= 3) {
@@ -56,16 +78,23 @@ export default function SystemPulseCalendar({ pulse }: { pulse: SystemPulse }) {
     })
 
     const totalCols = cells.length > 0 ? cells[cells.length - 1].col + 1 : 0
-    return { columns: cells, monthHeaders: months, numCols: totalCols }
-  }, [pulse.days])
+    const wCov = Array.from({ length: totalCols }, (_, col) => {
+      const wb = weekBuckets.get(col)
+      if (!wb || wb.days === 0) return { col, mean: 0, era: wb?.era ?? ('inferred' as const) }
+      return { col, mean: wb.sum / wb.days, era: wb.era }
+    })
+
+    return { columns: cells, monthHeaders: months, numCols: totalCols, weeklyCov: wCov }
+  }, [pulse.days, covByDay])
 
   const maxVal = metric === 'all' ? Math.max(1, pulse.maxTotal) : Math.max(1, pulse.maxSevere)
+  const legendValues = [...new Set([0, Math.round(maxVal * 0.25), Math.round(maxVal * 0.55), maxVal])]
 
   const cellColor = (v: number) => {
     if (v <= 0) return 'var(--paper-raised)'
     // Square-root scale keeps normal days distinct from extreme national shockwaves.
     const t = Math.sqrt(v / maxVal)
-    const base = metric === 'all' ? 'var(--chart)' : 'var(--cat-danger)'
+    const base = metric === 'all' ? 'var(--chart)' : 'var(--viz-up)'
     const pct = Math.round(18 + t * 80)
     return `color-mix(in oklab, ${base} ${pct}%, var(--surface))`
   }
@@ -73,10 +102,15 @@ export default function SystemPulseCalendar({ pulse }: { pulse: SystemPulse }) {
   const CELL = 13
   const GAP = 3
   const STEP = CELL + GAP
-  const LEFT = 32
+  const LEFT = 34
   const TOP = 20
+  const GRID_H = 7 * STEP
+  const COV_TOP = TOP + GRID_H + 14
+  const COV_H = 22
   const svgW = LEFT + Math.max(1, numCols) * STEP + 4
-  const svgH = TOP + 7 * STEP + 4
+  const svgH = coverage.length > 0 ? COV_TOP + COV_H + 16 : TOP + GRID_H + 4
+
+  const hoveredCov = hovered ? covByDay.get(hovered.day) : undefined
 
   return (
     <div className="space-y-4">
@@ -88,11 +122,17 @@ export default function SystemPulseCalendar({ pulse }: { pulse: SystemPulse }) {
                 <strong className="font-semibold">{shortDay(hovered.day)}</strong>
                 <span aria-hidden="true" className="text-ink-muted">·</span>
                 <span>{fmt(hovered.total)} new</span>
-                <span className="text-ink-muted">({fmt(hovered.severe)} closure/danger)</span>
+                <span className="text-ink-muted">({fmt(hovered.severe)} severe)</span>
                 <span aria-hidden="true" className="text-ink-muted">·</span>
                 <span>
                   {fmt(hovered.parks)} {hovered.parks === 1 ? 'park' : 'parks'}
                 </span>
+                {hoveredCov && (hoveredCov.era === 'github' || hoveredCov.era === 'era2') && (
+                  <>
+                    <span aria-hidden="true" className="text-ink-muted">·</span>
+                    <span className="text-ink-muted">{hoveredCov.ok} polls</span>
+                  </>
+                )}
               </span>
             ) : (
               <span className="text-ink-muted">
@@ -130,7 +170,7 @@ export default function SystemPulseCalendar({ pulse }: { pulse: SystemPulse }) {
             viewBox={`0 0 ${svgW} ${svgH}`}
             className="block h-auto w-full min-w-[680px]"
             role="img"
-            aria-label={`Daily alert activity calendar from ${shortDay(pulse.startDay)} to ${shortDay(pulse.endDay)}.`}
+            aria-label={`Daily alert activity calendar from ${shortDay(pulse.startDay)} to ${shortDay(pulse.endDay)}, paired with weekly polling frequency.`}
             onMouseLeave={() => setHovered(null)}
           >
             {monthHeaders.map((m) => (
@@ -149,6 +189,13 @@ export default function SystemPulseCalendar({ pulse }: { pulse: SystemPulse }) {
               const isShock = shockSet.has(cell.day)
               const x = LEFT + col * STEP
               const y = TOP + row * STEP
+              const c = covByDay.get(cell.day)
+              const pollNote =
+                c && (c.era === 'github' || c.era === 'era2')
+                  ? ` · ${c.ok} polls`
+                  : c?.era === 'inferred'
+                    ? ' · polling unlogged'
+                    : ''
               return (
                 <rect
                   key={cell.day}
@@ -166,34 +213,80 @@ export default function SystemPulseCalendar({ pulse }: { pulse: SystemPulse }) {
                   }}
                 >
                   <title>
-                    {shortDay(cell.day)}: {cell.total} alerts ({cell.severe} closure/danger) across {cell.parks} parks
+                    {shortDay(cell.day)}: {cell.total} alerts ({cell.severe} closure/danger) across {cell.parks} parks{pollNote}
                   </title>
                 </rect>
               )
             })}
+
+            {/* Aligned weekly polling-density honesty track */}
+            {coverage.length > 0 && (
+              <g>
+                <text x={0} y={COV_TOP + COV_H - 4} fontSize={9.5} fill="var(--ink-muted)">
+                  Polls
+                </text>
+                <line x1={LEFT} x2={svgW - 4} y1={COV_TOP + COV_H} y2={COV_TOP + COV_H} stroke="var(--rule)" strokeWidth={1} />
+                {weeklyCov.map((w) => {
+                  const x = LEFT + w.col * STEP
+                  if (w.mean <= 0) {
+                    return (
+                      <rect
+                        key={w.col}
+                        x={x}
+                        y={COV_TOP + COV_H - 3}
+                        width={CELL}
+                        height={3}
+                        fill="var(--rule)"
+                        fillOpacity={0.65}
+                      >
+                        <title>Unlogged polling week ({w.era})</title>
+                      </rect>
+                    )
+                  }
+                  const h = (w.mean / maxPolls) * COV_H
+                  return (
+                    <rect
+                      key={w.col}
+                      x={x}
+                      y={COV_TOP + COV_H - h}
+                      width={CELL}
+                      height={h}
+                      fill="var(--viz-neutral)"
+                      fillOpacity={0.55}
+                    >
+                      <title>~{Math.round(w.mean)} polls/day</title>
+                    </rect>
+                  )
+                })}
+                <text x={LEFT} y={COV_TOP + COV_H + 12} fontSize={9} fill="var(--ink-muted)">
+                  Mean polls/day per week (gray bar = unlogged period) · √-scaled alert color
+                </text>
+              </g>
+            )}
           </svg>
         </div>
 
+        {/* Explicit numeric swatch legend */}
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[0.7rem] text-ink-muted">
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block h-2.5 w-2.5 border border-band-accent bg-surface" aria-hidden="true" />
             multi-park spike
           </span>
-          <span className="inline-flex items-center gap-1">
-            <span>Less</span>
-            {[0, 0.25, 0.55, 1].map((f) => (
-              <span
-                key={f}
-                className="inline-block h-2.5 w-2.5"
-                style={{ background: f === 0 ? 'var(--paper-raised)' : cellColor(f * maxVal) }}
-              />
+          <span className="inline-flex flex-wrap items-center gap-2">
+            {legendValues.map((v) => (
+              <span key={v} className="inline-flex items-center gap-1">
+                <span
+                  className="inline-block h-2.5 w-2.5 border border-rule/50"
+                  style={{ background: v === 0 ? 'var(--paper-raised)' : cellColor(v) }}
+                />
+                <span className="tabular">{v}</span>
+              </span>
             ))}
-            <span>More</span>
+            <span>{metric === 'all' ? 'alerts/day' : 'severe/day'}</span>
           </span>
         </div>
       </div>
 
-      {/* Auto-detected multi-park shockwave days */}
       {pulse.shockwaves.length > 0 && (
         <div>
           <p className="mb-2 font-mono text-xs uppercase tracking-wide text-ink-muted">

@@ -16,8 +16,9 @@ const LABEL: Record<MainCategory, string> = {
 }
 
 /**
- * 4×4 Origin -> Destination category transition matrix showing escalations
- * (upper-right) vs downgrades (lower-left), with direct #vN diff links.
+ * 4×4 Origin -> Destination category transition matrix using a colorblind-safe
+ * diverging palette (vermilion escalations vs steel-blue downgrades), with a
+ * Counts / Row % toggle and direct #vN diff links.
  */
 export default function CategoryTransitionMatrix({
   transitions,
@@ -25,11 +26,11 @@ export default function CategoryTransitionMatrix({
   transitions: CategoryTransitionSummary
 }) {
   const { order, counts, examples, escalations, downgrades, totalTransitions } = transitions
+  const [mode, setMode] = useState<'count' | 'rowPct'>('count')
 
   const defaultKey = useMemo(() => {
     let bestKey: string | null = null
     let bestCount = 0
-    // Prefer the highest-volume escalation first, else highest non-zero cell.
     for (let i = 0; i < order.length; i++) {
       for (let j = i + 1; j < order.length; j++) {
         if (counts[i][j] > bestCount) {
@@ -52,6 +53,11 @@ export default function CategoryTransitionMatrix({
 
   const [selectedKey, setSelectedKey] = useState<string | null>(defaultKey)
 
+  const rowTotals = useMemo(
+    () => counts.map((row, i) => row.reduce((sum, v, j) => (i === j ? sum : sum + v), 0)),
+    [counts]
+  )
+
   const maxCell = useMemo(
     () => Math.max(1, ...counts.flatMap((row, i) => row.filter((_, j) => i !== j))),
     [counts]
@@ -65,26 +71,58 @@ export default function CategoryTransitionMatrix({
     )
   }
 
+  const escPct = Math.round((escalations / totalTransitions) * 100)
+  const downPct = 100 - escPct
+
   const activeExamples = selectedKey ? examples[selectedKey] ?? [] : []
   const [selFrom, selTo] = selectedKey ? (selectedKey.split('->') as [MainCategory, MainCategory]) : [null, null]
 
   return (
-    <div className="grid gap-5 border border-rule bg-surface p-4 sm:p-5 lg:grid-cols-[1fr_1.25fr] lg:items-start">
+    <div className="grid gap-5 border border-rule bg-surface p-4 sm:p-5 lg:grid-cols-[1.05fr_1.2fr] lg:items-start">
       <div>
-        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2 font-mono text-xs text-ink-muted tabular">
-          <span>
-            <strong className="font-semibold text-[var(--cat-danger)]">{fmt(escalations)}</strong> escalations ·{' '}
-            <strong className="font-semibold text-ink">{fmt(downgrades)}</strong> downgrades
-          </span>
-          <span>From ↓ / To →</span>
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="font-mono text-xs text-ink-muted tabular">
+            <strong className="font-semibold text-[var(--viz-up)]">{fmt(escalations)}</strong> up ({escPct}%) ·{' '}
+            <strong className="font-semibold text-[var(--viz-down)]">{fmt(downgrades)}</strong> down ({downPct}%)
+          </div>
+          <div role="group" aria-label="Matrix value display" className="inline-flex border border-rule bg-paper text-[0.72rem]">
+            <button
+              type="button"
+              aria-pressed={mode === 'count'}
+              onClick={() => setMode('count')}
+              className={`cursor-pointer px-2 py-0.5 font-medium transition-colors ${
+                mode === 'count' ? 'bg-band text-band-ink' : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              Counts
+            </button>
+            <button
+              type="button"
+              aria-pressed={mode === 'rowPct'}
+              onClick={() => setMode('rowPct')}
+              className={`cursor-pointer border-l border-rule px-2 py-0.5 font-medium transition-colors ${
+                mode === 'rowPct' ? 'bg-band text-band-ink' : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              Row %
+            </button>
+          </div>
+        </div>
+
+        {/* Compact directional balance bar */}
+        <div className="mb-3 flex h-1.5 w-full overflow-hidden bg-paper-raised" aria-hidden="true">
+          <span className="h-full" style={{ width: `${escPct}%`, background: 'var(--viz-up)' }} />
+          <span className="h-full" style={{ width: `${downPct}%`, background: 'var(--viz-down)' }} />
         </div>
 
         <table className="w-full border-collapse text-center font-mono text-xs tabular">
           <thead>
             <tr>
-              <th scope="col" className="py-1.5 pr-2 text-left font-normal text-ink-muted" />
+              <th scope="col" className="py-1.5 pr-2 text-left text-[0.68rem] font-normal text-ink-muted">
+                From ↓ / To →
+              </th>
               {order.map((col) => (
-                <th key={col} scope="col" className="w-[21%] py-1.5 font-medium text-ink-muted">
+                <th key={col} scope="col" className="w-[19%] py-1.5 font-medium text-ink-muted">
                   <span className="inline-flex items-center gap-1">
                     <span className="h-2 w-2 shrink-0" style={{ background: `var(--cat-${col})` }} aria-hidden="true" />
                     {LABEL[col]}
@@ -94,66 +132,78 @@ export default function CategoryTransitionMatrix({
             </tr>
           </thead>
           <tbody>
-            {order.map((rowCat, i) => (
-              <tr key={rowCat}>
-                <th scope="row" className="whitespace-nowrap py-2 pr-2 text-left font-medium text-ink-muted">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2 w-2 shrink-0" style={{ background: `var(--cat-${rowCat})` }} aria-hidden="true" />
-                    {LABEL[rowCat]}
-                  </span>
-                </th>
-                {order.map((colCat, j) => {
-                  const v = counts[i][j]
-                  const key = `${rowCat}->${colCat}`
-                  const isSel = selectedKey === key
-                  if (i === j) {
+            {order.map((rowCat, i) => {
+              const rTotal = rowTotals[i]
+              return (
+                <tr key={rowCat}>
+                  <th scope="row" className="whitespace-nowrap py-2 pr-2 text-left font-medium text-ink-muted">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2 w-2 shrink-0" style={{ background: `var(--cat-${rowCat})` }} aria-hidden="true" />
+                      {LABEL[rowCat]}
+                    </span>
+                  </th>
+                  {order.map((colCat, j) => {
+                    const v = counts[i][j]
+                    const key = `${rowCat}->${colCat}`
+                    const isSel = selectedKey === key
+                    if (i === j) {
+                      return (
+                        <td key={colCat} className="border border-rule/60 bg-paper/60 py-2.5 text-ink-muted/45">
+                          —
+                        </td>
+                      )
+                    }
+                    const isEsc = j > i
+                    const share = mode === 'count' ? v / maxCell : rTotal > 0 ? v / rTotal : 0
+                    const baseColor = isEsc ? 'var(--viz-up)' : 'var(--viz-down)'
+                    const inkStrong = isEsc ? 'var(--viz-up-ink)' : 'var(--viz-down-ink)'
+                    const bg =
+                      v > 0
+                        ? `color-mix(in oklab, ${baseColor} ${Math.round(14 + share * 76)}%, var(--surface))`
+                        : 'var(--surface)'
+                    const color = v > 0 && share > 0.52 ? inkStrong : v > 0 ? 'var(--ink)' : 'var(--ink-muted)'
+                    const displayVal = mode === 'count' ? fmt(v) : rTotal > 0 ? `${Math.round((v / rTotal) * 100)}%` : '0%'
                     return (
-                      <td key={colCat} className="border border-rule/60 bg-paper/60 py-2.5 text-ink-muted/50">
-                        —
+                      <td
+                        key={colCat}
+                        className="border border-rule/60 p-0"
+                        style={{ background: bg, color }}
+                      >
+                        {v > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedKey(key)}
+                            className={`block w-full cursor-pointer py-2.5 font-semibold text-inherit ${
+                              isSel ? 'outline outline-2 -outline-offset-2 outline-rule-strong' : 'hover:outline hover:outline-2 hover:-outline-offset-2 hover:outline-band-accent'
+                            }`}
+                            aria-label={`${LABEL[rowCat]} to ${LABEL[colCat]}: ${v} (${rTotal > 0 ? Math.round((v / rTotal) * 100) : 0}% of ${LABEL[rowCat]} changes)`}
+                          >
+                            {displayVal}
+                          </button>
+                        ) : (
+                          <span className="block py-2.5 opacity-35">{mode === 'count' ? '0' : '0%'}</span>
+                        )}
                       </td>
                     )
-                  }
-                  const isEsc = j > i
-                  const share = v / maxCell
-                  const bg =
-                    v > 0
-                      ? `color-mix(in oklab, ${isEsc ? 'var(--cat-danger)' : 'var(--chart)'} ${Math.round(16 + share * 68)}%, var(--surface))`
-                      : 'var(--surface)'
-                  const color =
-                    v > 0 && share > 0.55
-                      ? isEsc
-                        ? '#ffffff'
-                        : 'var(--chart-ink)'
-                      : v > 0
-                        ? 'var(--ink)'
-                        : 'var(--ink-muted)'
-                  return (
-                    <td
-                      key={colCat}
-                      className="border border-rule/60 p-0"
-                      style={{ background: bg, color }}
-                    >
-                      {v > 0 ? (
-                        <button
-                          type="button"
-                          onClick={() => setSelectedKey(key)}
-                          className={`block w-full cursor-pointer py-2.5 font-semibold text-inherit ${
-                            isSel ? 'outline outline-2 -outline-offset-2 outline-rule-strong' : 'hover:outline hover:outline-2 hover:-outline-offset-2 hover:outline-band-accent'
-                          }`}
-                          aria-label={`${LABEL[rowCat]} to ${LABEL[colCat]}: ${v}`}
-                        >
-                          {fmt(v)}
-                        </button>
-                      ) : (
-                        <span className="block py-2.5 opacity-35">0</span>
-                      )}
-                    </td>
-                  )
-                })}
-              </tr>
-            ))}
+                  })}
+                </tr>
+              )
+            })}
           </tbody>
         </table>
+
+        <p className="mt-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[0.68rem] text-ink-muted">
+          <span className="inline-flex items-center gap-3">
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2 w-2" style={{ background: 'var(--viz-up)' }} aria-hidden="true" />
+              Escalation (upper right)
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2 w-2" style={{ background: 'var(--viz-down)' }} aria-hidden="true" />
+              Downgrade (lower left)
+            </span>
+          </span>
+        </p>
       </div>
 
       {/* Selected transition examples */}
@@ -164,7 +214,10 @@ export default function CategoryTransitionMatrix({
               <p className="font-mono text-xs font-semibold text-ink">
                 {LABEL[selFrom]} → {LABEL[selTo]}
               </p>
-              <span className="font-mono text-[0.7rem] text-ink-muted">
+              <span
+                className="font-mono text-[0.7rem] font-medium"
+                style={{ color: order.indexOf(selTo) > order.indexOf(selFrom) ? 'var(--viz-up)' : 'var(--viz-down)' }}
+              >
                 {order.indexOf(selTo) > order.indexOf(selFrom) ? 'Escalation' : 'Downgrade'}
               </span>
             </div>

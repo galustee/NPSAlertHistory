@@ -35,6 +35,7 @@ import {
   type CategoryTransitionSummary,
   type HazardGeography,
 } from '@/lib/analytics'
+import { extractVolatileAlerts, type VolatileAlertItem } from '@/lib/data-science'
 
 const REVALIDATE_SECONDS = 300
 
@@ -51,6 +52,7 @@ export interface AlertSummary {
   isActive: boolean
   firstSeenAt: string
   latestSeenAt: string
+  removedAt?: string | null
   versionCount: number
   /** NPS date of the earliest recorded version (YYYY-MM-DD), if NPS gave one. */
   firstNpsDate: string | null
@@ -91,6 +93,8 @@ export interface SiteIndex {
   hazardGeo: HazardGeography
   /** Version-to-version category escalations and downgrades across the archive. */
   transitions: CategoryTransitionSummary
+  /** Top most-edited alerts with lightweight version ticks for Trends seismograph gallery. */
+  volatileAlerts: VolatileAlertItem[]
 }
 
 /** One pass over every row: per-park and per-alert summaries for the directory and home page. */
@@ -124,6 +128,7 @@ export const getSiteIndex = cached(async (): Promise<SiteIndex> => {
       isActive: r.isActive,
       firstSeenAt: r.firstSeenAt,
       latestSeenAt: r.current.seenAt,
+      removedAt: r.removedAt,
       versionCount: r.versions.length,
       firstNpsDate: firstNpsDay(r),
       editSeenAt: r.versions.slice(0, -1).map((v) => v.seenAt).reverse(),
@@ -153,6 +158,7 @@ export const getSiteIndex = cached(async (): Promise<SiteIndex> => {
   const hazards = hazardCalendar(records, months)
   const hazardGeo = computeHazardGeography(records, parkLookupById, months)
   const transitions = computeCategoryTransitions(records, parkLookupById)
+  const volatileAlerts = extractVolatileAlerts(records, parkLookupById, 8)
 
   // Collapse locale-prefixed park rows (e.g. "es-es/cham") into their canonical code.
   const canonicalParks = new Map<string, ParkRow>()
@@ -169,6 +175,7 @@ export const getSiteIndex = cached(async (): Promise<SiteIndex> => {
     hazards,
     hazardGeo,
     transitions,
+    volatileAlerts,
     parks: [...canonicalParks.values()]
       .map((p) => {
         const stat = perCode.get(p.park_code)

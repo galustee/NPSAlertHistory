@@ -1,9 +1,18 @@
 import { getSiteIndex } from '@/lib/queries'
 import { alertAgeDistribution, mostEditedGroups, staleness } from '@/lib/insights'
 import { computeParkBehavior, computeSystemPulse } from '@/lib/analytics'
+import { dailyCoverageSeries, summarizeMonthlyCoverage } from '@/lib/coverage'
+import {
+  computeActiveAgePoints,
+  computeActiveStockSeries,
+  computeLatSeasonalityFromHazardGeo,
+  computeSurvivalCurves,
+} from '@/lib/data-science'
 import { NON_GEOGRAPHIC_PARK_CODES } from '@/lib/paths'
 import { getParkGeo } from '@/lib/park-locations'
 import { projectPark } from '@/lib/park-map'
+import { dayKey } from '@/lib/time'
+import { RECORD_START_DAY } from '@/lib/timeline'
 
 export interface MappedHazardPark {
   code: string
@@ -30,7 +39,7 @@ export interface MappedHazardAtlas {
 
 export async function getTrendsData(now: string) {
   const [index, geo] = await Promise.all([getSiteIndex(), getParkGeo()])
-  const { alerts, parks, hazardGeo, transitions } = index
+  const { alerts, parks, hazardGeo, transitions, volatileAlerts } = index
 
   const hazardAtlas: MappedHazardAtlas = {
     months: hazardGeo.months,
@@ -57,11 +66,32 @@ export async function getTrendsData(now: string) {
     })),
   }
 
+  const latByCode = new Map<string, number>()
+  for (const [code, loc] of geo) {
+    if (!NON_GEOGRAPHIC_PARK_CODES.has(code) && Number.isFinite(loc.lat)) {
+      latByCode.set(code, loc.lat)
+    }
+  }
+  const allGeoParkCodes = parks
+    .filter((p) => !NON_GEOGRAPHIC_PARK_CODES.has(p.code))
+    .map((p) => p.code)
+
+  const endDay = dayKey(now)
+  const coverage = dailyCoverageSeries(RECORD_START_DAY, endDay)
+  const monthlyCoverage = summarizeMonthlyCoverage(coverage)
+
   return {
     hazardAtlas,
+    latSeasonality: computeLatSeasonalityFromHazardGeo(hazardGeo, allGeoParkCodes, latByCode),
+    stock: computeActiveStockSeries(alerts, now),
+    survival: computeSurvivalCurves(alerts, now),
+    ageSummary: computeActiveAgePoints(alerts, now),
+    coverage,
+    monthlyCoverage,
     pulse: computeSystemPulse(alerts, now),
     behavior: computeParkBehavior(alerts, parks, now, NON_GEOGRAPHIC_PARK_CODES),
     transitions,
+    volatileAlerts,
     edited: mostEditedGroups(alerts, 12),
     stale: staleness(alerts, now),
     ageBuckets: alertAgeDistribution(alerts, now),

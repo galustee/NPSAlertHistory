@@ -217,9 +217,23 @@ export default function HistoricalParkMap({
   const midAtlanticCount = useMemo(() => plotted.filter((p) => inMidAtlantic(p.x, p.y)).length, [plotted])
   const isZoomed = zoomMidAtlantic && midAtlanticCount > 0
 
-  // Keep marker sizing stable across months during playback by normalizing to the window max when scrubbing.
-  const max = useMemo(() => Math.max(1, ...plotted.map((p) => p.displayCount)), [plotted])
-  const radius = (v: number) => Math.max(3.2, Math.sqrt(v / max) * MAX_R)
+  // Keep marker sizing genuinely stable across all months during playback by using the global monthly max when scrubbing.
+  const globalMonthMax = useMemo(() => {
+    let best = 1
+    for (const p of parks) {
+      for (let i = 0; i < months.length; i++) {
+        const v = countFromQuad(p.byMonth[i] ?? [0, 0, 0, 0], category)
+        if (v > best) best = v
+      }
+    }
+    return best
+  }, [parks, months.length, category])
+
+  const max = useMemo(
+    () => (monthIdx !== null ? globalMonthMax : Math.max(1, ...plotted.map((p) => p.displayCount))),
+    [monthIdx, globalMonthMax, plotted]
+  )
+  const radius = (v: number) => (v <= 0 ? 0 : Math.max(2.2, Math.sqrt(v / max) * MAX_R))
 
   const ordered = useMemo(
     () => [...plotted].sort((a, b) => b.displayCount - a.displayCount),
@@ -448,7 +462,7 @@ export default function HistoricalParkMap({
               >
                 {months.map((m, i) => {
                   const v = monthlyTotals[i] ?? 0
-                  const hPct = v > 0 ? Math.max(14, Math.round((v / maxMonthlyTotal) * 100)) : 6
+                  const hPct = v > 0 ? (v / maxMonthlyTotal) * 100 : 0
                   const isSel = monthIdx === i
                   return (
                     <button
@@ -459,16 +473,20 @@ export default function HistoricalParkMap({
                       aria-pressed={isSel}
                       className="group flex h-full cursor-pointer flex-col items-center justify-end"
                     >
-                      <span
-                        style={{ height: `${hPct}%` }}
-                        className={`block w-full transition-colors ${
-                          isSel
-                            ? 'bg-band-accent'
-                            : monthIdx !== null
-                              ? 'bg-chart/35 group-hover:bg-chart/75'
-                              : 'bg-chart/75 group-hover:bg-band-accent'
-                        }`}
-                      />
+                      {v > 0 ? (
+                        <span
+                          style={{ height: `${hPct}%`, minHeight: '2px' }}
+                          className={`block w-full transition-colors ${
+                            isSel
+                              ? 'bg-band-accent'
+                              : monthIdx !== null
+                                ? 'bg-chart/35 group-hover:bg-chart/75'
+                                : 'bg-chart/75 group-hover:bg-band-accent'
+                          }`}
+                        />
+                      ) : (
+                        <span className="block h-0 w-full" aria-hidden="true" />
+                      )}
                     </button>
                   )
                 })}
@@ -565,6 +583,9 @@ export default function HistoricalParkMap({
               {NAMES[k]}
             </span>
           ))}
+          {category === 'all' && (
+            <span className="font-mono text-[0.68rem] text-ink-muted/85">(most severe shown)</span>
+          )}
         </div>
         <span className="flex items-end gap-2 font-mono text-[0.7rem]">
           {sizes.map((v) => {

@@ -110,44 +110,39 @@ export default function HomeDashboard({
   const sliceLabel =
     monthIdx !== null && months[monthIdx] ? `${monthShort(months[monthIdx])} ${months[monthIdx].slice(0, 4)}` : WINDOW_TAG[windowKey]
 
+  const totalKpi = CATEGORY_ORDER.reduce((s, k) => s + kpiCounts[k], 0)
+
   return (
     <div>
-      {/* Interactive Category Filter KPI Strip (synced to selected map window) */}
+      {/* Compact inline category filter strip (synced to selected map window) */}
       <ul
         aria-label={`Alerts by category (${sliceLabel}) — select to filter map and live dispatch`}
-        className="grid grid-cols-2 border-l border-t border-rule bg-surface sm:grid-cols-4"
+        className="grid grid-cols-2 border border-rule bg-surface sm:grid-cols-4 sm:divide-x sm:divide-rule"
       >
-        {CATEGORY_ORDER.map((key) => {
+        {CATEGORY_ORDER.map((key, idx) => {
           const isActive = selectedCategory === key
           const isDimmed = selectedCategory !== 'all' && !isActive
+          const share = totalKpi > 0 ? Math.round((kpiCounts[key] / totalKpi) * 100) : 0
           return (
-            <li key={key} className="border-b border-r border-rule">
+            <li
+              key={key}
+              className={`${idx % 2 === 1 ? 'border-l border-rule sm:border-l-0' : ''} ${idx >= 2 ? 'border-t border-rule sm:border-t-0' : ''}`}
+            >
               <button
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => setSelectedCategory((prev) => (prev === key ? 'all' : key))}
-                className={`group relative flex w-full cursor-pointer flex-col justify-between gap-1 px-4 pb-3.5 pt-4 text-left transition-colors ${
-                  isActive ? 'bg-paper-raised/80' : 'hover:bg-paper-raised/45'
-                } ${isDimmed ? 'opacity-65 hover:opacity-100' : ''}`}
+                className={`group flex w-full cursor-pointer items-center justify-between gap-2 px-3.5 py-2.5 text-left transition-colors ${
+                  isActive ? 'bg-paper-raised/85 shadow-[inset_0_-2px_0_var(--rule-strong)]' : 'hover:bg-paper-raised/45'
+                } ${isDimmed ? 'opacity-55 hover:opacity-100' : ''}`}
               >
-                <span
-                  aria-hidden="true"
-                  className={`absolute inset-x-0 top-0 transition-all ${isActive ? 'h-1.5' : 'h-1'}`}
-                  style={{ background: `var(--cat-${key})` }}
-                />
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="font-mono text-2xl font-semibold leading-none tracking-tight tabular sm:text-3xl">
-                    {fmt(kpiCounts[key])}
-                  </span>
-                  {isActive && (
-                    <span className="font-mono text-[0.65rem] font-medium uppercase tracking-wide text-ink-muted">
-                      Active
-                    </span>
-                  )}
-                </div>
-                <span className="mt-1 flex items-center gap-1.5 text-xs text-ink-muted group-hover:text-ink sm:text-sm">
-                  <span aria-hidden="true" className="h-2 w-2 shrink-0" style={{ background: `var(--cat-${key})` }} />
-                  <span className="truncate font-medium">{SHORT[key]}</span>
+                <span className="flex min-w-0 items-center gap-2">
+                  <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0" style={{ background: `var(--cat-${key})` }} />
+                  <span className="truncate text-xs font-medium text-ink sm:text-[0.84rem]">{SHORT[key]}</span>
+                </span>
+                <span className="shrink-0 font-mono text-sm font-semibold tabular text-ink">
+                  {fmt(kpiCounts[key])}
+                  <span className="ml-1.5 text-[0.7rem] font-normal text-ink-muted">{share}%</span>
                 </span>
               </button>
             </li>

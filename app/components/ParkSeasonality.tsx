@@ -51,12 +51,12 @@ export default function ParkSeasonality({
         {hasMonthly ? (
           <>
             <div
-              className="grid h-20 items-end gap-1.5 border-b border-rule pb-1"
+              className="grid h-20 items-end gap-1.5 border-b border-rule-strong pb-0"
               style={{ gridTemplateColumns: `repeat(${dossier.months.length}, minmax(0, 1fr))` }}
             >
               {dossier.months.map((m) => {
-                const totalPct = m.total > 0 ? Math.max(12, Math.round((m.total / maxMonth) * 100)) : 0
-                const severePct = m.total > 0 ? Math.round((m.severe / m.total) * 100) : 0
+                const totalPct = m.total > 0 ? (m.total / maxMonth) * 100 : 0
+                const severePct = m.total > 0 ? (m.severe / m.total) * 100 : 0
                 const label = `${monthShort(m.month)}: ${m.total} (${m.severe} closure/danger)`
                 return m.total > 0 ? (
                   <Link
@@ -68,21 +68,21 @@ export default function ParkSeasonality({
                   >
                     <span
                       className="flex w-full flex-col justify-end overflow-hidden transition-opacity group-hover:opacity-80"
-                      style={{ height: `${totalPct}%` }}
+                      style={{ height: `${totalPct}%`, minHeight: '2px' }}
                     >
                       {m.severe > 0 && (
                         <span
                           className="block w-full bg-[var(--cat-danger)]"
-                          style={{ height: `${Math.max(18, severePct)}%` }}
+                          style={{ height: `${severePct}%`, minHeight: '1.5px' }}
                         />
                       )}
                       {m.total - m.severe > 0 && (
-                        <span className="block flex-1 w-full bg-chart" />
+                        <span className="block w-full flex-1 bg-chart" />
                       )}
                     </span>
                   </Link>
                 ) : (
-                  <span key={m.month} className="block h-px w-full bg-rule/50" />
+                  <span key={m.month} className="block h-0 w-full" aria-hidden="true" />
                 )
               })}
             </div>
