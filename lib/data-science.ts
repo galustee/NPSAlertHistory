@@ -888,3 +888,145 @@ export function segmentSpanByCategory(versions: AlertVersion[], span: Span): Tim
   }
   return segments
 }
+
+// ---------------------------------------------------------------------------
+// 9. Honest Daily New-Alerts Flow (Replaces Fake Era-1 Live Stock)
+// ---------------------------------------------------------------------------
+
+export interface PostedDay {
+  day: string
+  closure: number
+  danger: number
+  caution: number
+  info: number
+  total: number
+}
+
+export interface PostedSeries {
+  startDay: string
+  endDay: string
+  days: PostedDay[]
+  totalPosted: number
+  preRecordCount: number
+  exactRemovedCount: number
+  parksHit: number
+  byCategory: Record<MainCategory, number>
+}
+
+/**
+ * Counts distinct new alerts posted each day since RECORD_START_DAY, stacked
+ * by category. Unlike reconstructed Era-1 "active stock", this relies solely
+ * on observed posting dates and never guesses unknown Era-1 removal times.
+ */
+export function computePostedSeries(alerts: StockAlertInput[], now: string): PostedSeries {
+  const endDay = dayKey(now)
+  const startDay = RECORD_START_DAY <= endDay ? RECORD_START_DAY : endDay
+  const calendar = daysBetween(startDay, endDay)
+  const byDay = new Map<string, PostedDay>(
+    calendar.map((day) => [day, { day, closure: 0, danger: 0, caution: 0, info: 0, total: 0 }])
+  )
+  const byCategory: Record<MainCategory, number> = { closure: 0, danger: 0, caution: 0, info: 0 }
+  const parks = new Set<string>()
+  let totalPosted = 0
+  let preRecordCount = 0
+  let exactRemovedCount = 0
+
+  for (const a of alerts) {
+    if (!a.isActive && a.removedAt) exactRemovedCount++
+    const pDay = postedDay(a.firstSeenAt, a.firstNpsDate)
+    if (pDay < startDay) {
+      preRecordCount++
+      continue
+    }
+    const bucket = byDay.get(pDay)
+    if (!bucket) continue
+    const cat = categoryKey(a.category)
+    if (cat === 'other') continue
+    bucket[cat]++
+    bucket.total++
+    byCategory[cat]++
+    totalPosted++
+    parks.add(a.parkCode)
+  }
+
+  return {
+    startDay,
+    endDay,
+    days: calendar.map((d) => byDay.get(d)!),
+    totalPosted,
+    preRecordCount,
+    exactRemovedCount,
+    parksHit: parks.size,
+    byCategory,
+  }
+}
+
+/**
+ * Kaplan–Meier curves restricted strictly to alerts with observed lifespans:
+ * either still active now (right-censored) or removed with an exact Era-2
+ * `removedAt` timestamp. Unedited Era-1 alerts without removal timestamps are
+ * excluded rather than miscounted as lasting `<1d`.
+ */
+export function computeExactSurvivalCurves(alerts: StockAlertInput[], now: string): SurvivalSummary {
+  const nowMs = Date.parse(now)
+  const buckets: Record<MainCategory, Obs[]> = {
+    closure: [],
+    danger: [],
+    caution: [],
+    info: [],
+  }
+
+  let excludedLeftCensored = 0
+  let exactRemovedCount = 0
+  let unrecordedEndCount = 0
+  let stillActiveCount = 0
+  let maxDay = 1
+
+  for (const a of alerts) {
+    const cat = categoryKey(a.category)
+    if (cat === 'other') continue
+    if (postedBeforeRecord(a.firstSeenAt, a.firstNpsDate)) {
+      excludedLeftCensored++
+      continue
+    }
+    if (!a.isActive && !a.removedAt) {
+      unrecordedEndCount++
+      continue
+    }
+    const startMs = Date.parse(postedDay(a.firstSeenAt, a.firstNpsDate) + 'T12:00:00Z')
+    const endMs = a.isActive ? nowMs : Date.parse(a.removedAt!)
+    const event = !a.isActive
+    if (event) exactRemovedCount++
+    else stillActiveCount++
+    const days = Math.max(0.5, (endMs - startMs) / DAY_MS)
+    if (days > maxDay) maxDay = days
+    buckets[cat].push({ days, event, exactEnd: event })
+  }
+
+  const curves: CategorySurvivalCurve[] = (CATEGORY_ORDER as MainCategory[]).map((category) => {
+    const obs = buckets[category]
+    const { points, medianDays } = fitKaplanMeier(obs)
+    const events = obs.filter((o) => o.event).length
+    return {
+      category,
+      n: obs.length,
+      events,
+      rightCensored: obs.length - events,
+      exactRemoved: events,
+      unrecordedRemoved: 0,
+      medianDays,
+      points,
+    }
+  })
+
+  return {
+    curves,
+    totalObserved: curves.reduce((s, c) => s + c.n, 0),
+    excludedLeftCensored,
+    exactRemovedCount,
+    unrecordedEndCount,
+    stillActiveCount,
+    maxDay: Math.ceil(maxDay),
+  }
+}
+

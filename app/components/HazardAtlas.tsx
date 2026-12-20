@@ -296,7 +296,7 @@ export default function HazardAtlas({
             {/* Top affected parks */}
             <div className="border-t border-rule pt-3">
               <p className="mb-2 font-mono text-[0.7rem] uppercase tracking-wide text-ink-muted">
-                Most affected parks
+                Parks with the most alerts
               </p>
               {activeParks.length === 0 ? (
                 <p className="text-xs text-ink-muted">No alerts recorded in this slice.</p>
@@ -327,11 +327,11 @@ export default function HazardAtlas({
         </div>
       )}
 
-      {/* Circular-sorted Seasonal Hazard Matrix */}
+      {/* Peak-month-ordered Seasonal Hazard Matrix */}
       <div>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <span className="font-mono text-xs text-ink-muted">
-            Sorted by circular peak month{partialMonthNote ? ` · ${partialMonthNote}` : ''}
+            Ordered by typical peak month{partialMonthNote ? ` · ${partialMonthNote}` : ''}
           </span>
           <div role="group" aria-label="Heatmap color scale" className="inline-flex shrink-0 border border-rule bg-surface text-xs">
             {(

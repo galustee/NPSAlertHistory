@@ -10,13 +10,38 @@ import { formatInstantDay } from '@/lib/time'
 
 const fmt = (n: number) => n.toLocaleString('en-US')
 
-const W = 760
-const H = 260
-const PAD = { top: 20, right: 20, bottom: 38, left: 68 }
-const INNER_W = W - PAD.left - PAD.right
-const INNER_H = H - PAD.top - PAD.bottom
+type BucketKey = 'lt7' | 'd7_30' | 'd30_90' | 'd90_180' | 'gte180'
 
-const LANE_LABEL: Record<CategoryKey, string> = {
+const BUCKETS: { key: BucketKey; label: string; min: number; max: number; bg: string; ink: string }[] = [
+  { key: 'lt7', label: '< 1 wk', min: 0, max: 7, bg: 'var(--paper-raised)', ink: 'var(--ink)' },
+  {
+    key: 'd7_30',
+    label: '1–4 wk',
+    min: 7,
+    max: 30,
+    bg: 'color-mix(in oklab, var(--chart) 24%, var(--surface))',
+    ink: 'var(--ink)',
+  },
+  {
+    key: 'd30_90',
+    label: '1–3 mo',
+    min: 30,
+    max: 90,
+    bg: 'color-mix(in oklab, var(--chart) 48%, var(--surface))',
+    ink: 'var(--ink)',
+  },
+  {
+    key: 'd90_180',
+    label: '3–6 mo',
+    min: 90,
+    max: 180,
+    bg: 'color-mix(in oklab, var(--chart) 74%, var(--surface))',
+    ink: 'var(--chart-ink)',
+  },
+  { key: 'gte180', label: '6+ mo', min: 180, max: Infinity, bg: 'var(--chart)', ink: 'var(--chart-ink)' },
+]
+
+const CAT_LABEL: Record<CategoryKey, string> = {
   closure: 'Closure',
   danger: 'Danger',
   caution: 'Caution',
@@ -24,64 +49,60 @@ const LANE_LABEL: Record<CategoryKey, string> = {
   other: 'Other',
 }
 
-/** Deterministic pseudo-jitter from alert id so dots never dance on re-render. */
-function hashJitter(seed: string): number {
-  let h = 2166136261
-  for (let i = 0; i < seed.length; i++) {
-    h ^= seed.charCodeAt(i)
-    h = Math.imul(h, 16777619)
-  }
-  return ((h >>> 0) / 0xffffffff) * 2 - 1
+function bucketFor(days: number): BucketKey {
+  return BUCKETS.find((b) => days >= b.min && days < b.max)?.key ?? 'gte180'
 }
 
 /**
- * Active alert age dot-strip / beeswarm:
- * - Toggle between Days since posted (true age) vs Days since last edit (staleness).
- * - Visually isolates pre-Jan-2 left-censored alerts with a hollow ring.
- * - Replaces the flat stacked bar + red-green age ramp with honest position encoding.
+ * Clean horizontal age breakdown of currently active alerts by category.
+ * Replaces both the muddy 639-dot smear and the invalid Era-1 survival curve,
+ * showing instantly how many "live" alerts are actually months-old fixtures.
  */
-export default function ActiveAgeBeeswarm({ summary }: { summary: ActiveAgeSummary }) {
+export default function ActiveAgeBeeswarm({
+  summary,
+  exactRemovedCount = 0,
+}: {
+  summary: ActiveAgeSummary
+  exactRemovedCount?: number
+}) {
   const [metric, setMetric] = useState<'daysUnchanged' | 'daysLive'>('daysUnchanged')
-  const [hovered, setHovered] = useState<ActiveAgePoint | null>(null)
-  const [filterCat, setFilterCat] = useState<CategoryKey | 'all'>('all')
-
-  const lanes = useMemo(() => [...CATEGORY_ORDER], [])
-  const maxVal = Math.max(
-    30,
-    metric === 'daysLive' ? summary.maxDaysLive : summary.maxDaysUnchanged
+  const [selectedCat, setSelectedCat] = useState<CategoryKey | 'all'>('all')
+  const mainPoints = useMemo(
+    () => summary.points.filter((p) => p.category !== 'other'),
+    [summary.points]
   )
 
-  const xPos = (days: number) => PAD.left + (Math.min(days, maxVal) / maxVal) * INNER_W
-  const laneY = (cat: CategoryKey) => {
-    const idx = lanes.indexOf(cat)
-    const step = INNER_H / lanes.length
-    return PAD.top + (idx < 0 ? lanes.length - 1 : idx) * step + step / 2
+  const [selectedBucket, setSelectedBucket] = useState<BucketKey | null>(() => {
+    const initialPoints = summary.points.filter((p) => p.category !== 'other')
+    if (initialPoints.some((p) => bucketFor(p.daysUnchanged) === 'gte180')) return 'gte180'
+    for (let i = BUCKETS.length - 1; i >= 0; i--) {
+      if (initialPoints.some((p) => bucketFor(p.daysUnchanged) === BUCKETS[i].key)) return BUCKETS[i].key
+    }
+    return null
+  })
+
+  const countBuckets = (pts: ActiveAgePoint[]) => {
+    const counts: Record<BucketKey, number> = { lt7: 0, d7_30: 0, d30_90: 0, d90_180: 0, gte180: 0 }
+    for (const p of pts) counts[bucketFor(p[metric])]++
+    return counts
   }
 
-  const xTicks = useMemo(() => {
-    const base = [0, 30, 90, 180, 270, 365]
-    return [...new Set([...base.filter((t) => t <= maxVal), maxVal])].sort((a, b) => a - b)
-  }, [maxVal])
-
-  const shownPoints = useMemo(
+  const allCounts = useMemo(() => countBuckets(mainPoints), [mainPoints, metric]) // eslint-disable-line react-hooks/exhaustive-deps
+  const rows = useMemo(
     () =>
-      summary.points.filter((p) =>
-        filterCat === 'all' ? p.category !== 'other' : p.category === filterCat
-      ),
-    [summary.points, filterCat]
+      CATEGORY_ORDER.map((cat) => {
+        const pts = mainPoints.filter((p) => p.category === cat)
+        return { cat, total: pts.length, counts: countBuckets(pts) }
+      }).filter((r) => r.total > 0),
+    [mainPoints, metric] // eslint-disable-line react-hooks/exhaustive-deps
   )
 
-  const oldestSample = useMemo(() => {
-    return [...shownPoints]
-      .sort((a, b) => b[metric] - a[metric])
-      .slice(0, 8)
-  }, [shownPoints, metric])
-
-  const medianVal = metric === 'daysLive' ? summary.medianDaysLive : summary.medianDaysUnchanged
-  const stale180Count = useMemo(
-    () => shownPoints.filter((p) => p[metric] >= 180).length,
-    [shownPoints, metric]
-  )
+  const filteredSamples = useMemo(() => {
+    return mainPoints
+      .filter((p) => (selectedCat === 'all' ? true : p.category === selectedCat))
+      .filter((p) => (selectedBucket === null ? true : bucketFor(p[metric]) === selectedBucket))
+      .sort((a, b) => b[metric] - a[metric] || a.title.localeCompare(b.title))
+  }, [mainPoints, selectedCat, selectedBucket, metric])
 
   if (summary.points.length === 0) {
     return (
@@ -91,209 +112,139 @@ export default function ActiveAgeBeeswarm({ summary }: { summary: ActiveAgeSumma
     )
   }
 
+  const totalMain = Math.max(1, mainPoints.length)
+  const oldestCount = allCounts.gte180
+  const oldestPct = Math.round((oldestCount / totalMain) * 100)
+  const bucketLabel = selectedBucket ? BUCKETS.find((b) => b.key === selectedBucket)?.label : null
+
   return (
     <div className="border border-rule bg-surface p-4 sm:p-5">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="min-h-5 font-mono text-xs tabular" aria-live="polite">
-          {hovered ? (
-            <span className="flex flex-wrap items-center gap-x-2 text-ink">
-              <strong className="font-sans font-semibold">{hovered.title}</strong>
-              <span className="text-ink-muted">{hovered.parkName}</span>
-              <span aria-hidden="true" className="text-ink-muted">·</span>
-              <span>{fmt(hovered[metric])}d</span>
-              {hovered.preRecord && <span className="text-ink-muted">(live pre-Jan-2)</span>}
-            </span>
-          ) : (
-            <span className="text-ink-muted">
-              {fmt(shownPoints.length)} active · median {fmt(medianVal)}d · {fmt(stale180Count)} at 180+d ·{' '}
-              {fmt(summary.preRecordCount)} pre-Jan-2
-            </span>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-ink">
+          <strong className="font-semibold tabular">{fmt(oldestCount)}</strong> of{' '}
+          <span className="tabular">{fmt(mainPoints.length)}</span> active alerts ({oldestPct}%){' '}
+          {metric === 'daysUnchanged' ? 'have gone 6+ months without an edit.' : 'were posted 6+ months ago.'}
+        </p>
+
+        <div role="group" aria-label="Age measure" className="inline-flex shrink-0 border border-rule bg-paper text-xs">
+          <button
+            type="button"
+            aria-pressed={metric === 'daysUnchanged'}
+            onClick={() => setMetric('daysUnchanged')}
+            className={`cursor-pointer px-2.5 py-1 font-medium transition-colors ${
+              metric === 'daysUnchanged' ? 'bg-band text-band-ink' : 'text-ink-muted hover:text-ink'
+            }`}
+          >
+            Since last edit
+          </button>
+          <button
+            type="button"
+            aria-pressed={metric === 'daysLive'}
+            onClick={() => setMetric('daysLive')}
+            className={`cursor-pointer border-l border-rule px-2.5 py-1 font-medium transition-colors ${
+              metric === 'daysLive' ? 'bg-band text-band-ink' : 'text-ink-muted hover:text-ink'
+            }`}
+          >
+            Since posted
+          </button>
+        </div>
+      </div>
+
+      {/* Category-by-age stacked horizontal bars */}
+      <div className="space-y-2">
+        <StackedRow
+          label="All active"
+          total={mainPoints.length}
+          counts={allCounts}
+          active={selectedCat === 'all'}
+          selectedBucket={selectedBucket}
+          isTotal
+          onSelectCat={() => setSelectedCat('all')}
+          onSelectBucket={(b) => setSelectedBucket((prev) => (prev === b ? null : b))}
+        />
+        <div className="border-t border-rule/70 pt-2 space-y-2">
+          {rows.map((r) => (
+            <StackedRow
+              key={r.cat}
+              label={CAT_LABEL[r.cat]}
+              dotColor={`var(--cat-${r.cat})`}
+              total={r.total}
+              counts={r.counts}
+              active={selectedCat === r.cat}
+              selectedBucket={selectedBucket}
+              onSelectCat={() => setSelectedCat((prev) => (prev === r.cat ? 'all' : r.cat))}
+              onSelectBucket={(b) => {
+                setSelectedCat(r.cat)
+                setSelectedBucket((prev) => (prev === b && selectedCat === r.cat ? null : b))
+              }}
+            />
+          ))}
+        </div>
+      </div>
+
+      {/* Color key (clickable age filter) */}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 font-mono text-[0.7rem] text-ink-muted">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter list by age">
+          {BUCKETS.map((b) => {
+            const isSel = selectedBucket === b.key
+            return (
+              <button
+                key={b.key}
+                type="button"
+                aria-pressed={isSel}
+                onClick={() => setSelectedBucket((prev) => (prev === b.key ? null : b.key))}
+                className={`inline-flex cursor-pointer items-center gap-1.5 border px-2 py-0.5 transition-colors ${
+                  isSel ? 'border-rule-strong bg-paper-raised text-ink' : 'border-rule bg-paper hover:text-ink'
+                }`}
+              >
+                <span className="h-2.5 w-2.5 border border-rule/60" style={{ background: b.bg }} aria-hidden="true" />
+                <span>{b.label}</span>
+                <span className="tabular opacity-75">{fmt(allCounts[b.key])}</span>
+              </button>
+            )
+          })}
+        </div>
+        {summary.preRecordCount > 0 && (
+          <span className="tabular">{fmt(summary.preRecordCount)} already live before Jan 2</span>
+        )}
+      </div>
+
+      {/* Inspectable alert examples */}
+      <div className="mt-4 border-t border-rule pt-3">
+        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+          <p className="font-mono text-[0.7rem] uppercase tracking-wide text-ink-muted">
+            {selectedCat === 'all' ? 'Active alerts' : `${CAT_LABEL[selectedCat]} alerts`}
+            {bucketLabel ? ` · ${bucketLabel}` : ''}
+            {` · showing ${Math.min(10, filteredSamples.length)} of ${fmt(filteredSamples.length)}`}
+          </p>
+          {(selectedCat !== 'all' || selectedBucket !== null) && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedCat('all')
+                setSelectedBucket(null)
+              }}
+              className="cursor-pointer font-mono text-[0.7rem] text-ink-muted underline hover:text-ink"
+            >
+              Show all
+            </button>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div role="group" aria-label="Age metric" className="inline-flex border border-rule bg-paper text-xs">
-            <button
-              type="button"
-              aria-pressed={metric === 'daysUnchanged'}
-              onClick={() => setMetric('daysUnchanged')}
-              className={`cursor-pointer px-2.5 py-1 font-medium transition-colors ${
-                metric === 'daysUnchanged' ? 'bg-band text-band-ink' : 'text-ink-muted hover:text-ink'
-              }`}
-            >
-              Since last edit
-            </button>
-            <button
-              type="button"
-              aria-pressed={metric === 'daysLive'}
-              onClick={() => setMetric('daysLive')}
-              className={`cursor-pointer border-l border-rule px-2.5 py-1 font-medium transition-colors ${
-                metric === 'daysLive' ? 'bg-band text-band-ink' : 'text-ink-muted hover:text-ink'
-              }`}
-            >
-              Since posted
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Category filter strip */}
-      <div role="group" aria-label="Filter age dots by category" className="mb-2 flex flex-wrap gap-1.5 text-[0.72rem]">
-        <button
-          type="button"
-          aria-pressed={filterCat === 'all'}
-          onClick={() => setFilterCat('all')}
-          className={`cursor-pointer border px-2 py-0.5 font-medium transition-colors ${
-            filterCat === 'all' ? 'border-band bg-band text-band-ink' : 'border-rule bg-paper text-ink-muted hover:text-ink'
-          }`}
-        >
-          All
-        </button>
-        {lanes.map((k) => (
-          <button
-            key={k}
-            type="button"
-            aria-pressed={filterCat === k}
-            onClick={() => setFilterCat((prev) => (prev === k ? 'all' : k))}
-            className={`inline-flex cursor-pointer items-center gap-1.5 border px-2 py-0.5 font-medium transition-colors ${
-              filterCat === k ? 'border-rule-strong bg-paper-raised text-ink' : 'border-rule bg-paper text-ink-muted hover:text-ink'
-            }`}
-          >
-            <span className="h-2 w-2 shrink-0" style={{ background: `var(--cat-${k})` }} aria-hidden="true" />
-            {LANE_LABEL[k]}
-          </button>
-        ))}
-      </div>
-
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        className="block h-auto w-full"
-        role="img"
-        aria-label={`Dot strip showing ${shownPoints.length} active alerts plotted by ${metric === 'daysLive' ? 'days since posted' : 'days since last edit'}, separated by category.`}
-        onMouseLeave={() => setHovered(null)}
-      >
-        {/* 180-day stale threshold line */}
-        {maxVal >= 180 && (
-          <g>
-            <rect
-              x={xPos(180)}
-              y={PAD.top}
-              width={Math.max(0, W - PAD.right - xPos(180))}
-              height={INNER_H}
-              fill="var(--paper-raised)"
-              fillOpacity={0.55}
-            />
-            <line
-              x1={xPos(180)}
-              x2={xPos(180)}
-              y1={PAD.top}
-              y2={H - PAD.bottom}
-              stroke="var(--ink-muted)"
-              strokeDasharray="3 3"
-              strokeWidth={1}
-            />
-            <text x={xPos(180) + 4} y={PAD.top + 10} fontSize={9} fill="var(--ink-muted)">
-              180+ d
-            </text>
-          </g>
-        )}
-
-        {/* Lane horizontal rules */}
-        {lanes.map((cat) => {
-          const cy = laneY(cat)
-          return (
-            <g key={cat}>
-              <line x1={PAD.left} x2={W - PAD.right} y1={cy} y2={cy} stroke="var(--rule)" strokeWidth={0.8} strokeOpacity={0.6} />
-              <text x={PAD.left - 8} y={cy + 3.5} textAnchor="end" fontSize={10.5} fill="var(--ink-muted)">
-                {LANE_LABEL[cat]}
-              </text>
-            </g>
-          )
-        })}
-
-        {/* Median line */}
-        <line
-          x1={xPos(medianVal)}
-          x2={xPos(medianVal)}
-          y1={PAD.top}
-          y2={H - PAD.bottom}
-          stroke="var(--rule-strong)"
-          strokeWidth={1}
-          strokeDasharray="2 3"
-          strokeOpacity={0.6}
-        />
-
-        {/* X ticks */}
-        {xTicks.map((t) => (
-          <g key={t}>
-            <line x1={xPos(t)} x2={xPos(t)} y1={H - PAD.bottom} y2={H - PAD.bottom + 4} stroke="var(--rule-strong)" strokeWidth={1} />
-            <text x={xPos(t)} y={H - PAD.bottom + 16} textAnchor="middle" fontSize={10} fill="var(--ink-muted)">
-              {t}d
-            </text>
-          </g>
-        ))}
-
-        <line x1={PAD.left} x2={W - PAD.right} y1={H - PAD.bottom} y2={H - PAD.bottom} stroke="var(--rule-strong)" strokeWidth={1} />
-        <text x={PAD.left + INNER_W / 2} y={H - 5} textAnchor="middle" fontSize={10} fill="var(--ink-muted)">
-          {metric === 'daysLive' ? 'Days since first posted' : 'Days since last recorded wording change'}
-        </text>
-
-        {/* Jittered active alert dots */}
-        {shownPoints.map((p) => {
-          const cx = xPos(p[metric])
-          const cy = laneY(p.category) + hashJitter(p.parkCode + p.npsAlertId) * 16
-          const isHov = hovered?.parkCode === p.parkCode && hovered?.npsAlertId === p.npsAlertId
-          const color = `var(--cat-${p.category})`
-          return (
-            <circle
-              key={p.parkCode + p.npsAlertId}
-              cx={cx}
-              cy={cy}
-              r={isHov ? 5.5 : 3.2}
-              fill={p.preRecord ? 'var(--surface)' : color}
-              fillOpacity={isHov ? 1 : p.preRecord ? 0.9 : 0.72}
-              stroke={p.preRecord ? color : isHov ? 'var(--ink)' : 'var(--surface)'}
-              strokeWidth={p.preRecord ? 1.5 : isHov ? 1.5 : 0.6}
-              className="cursor-pointer"
-              onMouseEnter={() => setHovered(p)}
-            >
-              <title>
-                {p.title} ({p.parkName}): {p[metric]}d{p.preRecord ? ' · live before Jan 2' : ''}
-              </title>
-            </circle>
-          )
-        })}
-      </svg>
-
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[0.7rem] text-ink-muted">
-        <span className="inline-flex flex-wrap items-center gap-x-4 gap-y-1">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2.5 w-2.5 rounded-full bg-chart" aria-hidden="true" />
-            First seen in 2026+
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2.5 w-2.5 rounded-full border-2 border-chart bg-surface" aria-hidden="true" />
-            Already live before Jan 2 (left-censored)
-          </span>
-        </span>
-        <span>Dashed vertical: median ({medianVal}d)</span>
-      </div>
-
-      {/* Inspectable oldest alerts list */}
-      {oldestSample.length > 0 && (
-        <div className="mt-4 border-t border-rule pt-3">
-          <p className="mb-2 font-mono text-[0.7rem] uppercase tracking-wide text-ink-muted">
-            Oldest active ({metric === 'daysLive' ? 'since posted' : 'unchanged'})
-          </p>
+        {filteredSamples.length === 0 ? (
+          <p className="py-3 text-xs text-ink-muted">No active alerts match this filter.</p>
+        ) : (
           <ul className="divide-y divide-rule border border-rule bg-paper/35 text-sm">
-            {oldestSample.map((a) => (
+            {filteredSamples.slice(0, 10).map((a) => (
               <li
                 key={a.parkCode + a.npsAlertId}
                 className="flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-baseline sm:justify-between sm:gap-x-4"
               >
                 <div className="min-w-0 sm:flex-1">
                   <span className="mr-2 inline-block align-baseline">
-                    <CategoryBadge category={a.category === 'info' ? 'Information' : a.category === 'closure' ? 'Park Closure' : a.category} />
+                    <CategoryBadge
+                      category={a.category === 'info' ? 'Information' : a.category === 'closure' ? 'Park Closure' : a.category}
+                    />
                   </span>
                   <Link href={alertPath(a.parkCode, a.npsAlertId, a.title)} className="font-medium no-underline hover:underline">
                     {a.title}
@@ -310,8 +261,83 @@ export default function ActiveAgeBeeswarm({ summary }: { summary: ActiveAgeSumma
               </li>
             ))}
           </ul>
-        </div>
+        )}
+      </div>
+
+      {exactRemovedCount < 30 && (
+        <p className="mt-3 border-t border-rule pt-2.5 text-xs text-ink-muted">
+          Exact removal tracking began with 15-minute polling in Dec 2026 ({fmt(exactRemovedCount)} removed alerts
+          timed so far). Full duration curves for cleared alerts appear here once 30+ alerts are tracked end to end.
+        </p>
       )}
+    </div>
+  )
+}
+
+function StackedRow({
+  label,
+  dotColor,
+  total,
+  counts,
+  active,
+  selectedBucket,
+  isTotal,
+  onSelectCat,
+  onSelectBucket,
+}: {
+  label: string
+  dotColor?: string
+  total: number
+  counts: Record<BucketKey, number>
+  active: boolean
+  selectedBucket: BucketKey | null
+  isTotal?: boolean
+  onSelectCat: () => void
+  onSelectBucket: (b: BucketKey) => void
+}) {
+  const denom = Math.max(1, total)
+  return (
+    <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+      <button
+        type="button"
+        onClick={onSelectCat}
+        className={`flex shrink-0 cursor-pointer items-center justify-between gap-2 text-left text-xs sm:w-32 ${
+          active ? 'font-semibold text-ink' : 'text-ink-muted hover:text-ink'
+        }`}
+      >
+        <span className="inline-flex items-center gap-1.5">
+          {dotColor && <span className="h-2.5 w-2.5 shrink-0" style={{ background: dotColor }} aria-hidden="true" />}
+          <span className={isTotal ? 'font-semibold text-ink' : ''}>{label}</span>
+        </span>
+        <span className="font-mono text-[0.7rem] text-ink-muted tabular">{fmt(total)}</span>
+      </button>
+
+      <div
+        className={`flex flex-1 overflow-hidden border border-rule bg-paper ${isTotal ? 'h-7' : 'h-6'}`}
+        role="group"
+        aria-label={`${label} age distribution`}
+      >
+        {BUCKETS.map((b) => {
+          const cnt = counts[b.key]
+          if (cnt === 0) return null
+          const pct = (cnt / denom) * 100
+          const dim = selectedBucket !== null && selectedBucket !== b.key
+          return (
+            <button
+              key={b.key}
+              type="button"
+              onClick={() => onSelectBucket(b.key)}
+              title={`${label} · ${b.label}: ${fmt(cnt)} (${Math.round(pct)}%)`}
+              style={{ width: `${pct}%`, background: b.bg, color: b.ink }}
+              className={`flex h-full cursor-pointer items-center justify-center overflow-hidden border-r border-surface/60 font-mono text-[0.7rem] font-medium tabular transition-opacity last:border-r-0 ${
+                dim ? 'opacity-40 hover:opacity-80' : 'opacity-100'
+              }`}
+            >
+              {pct >= 10 && <span>{Math.round(pct)}%</span>}
+            </button>
+          )
+        })}
+      </div>
     </div>
   )
 }

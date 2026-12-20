@@ -1,11 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { dailyCoverageSeries, summarizeMonthlyCoverage } from '../lib/coverage'
+import { aggregatePollRunsByDay, dailyCoverageSeries, summarizeMonthlyCoverage } from '../lib/coverage'
 import {
   circularPeakMonth,
   computeActiveAgePoints,
   computeActiveStockSeries,
+  computeExactSurvivalCurves,
   computeLatSeasonalityFromHazardGeo,
+  computePostedSeries,
   computeSurvivalCurves,
   computeWilsonFunnel,
   extractVolatileAlerts,
@@ -265,3 +267,62 @@ test('extractVolatileAlerts counts category changes and edit ticks oldest-first'
   assert.equal(res[0].ticks[0].n, 1)
   assert.equal(res[0].ticks[2].catChanged, true)
 })
+
+test('aggregatePollRunsByDay skips inferred/running/skipped runs and marks era2 days', () => {
+  const agg = aggregatePollRunsByDay(
+    [
+      { started_at: '2026-12-14T10:00:00Z', status: 'ok', era: 'era2', inferred: false },
+      { started_at: '2026-12-14T10:15:00Z', status: 'failed', era: 'era2', inferred: false },
+      { started_at: '2026-12-14T10:30:00Z', status: 'skipped', era: 'era2', inferred: false },
+      { started_at: '2026-12-14T10:45:00Z', status: 'running', era: 'era2', inferred: false },
+      { started_at: '2026-02-01T10:00:00Z', status: 'ok', era: 'legacy', inferred: true },
+      { started_at: '2026-12-13T10:00:00Z', status: 'ok', era: 'legacy', inferred: false },
+    ],
+    (iso) => iso.slice(0, 10)
+  )
+  assert.deepEqual(agg, {
+    '2026-12-14': { ok: 1, fail: 1, era: 'era2' },
+    '2026-12-13': { ok: 1, fail: 0, era: 'github' },
+  })
+})
+
+test('computePostedSeries excludes pre-record alerts and computeExactSurvivalCurves drops unrecorded Era-1 ends', () => {
+  const alerts = [
+    {
+      parkCode: 'okc', parkName: 'OKC', npsAlertId: 'pre', title: 'Old', category: 'Information',
+      isActive: true, firstSeenAt: '2026-01-03T12:00:00Z', latestSeenAt: '2026-01-03T12:00:00Z',
+      removedAt: null, versionCount: 1, firstNpsDate: '2025-11-01',
+    },
+    {
+      parkCode: 'gett', parkName: 'Gettysburg', npsAlertId: 'era1-gone', title: 'Unrecorded end', category: 'Caution',
+      isActive: false, firstSeenAt: '2026-08-20T12:00:00Z', latestSeenAt: '2026-08-20T12:00:00Z',
+      removedAt: null, versionCount: 1, firstNpsDate: '2026-08-20',
+    },
+    {
+      parkCode: 'mora', parkName: 'Rainier', npsAlertId: 'era2-gone', title: 'Exact end', category: 'Park Closure',
+      isActive: false, firstSeenAt: '2026-12-14T12:00:00Z', latestSeenAt: '2026-12-16T12:00:00Z',
+      removedAt: '2026-12-18T12:00:00Z', versionCount: 2, firstNpsDate: '2026-12-14',
+    },
+    {
+      parkCode: 'yose', parkName: 'Yosemite', npsAlertId: 'live', title: 'Still up', category: 'Danger',
+      isActive: true, firstSeenAt: '2026-12-15T12:00:00Z', latestSeenAt: '2026-12-15T12:00:00Z',
+      removedAt: null, versionCount: 1, firstNpsDate: '2026-12-15',
+    },
+  ]
+
+  const posted = computePostedSeries(alerts, '2026-12-20T12:00:00Z')
+  assert.equal(posted.totalPosted, 3)
+  assert.equal(posted.preRecordCount, 1)
+  assert.equal(posted.exactRemovedCount, 1)
+  assert.equal(posted.parksHit, 3)
+  assert.equal(posted.byCategory.caution, 1)
+
+  const surv = computeExactSurvivalCurves(alerts, '2026-12-20T12:00:00Z')
+  assert.equal(surv.excludedLeftCensored, 1)
+  assert.equal(surv.unrecordedEndCount, 1)
+  assert.equal(surv.exactRemovedCount, 1)
+  assert.equal(surv.stillActiveCount, 1)
+  assert.equal(surv.curves.find((c) => c.category === 'caution')?.n, 0)
+  assert.equal(surv.curves.find((c) => c.category === 'closure')?.medianDays, 4)
+})
+

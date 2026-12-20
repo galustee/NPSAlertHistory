@@ -5,8 +5,8 @@ import type { SurvivalSummary } from '@/lib/data-science'
 import type { MainCategory } from '@/lib/analytics'
 
 const W = 760
-const H = 310
-const PAD = { top: 20, right: 118, bottom: 42, left: 52 }
+const H = 290
+const PAD = { top: 28, right: 112, bottom: 38, left: 44 }
 const INNER_W = W - PAD.left - PAD.right
 const INNER_H = H - PAD.top - PAD.bottom
 
@@ -26,13 +26,13 @@ function fmtDay(d: number): string {
 }
 
 /**
- * Kaplan–Meier step survival curves showing how long alerts remain live after
- * posting, stratified by category with 95% Greenwood confidence bands and
- * explicit left/right censoring disclosure.
+ * Duration curves restricted to alerts with exact Era-2 removal timestamps
+ * (plus still-active alerts). Renders clean step lines by default; optional
+ * 95% bands start off so overlapping boxes never obscure the lines.
  */
 export default function SurvivalCurveChart({ summary }: { summary: SurvivalSummary }) {
   const [hidden, setHidden] = useState<Set<MainCategory>>(new Set())
-  const [showCI, setShowCI] = useState(true)
+  const [showCI, setShowCI] = useState(false)
   const [hoverCat, setHoverCat] = useState<MainCategory | null>(null)
 
   const maxDay = Math.max(30, summary.maxDay)
@@ -58,7 +58,6 @@ export default function SurvivalCurveChart({ summary }: { summary: SurvivalSumma
     })
   }
 
-  // Build step-function polyline and CI band polygon.
   const buildPaths = (pts: SurvivalSummary['curves'][number]['points']) => {
     if (pts.length === 0) return { line: '', band: '', endX: PAD.left, endY: yPos(1) }
     let line = `M${xPos(0.5).toFixed(1)},${yPos(1).toFixed(1)}`
@@ -87,7 +86,6 @@ export default function SurvivalCurveChart({ summary }: { summary: SurvivalSumma
     }
   }
 
-  // Compute collision-free right-gutter label Y positions.
   const visibleCurves = useMemo(() => {
     const active = summary.curves
       .filter((c) => !hidden.has(c.category) && c.points.length > 0)
@@ -98,7 +96,7 @@ export default function SurvivalCurveChart({ summary }: { summary: SurvivalSumma
       })
       .sort((a, b) => a.endY - b.endY)
 
-    const MIN_GAP = 15
+    const MIN_GAP = 16
     for (let i = 1; i < active.length; i++) {
       if (active[i].labelY - active[i - 1].labelY < MIN_GAP) {
         active[i].labelY = active[i - 1].labelY + MIN_GAP
@@ -108,28 +106,16 @@ export default function SurvivalCurveChart({ summary }: { summary: SurvivalSumma
     if (active.length > 0 && active[active.length - 1].labelY > maxY) {
       const shift = active[active.length - 1].labelY - maxY
       for (const a of active) a.labelY -= shift
-      for (let i = 1; i < active.length; i++) {
-        if (active[i].labelY < active[i - 1].labelY + MIN_GAP) {
-          active[i].labelY = active[i - 1].labelY + MIN_GAP
-        }
-      }
     }
     return active
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [summary.curves, hidden, maxDay])
 
-  if (summary.totalObserved === 0) {
-    return (
-      <div className="border border-rule bg-surface p-5 text-sm text-ink-muted">
-        Not enough post-Jan-2 alerts to estimate survival curves yet.
-      </div>
-    )
-  }
-
+  if (summary.exactRemovedCount === 0) return null
   const labelX = W - PAD.right + 10
 
   return (
-    <div className="border border-rule bg-surface p-4 sm:p-5">
+    <div className="mt-4 border border-rule bg-surface p-4 sm:p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           {summary.curves.map((c) => {
@@ -152,7 +138,7 @@ export default function SurvivalCurveChart({ summary }: { summary: SurvivalSumma
                 <span className="h-2.5 w-2.5 shrink-0" style={{ background: `var(--cat-${c.category})` }} aria-hidden="true" />
                 <span className="font-sans font-medium text-ink">{LABELS[c.category]}</span>
                 <span className="text-[0.68rem] text-ink-muted tabular">
-                  med {c.medianDays !== null ? fmtDay(c.medianDays) : '—'}
+                  {c.medianDays !== null ? `median ${fmtDay(c.medianDays)}` : 'median —'}
                 </span>
               </button>
             )
@@ -166,7 +152,7 @@ export default function SurvivalCurveChart({ summary }: { summary: SurvivalSumma
             onChange={(e) => setShowCI(e.target.checked)}
             className="accent-[var(--band)]"
           />
-          95% CI
+          Show 95% range
         </label>
       </div>
 
@@ -174,9 +160,12 @@ export default function SurvivalCurveChart({ summary }: { summary: SurvivalSumma
         viewBox={`0 0 ${W} ${H}`}
         className="block h-auto w-full"
         role="img"
-        aria-label="Kaplan-Meier survival curves showing percentage of NPS alerts still posted by days elapsed since posting, stratified by category."
+        aria-label="Share of newly posted NPS alerts still active by days elapsed, based on alerts with exact removal timestamps."
       >
-        {/* Horizontal gridlines + 50% median reference */}
+        <text x={PAD.left} y={PAD.top - 12} fontSize={10} fontWeight={600} fill="var(--ink-muted)">
+          Share still posted (exact Era 2 removal dates)
+        </text>
+
         {yTicks.map((t) => {
           const y = yPos(t)
           return (
@@ -187,54 +176,41 @@ export default function SurvivalCurveChart({ summary }: { summary: SurvivalSumma
                 y1={y}
                 y2={y}
                 stroke={t === 0.5 ? 'var(--ink-muted)' : 'var(--rule)'}
-                strokeWidth={t === 0.5 ? 1 : 0.8}
+                strokeWidth={t === 0.5 ? 1 : 0.75}
                 strokeDasharray={t === 0.5 ? '4 4' : undefined}
-                strokeOpacity={t === 0.5 ? 0.75 : 0.5}
+                strokeOpacity={t === 0.5 ? 0.65 : 0.5}
               />
-              <text x={PAD.left - 8} y={y + 3.5} textAnchor="end" fontSize={10.5} fill="var(--ink-muted)">
+              <text x={PAD.left - 8} y={y + 3.5} textAnchor="end" fontSize={10} fill="var(--ink-muted)">
                 {Math.round(t * 100)}%
               </text>
             </g>
           )
         })}
 
-        {/* Log-spaced day ticks */}
         {xTicks.map((t) => {
           const x = xPos(t)
           return (
             <g key={t}>
-              <line x1={x} x2={x} y1={PAD.top} y2={H - PAD.bottom} stroke="var(--rule)" strokeWidth={0.8} strokeOpacity={0.35} />
-              <text x={x} y={H - PAD.bottom + 16} textAnchor="middle" fontSize={10.5} fill="var(--ink-muted)">
+              <line x1={x} x2={x} y1={PAD.top} y2={H - PAD.bottom} stroke="var(--rule)" strokeWidth={0.75} strokeOpacity={0.35} />
+              <text x={x} y={H - PAD.bottom + 15} textAnchor="middle" fontSize={10} fill="var(--ink-muted)">
                 {fmtDay(t)}
               </text>
             </g>
           )
         })}
 
-        {/* Axes */}
         <line x1={PAD.left} x2={W - PAD.right} y1={H - PAD.bottom} y2={H - PAD.bottom} stroke="var(--rule-strong)" strokeWidth={1} />
-        <line x1={PAD.left} x2={PAD.left} y1={PAD.top} y2={H - PAD.bottom} stroke="var(--rule-strong)" strokeWidth={1} />
-
-        <text x={PAD.left + INNER_W / 2} y={H - 8} textAnchor="middle" fontSize={10.5} fill="var(--ink-muted)">
+        <text x={PAD.left + INNER_W / 2} y={H - 8} textAnchor="middle" fontSize={10} fill="var(--ink-muted)">
           Days since posted (log scale)
         </text>
-        <text
-          transform={`translate(15 ${PAD.top + INNER_H / 2}) rotate(-90)`}
-          textAnchor="middle"
-          fontSize={10.5}
-          fill="var(--ink-muted)"
-        >
-          % still active
-        </text>
 
-        {/* Curves + optional 95% confidence bands + right-gutter direct labels */}
         {visibleCurves.map(({ c, line, band, endX, endY, finalPct, labelY }) => {
           const dimmed = hoverCat !== null && hoverCat !== c.category
           const color = `var(--cat-${c.category})`
           return (
-            <g key={c.category} opacity={dimmed ? 0.22 : 1} className="transition-opacity">
-              {showCI && <path d={band} fill={color} fillOpacity={0.11} />}
-              <path d={line} fill="none" stroke={color} strokeWidth={2.1} />
+            <g key={c.category} opacity={dimmed ? 0.2 : 1} className="transition-opacity">
+              {showCI && <path d={band} fill={color} fillOpacity={0.1} />}
+              <path d={line} fill="none" stroke={color} strokeWidth={2.2} />
               <circle cx={endX} cy={endY} r={2.5} fill={color} />
               <line
                 x1={endX}
@@ -246,14 +222,7 @@ export default function SurvivalCurveChart({ summary }: { summary: SurvivalSumma
                 strokeOpacity={0.45}
                 strokeDasharray="2 2"
               />
-              <text
-                x={labelX}
-                y={labelY + 3.5}
-                fontSize={10}
-                fontWeight={600}
-                fill={color}
-                className="font-mono"
-              >
+              <text x={labelX} y={labelY + 3.5} fontSize={10} fontWeight={600} fill={color} className="font-mono">
                 {LABELS[c.category]} {finalPct}%
               </text>
             </g>
@@ -261,17 +230,11 @@ export default function SurvivalCurveChart({ summary }: { summary: SurvivalSumma
         })}
       </svg>
 
-      {/* Transparent censoring disclosure strip */}
-      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-2.5 font-mono text-[0.7rem] text-ink-muted tabular">
-        <span>
-          n={summary.totalObserved.toLocaleString('en-US')} tracked · {summary.stillActiveCount.toLocaleString('en-US')} still active (right-censored) ·{' '}
-          {summary.excludedLeftCensored.toLocaleString('en-US')} pre-Jan-2 excluded
-        </span>
-        <span>
-          {summary.exactRemovedCount.toLocaleString('en-US')} exact removals ·{' '}
-          {summary.unrecordedEndCount.toLocaleString('en-US')} Era-1 bounds (last seen)
-        </span>
-      </div>
+      <p className="mt-2 border-t border-rule pt-2 font-mono text-[0.7rem] text-ink-muted tabular">
+        {summary.exactRemovedCount.toLocaleString('en-US')} removed alerts timed ·{' '}
+        {summary.stillActiveCount.toLocaleString('en-US')} still active · Excludes alerts without Era 2 removal dates or
+        posted before Jan 2.
+      </p>
     </div>
   )
 }

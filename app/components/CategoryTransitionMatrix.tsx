@@ -74,16 +74,46 @@ export default function CategoryTransitionMatrix({
   const escPct = Math.round((escalations / totalTransitions) * 100)
   const downPct = 100 - escPct
 
+  let topFrom: MainCategory | null = null
+  let topTo: MainCategory | null = null
+  let topCount = 0
+  for (let i = 0; i < order.length; i++) {
+    for (let j = 0; j < order.length; j++) {
+      if (i !== j && counts[i][j] > topCount) {
+        topCount = counts[i][j]
+        topFrom = order[i]
+        topTo = order[j]
+      }
+    }
+  }
+
   const activeExamples = selectedKey ? examples[selectedKey] ?? [] : []
   const [selFrom, selTo] = selectedKey ? (selectedKey.split('->') as [MainCategory, MainCategory]) : [null, null]
 
   return (
-    <div className="grid gap-5 border border-rule bg-surface p-4 sm:p-5 lg:grid-cols-[1.05fr_1.2fr] lg:items-start">
+    <div className="border border-rule bg-surface p-4 sm:p-5">
+      <p className="mb-4 text-sm text-ink">
+        <strong className="font-semibold tabular" style={{ color: 'var(--viz-down)' }}>
+          {fmt(downgrades)}
+        </strong>{' '}
+        {downgrades === 1 ? 'downgrade' : 'downgrades'} ({downPct}%) vs{' '}
+        <strong className="font-semibold tabular" style={{ color: 'var(--viz-up)' }}>
+          {fmt(escalations)}
+        </strong>{' '}
+        {escalations === 1 ? 'escalation' : 'escalations'} ({escPct}%).
+        {topFrom && topTo && (
+          <>
+            {' '}
+            Most common: <span className="font-medium">{LABEL[topFrom]} → {LABEL[topTo]}</span> ({fmt(topCount)}).
+          </>
+        )}
+      </p>
+
+      <div className="grid gap-5 lg:grid-cols-[1.05fr_1.2fr] lg:items-start">
       <div>
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="font-mono text-xs text-ink-muted tabular">
-            <strong className="font-semibold text-[var(--viz-up)]">{fmt(escalations)}</strong> up ({escPct}%) ·{' '}
-            <strong className="font-semibold text-[var(--viz-down)]">{fmt(downgrades)}</strong> down ({downPct}%)
+          <div className="font-mono text-xs text-ink-muted">
+            Click a cell to inspect edits
           </div>
           <div role="group" aria-label="Matrix value display" className="inline-flex border border-rule bg-paper text-[0.72rem]">
             <button
@@ -119,7 +149,7 @@ export default function CategoryTransitionMatrix({
           <thead>
             <tr>
               <th scope="col" className="py-1.5 pr-2 text-left text-[0.68rem] font-normal text-ink-muted">
-                From ↓ / To →
+                From \ To
               </th>
               {order.map((col) => (
                 <th key={col} scope="col" className="w-[19%] py-1.5 font-medium text-ink-muted">
@@ -247,6 +277,7 @@ export default function CategoryTransitionMatrix({
           <p className="text-xs text-ink-muted">Select a transition cell to inspect diffs.</p>
         )}
       </div>
+    </div>
     </div>
   )
 }

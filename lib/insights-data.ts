@@ -1,12 +1,12 @@
-import { getSiteIndex } from '@/lib/queries'
-import { alertAgeDistribution, mostEditedGroups, staleness } from '@/lib/insights'
+import { getPollRunCoverage, getSiteIndex } from '@/lib/queries'
+import { mostEditedGroups, staleness } from '@/lib/insights'
 import { computeParkBehavior, computeSystemPulse } from '@/lib/analytics'
 import { dailyCoverageSeries, summarizeMonthlyCoverage } from '@/lib/coverage'
 import {
   computeActiveAgePoints,
-  computeActiveStockSeries,
+  computeExactSurvivalCurves,
   computeLatSeasonalityFromHazardGeo,
-  computeSurvivalCurves,
+  computePostedSeries,
 } from '@/lib/data-science'
 import { NON_GEOGRAPHIC_PARK_CODES } from '@/lib/paths'
 import { getParkGeo } from '@/lib/park-locations'
@@ -38,7 +38,7 @@ export interface MappedHazardAtlas {
 }
 
 export async function getTrendsData(now: string) {
-  const [index, geo] = await Promise.all([getSiteIndex(), getParkGeo()])
+  const [index, geo, pollRunMap] = await Promise.all([getSiteIndex(), getParkGeo(), getPollRunCoverage()])
   const { alerts, parks, hazardGeo, transitions, volatileAlerts } = index
 
   const hazardAtlas: MappedHazardAtlas = {
@@ -77,14 +77,15 @@ export async function getTrendsData(now: string) {
     .map((p) => p.code)
 
   const endDay = dayKey(now)
-  const coverage = dailyCoverageSeries(RECORD_START_DAY, endDay)
+  const extraCounts = new Map(Object.entries(pollRunMap))
+  const coverage = dailyCoverageSeries(RECORD_START_DAY, endDay, undefined, extraCounts)
   const monthlyCoverage = summarizeMonthlyCoverage(coverage)
 
   return {
     hazardAtlas,
     latSeasonality: computeLatSeasonalityFromHazardGeo(hazardGeo, allGeoParkCodes, latByCode),
-    stock: computeActiveStockSeries(alerts, now),
-    survival: computeSurvivalCurves(alerts, now),
+    posted: computePostedSeries(alerts, now),
+    survival: computeExactSurvivalCurves(alerts, now),
     ageSummary: computeActiveAgePoints(alerts, now),
     coverage,
     monthlyCoverage,
@@ -94,8 +95,10 @@ export async function getTrendsData(now: string) {
     volatileAlerts,
     edited: mostEditedGroups(alerts, 12),
     stale: staleness(alerts, now),
-    ageBuckets: alertAgeDistribution(alerts, now),
     totalAlerts: alerts.length,
     totalParks: parks.length,
+    activeParksThisYear: new Set(
+      alerts.filter((a) => !NON_GEOGRAPHIC_PARK_CODES.has(a.parkCode)).map((a) => a.parkCode)
+    ).size,
   }
 }

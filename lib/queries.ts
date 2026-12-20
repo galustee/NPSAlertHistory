@@ -13,6 +13,7 @@ import {
   fetchParksByCode,
   fetchParkRowsForIds,
   fetchParks,
+  fetchPollRuns,
   fetchRowsBefore,
   searchRows,
   fetchRowsForAlerts,
@@ -22,6 +23,7 @@ import {
   type RowCursor,
 } from '@/lib/alert-rows'
 import { classifyChanges, groupAlerts, type AlertRecord, type Change } from '@/lib/alert-history'
+import { aggregatePollRunsByDay } from '@/lib/coverage'
 import { categoryKey, type CategoryKey } from '@/lib/categories'
 import { designationGroup } from '@/lib/designation'
 import { CATEGORY_NAMES, formatCursor, parseCursor, type ChangeFilters } from '@/lib/filters'
@@ -42,6 +44,12 @@ const REVALIDATE_SECONDS = 300
 function cached<A extends unknown[], R>(fn: (...args: A) => Promise<R>, key: string) {
   return cache(unstable_cache(fn, [key], { revalidate: REVALIDATE_SECONDS, tags: ['alerts'] }))
 }
+
+/** Daily completed poll counts from Supabase `poll_runs` (Eastern day keys). */
+export const getPollRunCoverage = cached(async (): Promise<Record<string, { ok: number; fail: number; era: 'github' | 'era2' }>> => {
+  const rows = await fetchPollRuns()
+  return aggregatePollRunsByDay(rows, (iso) => dayKey(iso))
+}, 'poll-run-coverage')
 
 export interface AlertSummary {
   parkCode: string

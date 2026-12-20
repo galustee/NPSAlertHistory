@@ -1,14 +1,22 @@
 'use client'
 
 import Link from 'next/link'
+import { useMemo } from 'react'
 import type { VolatileAlertItem } from '@/lib/data-science'
 import { alertPath, parkPath } from '@/lib/paths'
 import { formatInstantDay } from '@/lib/time'
 
+const KEY_CATS = [
+  ['closure', 'Closure'],
+  ['danger', 'Danger'],
+  ['caution', 'Caution'],
+  ['info', 'Info'],
+] as const
+
 /**
- * Small-multiples seismograph gallery showing the most-edited NPS alerts
- * ("status boards") on one shared timeline axis. Tick height encodes edit size
- * and tick color encodes category at each revision.
+ * Shared-axis edit history for the most frequently revised park alerts
+ * ("status boards"). Tick height shows edit size; color shows the category at
+ * each revision; dots mark category shifts.
  */
 export default function VolatileAlertsGallery({
   items,
@@ -19,6 +27,29 @@ export default function VolatileAlertsGallery({
   startIso: string
   endIso: string
 }) {
+  const t0 = Date.parse(startIso)
+  const t1 = Math.max(t0 + 86_400_000, Date.parse(endIso))
+  const span = t1 - t0
+  const pct = (atMs: number) => `${Math.min(100, Math.max(0, ((atMs - t0) / span) * 100)).toFixed(2)}%`
+
+  const monthTicks = useMemo(() => {
+    const out: { ms: number; label: string }[] = []
+    const d = new Date(t0)
+    d.setUTCDate(1)
+    d.setUTCHours(12, 0, 0, 0)
+    if (d.getTime() < t0) d.setUTCMonth(d.getUTCMonth() + 1)
+    while (d.getTime() < t1) {
+      if (d.getUTCMonth() % 2 === 0) {
+        const f = (d.getTime() - t0) / span
+        if (f > 0.03 && f < 0.94) {
+          out.push({ ms: d.getTime(), label: d.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }) })
+        }
+      }
+      d.setUTCMonth(d.getUTCMonth() + 1)
+    }
+    return out
+  }, [t0, t1, span])
+
   if (items.length === 0) {
     return (
       <div className="border border-rule bg-surface p-5 text-sm text-ink-muted">
@@ -27,10 +58,6 @@ export default function VolatileAlertsGallery({
     )
   }
 
-  const t0 = Date.parse(startIso)
-  const t1 = Math.max(t0 + 86_400_000, Date.parse(endIso))
-  const span = t1 - t0
-  const pct = (at: string) => `${Math.min(100, Math.max(0, ((Date.parse(at) - t0) / span) * 100)).toFixed(2)}%`
   const maxDelta = Math.max(10, ...items.flatMap((x) => x.ticks.map((t) => t.wordDelta)))
   const maxLog = Math.log2(1 + maxDelta)
 
@@ -41,9 +68,32 @@ export default function VolatileAlertsGallery({
 
   return (
     <div className="border border-rule bg-surface p-4 sm:p-5">
-      <div className="mb-2 flex items-baseline justify-between gap-2 font-mono text-[0.68rem] text-ink-muted">
-        <span>Shared timeline · {formatInstantDay(startIso)} → {formatInstantDay(endIso)}</span>
-        <span className="hidden sm:inline">Tick height = word delta · Dot = category shift</span>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 font-mono text-[0.7rem] text-ink-muted">
+        <span>Each bar is one wording edit · taller = more words changed</span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {KEY_CATS.map(([k, label]) => (
+            <span key={k} className="inline-flex items-center gap-1">
+              <span className="h-2 w-2 shrink-0" style={{ background: `var(--cat-${k})` }} aria-hidden="true" />
+              {label}
+            </span>
+          ))}
+          <span className="inline-flex items-center gap-1">
+            <span className="h-1.5 w-1.5 rounded-full" style={{ background: 'var(--viz-up)' }} aria-hidden="true" />
+            category changed
+          </span>
+        </div>
+      </div>
+
+      {/* Shared timeline header */}
+      <div aria-hidden="true" className="hidden h-5 border-b border-rule-strong sm:ml-[calc(36%+1rem)] sm:block">
+        <div className="relative h-full font-mono text-[0.65rem] text-ink-muted">
+          {monthTicks.map((m) => (
+            <span key={m.ms} className="absolute top-0 -translate-x-1/2" style={{ left: pct(m.ms) }}>
+              {m.label}
+            </span>
+          ))}
+          <span className="absolute right-0 top-0">Now</span>
+        </div>
       </div>
 
       <ul className="divide-y divide-rule">
@@ -58,17 +108,17 @@ export default function VolatileAlertsGallery({
                 >
                   {item.title}
                 </Link>
-                <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 font-mono text-[0.68rem] text-ink-muted tabular">
+                <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 font-mono text-[0.7rem] text-ink-muted tabular">
                   <Link href={parkPath(item.parkCode)} className="font-sans text-ink-muted no-underline hover:text-ink hover:underline">
                     {item.parkName}
                   </Link>
                   <span aria-hidden="true">·</span>
-                  <span>{item.versionCount}v</span>
+                  <span>{item.versionCount} versions</span>
                   {item.categoryChanges > 0 && (
                     <>
                       <span aria-hidden="true">·</span>
                       <span style={{ color: 'var(--viz-up)' }}>
-                        {item.categoryChanges} shift{item.categoryChanges === 1 ? '' : 's'}
+                        {item.categoryChanges} {item.categoryChanges === 1 ? 'shift' : 'shifts'}
                       </span>
                     </>
                   )}
@@ -77,16 +127,24 @@ export default function VolatileAlertsGallery({
 
               <Link
                 href={alertPath(item.parkCode, item.npsAlertId, item.title)}
-                aria-label={`${item.title}: ${item.versionCount} versions, ${item.categoryChanges} category shifts.`}
+                aria-label={`${item.title}: ${item.versionCount} ${item.versionCount === 1 ? 'version' : 'versions'}, ${item.categoryChanges} category ${item.categoryChanges === 1 ? 'shift' : 'shifts'}.`}
                 className="relative block h-7 w-full border-b border-rule sm:flex-1"
               >
+                {monthTicks.map((m) => (
+                  <span
+                    key={m.ms}
+                    aria-hidden="true"
+                    className="hidden sm:block absolute bottom-0 top-0 w-px bg-rule/45"
+                    style={{ left: pct(m.ms) }}
+                  />
+                ))}
                 {item.ticks.map((t) => {
                   const h = tickHeight(t.wordDelta, t.n === 1)
                   return (
                     <span
                       key={t.n}
-                      style={{ left: pct(t.at) }}
-                      title={`v${t.n} (${formatInstantDay(t.at)}) — ${t.wordDelta} words changed`}
+                      style={{ left: pct(Date.parse(t.at)) }}
+                      title={`v${t.n} (${formatInstantDay(t.at)}) — ${t.wordDelta} words changed${t.catChanged ? ' · category shifted' : ''}`}
                       className="absolute bottom-0 flex -translate-x-1/2 flex-col items-center justify-end"
                     >
                       {t.catChanged && (

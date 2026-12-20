@@ -191,11 +191,15 @@ export default function SystemPulseCalendar({
               const y = TOP + row * STEP
               const c = covByDay.get(cell.day)
               const pollNote =
-                c && (c.era === 'github' || c.era === 'era2')
-                  ? ` · ${c.ok} polls`
-                  : c?.era === 'inferred'
-                    ? ' · polling unlogged'
-                    : ''
+                c && c.era === 'era2'
+                  ? ` · ${c.ok} polls (15-min Era 2)`
+                  : c && c.era === 'github'
+                    ? ` · ${c.ok} polls`
+                    : c?.era === 'inferred'
+                      ? ' · before Mar 5 log'
+                      : c?.era === 'unlogged'
+                        ? ' · no polling log'
+                        : ''
               return (
                 <rect
                   key={cell.day}
@@ -219,13 +223,21 @@ export default function SystemPulseCalendar({
               )
             })}
 
-            {/* Aligned weekly polling-density honesty track */}
+            {/* Aligned weekly polling-density track */}
             {coverage.length > 0 && (
               <g>
                 <text x={0} y={COV_TOP + COV_H - 4} fontSize={9.5} fill="var(--ink-muted)">
                   Polls
                 </text>
-                <line x1={LEFT} x2={svgW - 4} y1={COV_TOP + COV_H} y2={COV_TOP + COV_H} stroke="var(--rule)" strokeWidth={1} />
+                <line
+                  x1={LEFT}
+                  x2={svgW - 4}
+                  y1={COV_TOP + COV_H}
+                  y2={COV_TOP + COV_H}
+                  stroke="var(--rule)"
+                  strokeDasharray="2 3"
+                  strokeWidth={1}
+                />
                 {weeklyCov.map((w) => {
                   const x = LEFT + w.col * STEP
                   if (w.mean <= 0) {
@@ -233,13 +245,12 @@ export default function SystemPulseCalendar({
                       <rect
                         key={w.col}
                         x={x}
-                        y={COV_TOP + COV_H - 3}
+                        y={COV_TOP}
                         width={CELL}
-                        height={3}
-                        fill="var(--rule)"
-                        fillOpacity={0.65}
+                        height={COV_H}
+                        fill="transparent"
                       >
-                        <title>Unlogged polling week ({w.era})</title>
+                        <title>{w.era === 'inferred' ? 'Before Mar 5 polling log' : 'No polling log'}</title>
                       </rect>
                     )
                   }
@@ -251,15 +262,17 @@ export default function SystemPulseCalendar({
                       y={COV_TOP + COV_H - h}
                       width={CELL}
                       height={h}
-                      fill="var(--viz-neutral)"
-                      fillOpacity={0.55}
+                      fill={w.era === 'era2' ? 'var(--band-accent)' : 'var(--viz-neutral)'}
+                      fillOpacity={w.era === 'era2' ? 0.85 : 0.6}
                     >
-                      <title>~{Math.round(w.mean)} polls/day</title>
+                      <title>
+                        ~{Math.round(w.mean)} polls/day{w.era === 'era2' ? ' (15-min Era 2)' : ''}
+                      </title>
                     </rect>
                   )
                 })}
                 <text x={LEFT} y={COV_TOP + COV_H + 12} fontSize={9} fill="var(--ink-muted)">
-                  Mean polls/day per week (gray bar = unlogged period) · √-scaled alert color
+                  Average polls/day by week (gaps = no log) · Darker = more alerts
                 </text>
               </g>
             )}

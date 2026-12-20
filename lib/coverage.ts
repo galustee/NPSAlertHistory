@@ -112,3 +112,34 @@ export function summarizeMonthlyCoverage(series: DailyCoverage[]): MonthlyCovera
     }
   })
 }
+
+export interface PollRunLike {
+  started_at: string
+  status: string
+  era: string
+  inferred?: boolean
+}
+
+/**
+ * Aggregates live `poll_runs` rows into a JSON-serializable day map matching
+ * `collector-runs.json` (Eastern time via `toDayKey`). Skips inferred rows,
+ * in-progress runs, and skipped runs so only real completed poll attempts count.
+ */
+export function aggregatePollRunsByDay(
+  rows: PollRunLike[],
+  toDayKey: (iso: string) => string
+): Record<string, { ok: number; fail: number; era: 'github' | 'era2' }> {
+  const out: Record<string, { ok: number; fail: number; era: 'github' | 'era2' }> = {}
+  for (const r of rows) {
+    if (r.inferred) continue
+    if (r.status !== 'ok' && r.status !== 'failed') continue
+    const day = toDayKey(r.started_at)
+    const entry = out[day] ?? { ok: 0, fail: 0, era: 'github' }
+    if (r.status === 'ok') entry.ok++
+    else entry.fail++
+    if (r.era === 'era2') entry.era = 'era2'
+    out[day] = entry
+  }
+  return out
+}
+
