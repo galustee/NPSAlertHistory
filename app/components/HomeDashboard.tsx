@@ -2,8 +2,6 @@
 
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
-import CategoryBadge from '@/app/components/CategoryBadge'
-import DiffText from '@/app/components/DiffText'
 import ParkCombobox from '@/app/components/ParkCombobox'
 import HistoricalParkMap, {
   countFromQuad,
@@ -35,30 +33,37 @@ const SHORT: Record<CategoryKey, string> = {
   closure: 'Closure',
   danger: 'Danger',
   caution: 'Caution',
-  info: 'Information',
+  info: 'Info',
   other: 'Other',
 }
 
-function monthShort(ym: string): string {
-  return new Date(ym + '-15T12:00:00Z').toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })
-}
-
-const WINDOW_TAG: Record<MapWindowKey, string> = {
-  now: 'Active now',
-  d30: 'Last 30 days',
-  m6: 'Last 6 months',
-  yr1: '1-year archive',
+function shortParkName(name: string): string {
+  return name
+    .replace(/\s+National\s+Park\s+and\s+Preserve$/i, '')
+    .replace(/\s+National\s+Park$/i, '')
+    .replace(/\s+National\s+and\s+State\s+Parks$/i, '')
+    .replace(/\s+National\s+Monument$/i, ' NM')
+    .replace(/\s+National\s+Seashore$/i, ' NS')
+    .replace(/\s+National\s+Recreation\s+Area$/i, ' NRA')
+    .replace(/\s+National\s+Historic\s+Site$/i, ' NHS')
+    .replace(/\s+National\s+Historical\s+Park$/i, ' NHP')
+    .replace(/\s+National\s+Military\s+Park$/i, ' NMP')
+    .replace(/\s+Parkway$/i, ' Pkwy')
+    .trim()
 }
 
 /**
- * Interactive Homepage workspace:
- * - Time window (Now / 30d / 6m / 1 yr) and 12-month scrubber drive both
- *   the 4 category KPI tiles and the US Alert Map.
- * - Clicking any KPI tile cross-filters both the Map and the Latest Changes feed.
+ * Frameless homepage workspace:
+ * - Slim park jump bar directly on paper.
+ * - Left: frameless US map (defaulting to `Now`), merged category filter/legend,
+ *   12-month scrubber, and concise territories line.
+ * - Right: hairline-ruled `Last 24 hours` / `Latest changes` ledger with crisp
+ *   single-line metadata and no mid-word clipped diffs.
  */
 export default function HomeDashboard({
   activeByCategory,
   mapParks,
+  allParkCoords = [],
   months,
   dispatch,
   dispatchHeading,
@@ -66,17 +71,18 @@ export default function HomeDashboard({
 }: {
   activeByCategory: Record<CategoryKey, number>
   mapParks: HistoricalMapParkItem[]
+  allParkCoords?: { code: string; x: number; y: number }[]
   months: string[]
   dispatch: DispatchItem[]
   dispatchHeading: string
   parksForDatalist: { code: string; name: string }[]
 }) {
-  const [windowKey, setWindowKey] = useState<MapWindowKey>('yr1')
+  const [windowKey, setWindowKey] = useState<MapWindowKey>('now')
   const [monthIdx, setMonthIdx] = useState<number | null>(null)
   const [selectedCategory, setSelectedCategory] = useState<CategoryKey | 'all'>('all')
   const [kindFilter, setKindFilter] = useState<'all' | 'posted' | 'edited'>('all')
 
-  const kpiCounts = useMemo(() => {
+  const categoryCounts = useMemo(() => {
     if (mapParks.length === 0 || (monthIdx === null && windowKey === 'now')) {
       return activeByCategory
     }
@@ -107,66 +113,10 @@ export default function HomeDashboard({
         ? `/changes?kind=${kindFilter}`
         : '/changes'
 
-  const sliceLabel =
-    monthIdx !== null && months[monthIdx] ? `${monthShort(months[monthIdx])} ${months[monthIdx].slice(0, 4)}` : WINDOW_TAG[windowKey]
-
-  const totalKpi = CATEGORY_ORDER.reduce((s, k) => s + kpiCounts[k], 0)
-
   return (
     <div>
-      {/* Compact inline category filter strip (synced to selected map window) */}
-      <ul
-        aria-label={`Alerts by category (${sliceLabel}) — select to filter map and live dispatch`}
-        className="grid grid-cols-2 border border-rule bg-surface sm:grid-cols-4 sm:divide-x sm:divide-rule"
-      >
-        {CATEGORY_ORDER.map((key, idx) => {
-          const isActive = selectedCategory === key
-          const isDimmed = selectedCategory !== 'all' && !isActive
-          const share = totalKpi > 0 ? Math.round((kpiCounts[key] / totalKpi) * 100) : 0
-          return (
-            <li
-              key={key}
-              className={`${idx % 2 === 1 ? 'border-l border-rule sm:border-l-0' : ''} ${idx >= 2 ? 'border-t border-rule sm:border-t-0' : ''}`}
-            >
-              <button
-                type="button"
-                aria-pressed={isActive}
-                onClick={() => setSelectedCategory((prev) => (prev === key ? 'all' : key))}
-                className={`group flex w-full cursor-pointer items-center justify-between gap-2 px-3.5 py-2.5 text-left transition-colors ${
-                  isActive ? 'bg-paper-raised/85 shadow-[inset_0_-2px_0_var(--rule-strong)]' : 'hover:bg-paper-raised/45'
-                } ${isDimmed ? 'opacity-55 hover:opacity-100' : ''}`}
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0" style={{ background: `var(--cat-${key})` }} />
-                  <span className="truncate text-xs font-medium text-ink sm:text-[0.84rem]">{SHORT[key]}</span>
-                </span>
-                <span className="shrink-0 font-mono text-sm font-semibold tabular text-ink">
-                  {fmt(kpiCounts[key])}
-                  <span className="ml-1.5 text-[0.7rem] font-normal text-ink-muted">{share}%</span>
-                </span>
-              </button>
-            </li>
-          )
-        })}
-      </ul>
-
-      {selectedCategory !== 'all' && (
-        <div className="mt-2 flex items-center gap-2 text-xs text-ink-muted">
-          <span>
-            Filter: <strong className="font-medium text-ink">{SHORT[selectedCategory]}</strong>
-          </span>
-          <button
-            type="button"
-            onClick={() => setSelectedCategory('all')}
-            className="cursor-pointer underline hover:text-ink"
-          >
-            Clear
-          </button>
-        </div>
-      )}
-
-      {/* Quick Park Jump Bar */}
-      <form action="/parks" role="search" className="mt-4">
+      {/* Direct park jump bar floating cleanly on paper */}
+      <form action="/parks" role="search" className="mb-6">
         <label htmlFor="park-q" className="sr-only">
           Find a park
         </label>
@@ -176,7 +126,7 @@ export default function HomeDashboard({
             name="q"
             parks={parksForDatalist}
             placeholder="Find a park (e.g. Yosemite)"
-            inputClassName="field-control min-h-10 border-rule-strong text-sm sm:text-base"
+            inputClassName="field-control min-h-10 border-rule-strong bg-surface text-sm sm:text-base"
             navigateOnSelect
           />
           <button type="submit" className="btn-primary min-h-10 px-5">
@@ -185,18 +135,57 @@ export default function HomeDashboard({
         </div>
       </form>
 
-      {/* Flagship 2-Column Workspace: Historical US Map + Live Dispatch */}
-      <div className="mt-5 grid gap-5 lg:grid-cols-[1.42fr_1fr] lg:items-start">
-        <section aria-labelledby="map-heading" className="border border-rule bg-surface p-4">
-          <div className="mb-2.5 flex items-baseline justify-between gap-2">
-            <h2 id="map-heading" className="text-base font-semibold">
-              Alert footprint
-            </h2>
-            <span className="font-mono text-xs text-ink-muted">{sliceLabel}</span>
+      {/* Frameless 2-column front page: US map + hairline-ruled recent ledger */}
+      <div className="grid gap-8 lg:grid-cols-[1.52fr_1fr] lg:items-start lg:gap-9">
+        <section aria-label="United States park alert map">
+          {/* Merged category filter row (also serves as the map's color legend) */}
+          <div
+            role="group"
+            aria-label="Filter map and recent changes by category"
+            className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-rule pb-2.5 font-mono text-xs tabular"
+          >
+            {CATEGORY_ORDER.map((key) => {
+              const isActive = selectedCategory === key
+              const isDimmed = selectedCategory !== 'all' && !isActive
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => setSelectedCategory((prev) => (prev === key ? 'all' : key))}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 transition-opacity hover:text-ink ${
+                    isActive
+                      ? 'font-semibold text-ink underline decoration-2 underline-offset-4'
+                      : isDimmed
+                        ? 'text-ink-muted opacity-45 hover:opacity-100'
+                        : 'text-ink'
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
+                    style={{ background: `var(--cat-${key})` }}
+                  />
+                  <span>{SHORT[key]}</span>
+                  <span className="text-ink-muted">{fmt(categoryCounts[key])}</span>
+                </button>
+              )
+            })}
+            {selectedCategory !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setSelectedCategory('all')}
+                className="ml-auto cursor-pointer text-[0.72rem] text-ink-muted underline decoration-rule underline-offset-2 hover:text-ink"
+              >
+                Clear
+              </button>
+            )}
           </div>
+
           {mapParks.length > 0 ? (
             <HistoricalParkMap
               parks={mapParks}
+              allParkCoords={allParkCoords}
               months={months}
               category={selectedCategory}
               windowKey={windowKey}
@@ -209,18 +198,19 @@ export default function HomeDashboard({
           )}
         </section>
 
-        <section aria-labelledby="dispatch-heading" className="border border-rule bg-surface">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule bg-paper-raised/45 px-4 py-3">
-            <div>
+        <section aria-labelledby="dispatch-heading">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-rule-strong pb-2">
+            <div className="flex items-baseline gap-2.5">
               <h2 id="dispatch-heading" className="text-base font-semibold leading-tight">
                 {dispatchHeading}
               </h2>
-              <p className="font-mono text-xs text-ink-muted tabular">
-                {filteredDispatch.length} {filteredDispatch.length === 1 ? 'change' : 'changes'}
-                {selectedCategory !== 'all' ? ` · ${SHORT[selectedCategory]}` : ''}
-              </p>
+              <span className="font-mono text-[0.7rem] text-ink-muted tabular">
+                {shownDispatch.length < filteredDispatch.length
+                  ? `${shownDispatch.length} of ${filteredDispatch.length}`
+                  : `${filteredDispatch.length}`}
+              </span>
             </div>
-            <div role="group" aria-label="Filter dispatch by change type" className="inline-flex border border-rule bg-surface text-xs">
+            <div role="group" aria-label="Filter recent changes" className="inline-flex text-xs">
               {([
                 ['all', 'All'],
                 ['posted', 'New'],
@@ -231,8 +221,10 @@ export default function HomeDashboard({
                   type="button"
                   aria-pressed={kindFilter === val}
                   onClick={() => setKindFilter(val)}
-                  className={`cursor-pointer px-2.5 py-1 font-medium transition-colors ${idx > 0 ? 'border-l border-rule' : ''} ${
-                    kindFilter === val ? 'bg-band text-band-ink' : 'text-ink-muted hover:text-ink'
+                  className={`cursor-pointer px-2 py-0.5 transition-colors ${idx > 0 ? 'ml-0.5' : ''} ${
+                    kindFilter === val
+                      ? 'font-semibold text-ink underline decoration-band-accent decoration-2 underline-offset-4'
+                      : 'text-ink-muted hover:text-ink'
                   }`}
                 >
                   {label}
@@ -242,54 +234,61 @@ export default function HomeDashboard({
           </div>
 
           {shownDispatch.length === 0 ? (
-            <p className="px-4 py-10 text-center text-sm text-ink-muted">
+            <p className="py-8 text-sm text-ink-muted">
               No recent changes match this filter.
             </p>
           ) : (
-            <ol className="divide-y divide-rule">
+            <ol className="divide-y divide-rule border-b border-rule">
               {shownDispatch.map((item) => (
-                <li key={item.id} className="px-4 py-3 transition-colors hover:bg-paper-raised/40">
-                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-ink-muted">
-                    <CategoryBadge category={item.category} />
-                    <span className="font-medium text-ink">
-                      {item.parks.length === 1 ? (
-                        <Link href={parkPath(item.parks[0].code)} className="no-underline hover:underline">
-                          {item.parks[0].name}
-                        </Link>
-                      ) : (
-                        <>
-                          <Link href={parkPath(item.parks[0].code)} className="no-underline hover:underline">
-                            {item.parks[0].name}
-                          </Link>{' '}
-                          <span className="font-normal text-ink-muted">+{item.parks.length - 1}</span>
-                        </>
-                      )}
+                <li key={item.id} className="py-2.5 transition-colors">
+                  <div className="flex items-center gap-x-1.5 text-[0.72rem] text-ink-muted">
+                    <span
+                      aria-hidden="true"
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{ background: `var(--cat-${item.categoryKey})` }}
+                      title={SHORT[item.categoryKey]}
+                    />
+                    <Link
+                      href={parkPath(item.parks[0].code)}
+                      title={item.parks[0].name}
+                      className="min-w-0 truncate font-medium text-ink-muted no-underline hover:text-ink hover:underline"
+                    >
+                      {shortParkName(item.parks[0].name)}
+                    </Link>
+                    {item.parks.length > 1 && (
+                      <span className="shrink-0 font-mono text-[0.68rem]">+{item.parks.length - 1}</span>
+                    )}
+                    <span aria-hidden="true" className="shrink-0">·</span>
+                    <span className="shrink-0 font-mono text-[0.68rem] tabular">
+                      {item.kind === 'posted' ? 'new' : item.statsLabel ?? 'edited'}
                     </span>
-                    <span aria-hidden="true">·</span>
-                    <span>{item.kind === 'posted' ? 'New' : item.statsLabel ?? 'Edited'}</span>
-                    <span aria-hidden="true">·</span>
-                    <time dateTime={item.seenAt} className="font-mono text-[0.72rem] tabular">
+                    <span aria-hidden="true" className="shrink-0">·</span>
+                    <time dateTime={item.seenAt} className="shrink-0 font-mono text-[0.68rem] tabular">
                       {item.timeLabel}
                     </time>
                   </div>
-                  <Link href={item.href} className="mt-1 block text-[0.95rem] font-semibold leading-snug no-underline hover:underline">
+                  <Link
+                    href={item.href}
+                    className="mt-0.5 block text-[0.9rem] font-medium leading-snug text-ink no-underline hover:underline"
+                  >
                     {item.title}
                   </Link>
-                  {item.diffSegments ? (
-                    <p className="mt-1 line-clamp-2 font-serif text-sm leading-relaxed text-ink">
-                      <DiffText segments={item.diffSegments} />
+                  {item.excerptText && (
+                    <p className="mt-0.5 line-clamp-1 font-serif text-[0.8rem] leading-snug text-ink-muted">
+                      {item.excerptText}
                     </p>
-                  ) : item.excerptText ? (
-                    <p className="mt-1 line-clamp-2 font-serif text-sm leading-relaxed text-ink-muted">{item.excerptText}</p>
-                  ) : null}
+                  )}
                 </li>
               ))}
             </ol>
           )}
 
-          <div className="border-t border-rule bg-paper/45 px-4 py-2.5 text-xs">
+          <div className="mt-3 flex items-center justify-between text-xs">
             <Link href={changesHref} className="font-medium no-underline hover:underline">
               All changes →
+            </Link>
+            <Link href="/trends" className="text-ink-muted no-underline hover:text-ink hover:underline">
+              Trends →
             </Link>
           </div>
         </section>

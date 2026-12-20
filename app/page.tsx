@@ -4,11 +4,11 @@ import HomeDashboard, { type DispatchItem } from '@/app/components/HomeDashboard
 import { getRecentChanges, getSiteIndex, type ChangeWithPark } from '@/lib/queries'
 import { categoryKey } from '@/lib/categories'
 import { getParkGeo } from '@/lib/park-locations'
-import { historicalParkMapData } from '@/lib/park-map'
-import { alertPath } from '@/lib/paths'
+import { historicalParkMapData, projectPark } from '@/lib/park-map'
+import { alertPath, NON_GEOGRAPHIC_PARK_CODES } from '@/lib/paths'
 import { dayKey, formatClock, formatInstantDay } from '@/lib/time'
 import { monthsBetween, RECORD_START_DAY } from '@/lib/timeline'
-import { diffExcerpt, diffStats, wordDiff } from '@/lib/word-diff'
+import { diffStats, wordDiff } from '@/lib/word-diff'
 
 // Rendered per request; data comes from the five-minute cache in lib/queries.ts.
 export const dynamic = 'force-dynamic'
@@ -44,21 +44,24 @@ function groupRecentChanges(changes: ChangeWithPark[]): DispatchItem[] {
     const prev = c.previous
     const bodyDiff = prev ? wordDiff(prev.description ?? '', c.row.description ?? '') : null
     const stats = bodyDiff ? diffStats(bodyDiff) : null
-    const diffSegments = bodyDiff ? diffExcerpt(bodyDiff, 18) : null
     const desc = (c.row.description ?? '').trim()
-    const excerptText = !diffSegments && desc ? (desc.length > 160 ? desc.slice(0, 159).trimEnd() + '…' : desc) : null
+    const excerptText = c.kind === 'posted' && desc ? (desc.length > 140 ? desc.slice(0, 139).trimEnd() + '…' : desc) : null
 
     const itemDay = dayKey(c.row.fetched_at)
     const timeLabel = itemDay === nowDay ? formatClock(c.row.fetched_at) : formatInstantDay(c.row.fetched_at)
 
     const statsLabel =
-      stats && (stats.added > 0 || stats.removed > 0)
-        ? `Edited · +${stats.added} −${stats.removed}w`
-        : prev && prev.title !== c.row.title
-          ? 'Title edited'
-          : prev && prev.category !== c.row.category
-            ? 'Category changed'
-            : null
+      stats && stats.added > 0 && stats.removed > 0
+        ? `+${stats.added} −${stats.removed}w`
+        : stats && stats.added > 0
+          ? `+${stats.added}w`
+          : stats && stats.removed > 0
+            ? `−${stats.removed}w`
+            : prev && prev.title !== c.row.title
+              ? 'title edited'
+              : prev && prev.category !== c.row.category
+                ? 'category changed'
+                : null
 
     return {
       id: c.row.id,
@@ -72,7 +75,7 @@ function groupRecentChanges(changes: ChangeWithPark[]): DispatchItem[] {
       timeLabel,
       statsLabel,
       excerptText,
-      diffSegments,
+      diffSegments: null,
     }
   })
 }
@@ -94,23 +97,33 @@ export default async function Home() {
       ? historicalParkMapData(parks, alerts, geo, now, RECORD_START_DAY, months)
       : { months, parks: [] }
 
+  const allParkCoords: { code: string; x: number; y: number }[] = []
+  const seenCoords = new Set<string>()
+  for (const [code, loc] of geo) {
+    if (NON_GEOGRAPHIC_PARK_CODES.has(code) || seenCoords.has(code)) continue
+    const xy = projectPark(loc)
+    if (xy) {
+      allParkCoords.push({ code, x: xy[0], y: xy[1] })
+      seenCoords.add(code)
+    }
+  }
+
   return (
     <>
       <TitleBand
         title="National Park alerts"
         aside={
           <span className="font-mono text-xs text-ink-muted tabular">
-            {fmt(alerts.length)} archived · {fmt(postedNow)} active now
+            {fmt(postedNow)} active · {fmt(alerts.length)} archived
           </span>
         }
-      >
-        <p>Historical archive and live feed of alerts from the National Park Service.</p>
-      </TitleBand>
+      />
 
       <main id="main" className="mx-auto max-w-5xl px-5 py-5 sm:px-8">
         <HomeDashboard
           activeByCategory={activeByCategory}
           mapParks={mapData.parks}
+          allParkCoords={allParkCoords}
           months={mapData.months}
           dispatch={dispatch}
           dispatchHeading={dispatchHeading}
