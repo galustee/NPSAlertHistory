@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import TitleBand from '@/app/components/TitleBand'
 import ActiveStockChart from '@/app/components/ActiveStockChart'
 import HazardAtlas from '@/app/components/HazardAtlas'
-import LatSeasonalityChart from '@/app/components/LatSeasonalityChart'
+import SeasonalMapAtlas from '@/app/components/SeasonalMapAtlas'
 import SystemPulseCalendar from '@/app/components/SystemPulseCalendar'
 import ActiveAgeBeeswarm from '@/app/components/ActiveAgeBeeswarm'
 import SurvivalCurveChart from '@/app/components/SurvivalCurveChart'
@@ -18,7 +18,7 @@ export const dynamic = 'force-dynamic'
 
 const title = 'Trends'
 const description =
-  'National Park Service alerts recorded since January 2026: volume, topics by park and latitude, active alert age, category changes, edits, and park comparisons.'
+  'National Park Service alerts recorded since January 2026: volume, topics by park and season, active alert age, category changes, edits, and park comparisons.'
 
 export const metadata: Metadata = {
   title: 'National Park alert trends',
@@ -42,7 +42,6 @@ export default async function TrendsPage() {
   const {
     hazardAtlas,
     allParkCoords,
-    latSeasonality,
     posted,
     postedExplorer,
     survival,
@@ -91,9 +90,13 @@ export default async function TrendsPage() {
             <HazardAtlas atlas={hazardAtlas} allParkCoords={allParkCoords} partialMonthNote={partialMonthNote} />
           </Section>
 
-        <Section id="latitude" heading="Topics by latitude" meta={`${fmt(latSeasonality.parksMapped)} parks`}>
-          <LatSeasonalityChart data={latSeasonality} />
-        </Section>
+          <Section id="season" heading="By season" meta={`${fmt(allParkCoords.length)} parks`}>
+            <SeasonalMapAtlas
+              atlas={hazardAtlas}
+              allParkCoords={allParkCoords}
+              partialMonthNote={partialMonthNote}
+            />
+          </Section>
 
         <Section id="daily" heading="Daily count" meta={`${fmt(pulse.totalPosted)} posted`}>
           <SystemPulseCalendar pulse={pulse} coverage={coverage} />
