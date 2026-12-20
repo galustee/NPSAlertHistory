@@ -11,6 +11,7 @@ import {
   computeSurvivalCurves,
   computeWilsonFunnel,
   extractVolatileAlerts,
+  filterPostedExplorer,
   segmentSpanByCategory,
   wilsonInterval,
 } from '../lib/data-science'
@@ -324,5 +325,36 @@ test('computePostedSeries excludes pre-record alerts and computeExactSurvivalCur
   assert.equal(surv.stillActiveCount, 1)
   assert.equal(surv.curves.find((c) => c.category === 'caution')?.n, 0)
   assert.equal(surv.curves.find((c) => c.category === 'closure')?.medianDays, 4)
+})
+
+test('filterPostedExplorer cross-filters by date window, category, and park', () => {
+  const data = {
+    parks: [
+      { code: 'yose', name: 'Yosemite National Park', x: 120, y: 260, states: 'CA' },
+      { code: 'mora', name: 'Mount Rainier National Park', x: 110, y: 80, states: 'WA' },
+    ],
+    items: [
+      [0, '66925b3a', '2026-01-24', 0, 3, 'Tioga Road closed'] as [number, string, string, number, number, string],
+      [0, 'a1b2c3d4', '2026-07-01', 1, 2, 'Extreme heat warning'] as [number, string, string, number, number, string],
+      [1, 'e5f6a7b8', '2026-01-24', 0, 5, 'Paradise Road closed'] as [number, string, string, number, number, string],
+      [1, 'c9d0e1f2', '2026-01-25', 3, 1, 'Visitor center hours'] as [number, string, string, number, number, string],
+    ],
+  }
+
+  const jan = filterPostedExplorer(data, { from: '2026-01-24', to: '2026-01-25' })
+  assert.equal(jan.total, 3)
+  assert.equal(jan.parkCount, 2)
+  assert.deepEqual(jan.byCategory, { closure: 2, danger: 0, caution: 0, info: 1 })
+  assert.equal(jan.parks[0].code, 'mora')
+  assert.equal(jan.parks[0].count, 2)
+
+  const janClosures = filterPostedExplorer(data, { from: '2026-01-24', to: '2026-01-25', cat: 'closure' })
+  assert.equal(janClosures.total, 2)
+  assert.deepEqual(janClosures.byCategory, { closure: 2, danger: 0, caution: 0, info: 1 })
+
+  const yose = filterPostedExplorer(data, { park: 'YOSE' })
+  assert.equal(yose.total, 2)
+  assert.equal(yose.parkCount, 1)
+  assert.equal(yose.items[0].parkCode, 'yose')
 })
 

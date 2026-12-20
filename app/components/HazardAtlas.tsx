@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
+import { useTrendsFilter } from '@/app/components/TrendsFilterContext'
 import { circularPeakMonth } from '@/lib/data-science'
 import { parkPath } from '@/lib/paths'
 
@@ -88,6 +89,8 @@ export default function HazardAtlas({
     return withGeo[0]?.label ?? sortedRows[0]?.label ?? ''
   }, [atlas.rows, sortedRows])
 
+  const filter = useTrendsFilter()
+  const pinnedPark = filter?.park ?? null
   const [selectedHazard, setSelectedHazard] = useState<string>(defaultLabel)
   const [selectedMonthIdx, setSelectedMonthIdx] = useState<number | null>(null)
   const [scale, setScale] = useState<'share' | 'row' | 'global'>('share')
@@ -251,14 +254,26 @@ export default function HazardAtlas({
                 {plotted.map((p) => {
                   const r = radius(p.count)
                   const isHov = hoverCode === p.code
+                  const isPinned = pinnedPark === p.code
                   return (
                     <Link key={p.code} href={parkPath(p.code)}>
+                      {isPinned && (
+                        <circle
+                          cx={p.x}
+                          cy={p.y}
+                          r={r + 4}
+                          fill="none"
+                          stroke="var(--band-accent)"
+                          strokeWidth={2.4}
+                          pointerEvents="none"
+                        />
+                      )}
                       <circle
                         cx={p.x}
                         cy={p.y}
                         r={r}
                         fill="var(--chart)"
-                        fillOpacity={isHov ? 0.98 : 0.78}
+                        fillOpacity={isHov || isPinned ? 0.98 : 0.78}
                         stroke="var(--paper)"
                         strokeWidth={isHov ? 2.2 : 1.1}
                         className="cursor-pointer transition-opacity"

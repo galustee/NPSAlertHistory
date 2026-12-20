@@ -11,6 +11,7 @@ import { firstNpsDay, postedBeforeRecord, postedDay, RECORD_START_DAY, type Span
 
 const DAY_MS = 86_400_000
 
+export type { MainCategory }
 export type SurvivalCategory = MainCategory
 
 function daysBetween(startDay: string, endDay: string): string[] {
@@ -1030,3 +1031,132 @@ export function computeExactSurvivalCurves(alerts: StockAlertInput[], now: strin
   }
 }
 
+// ---------------------------------------------------------------------------
+// 10. Linked Brushing Index (compact client cross-filter for /trends)
+// ---------------------------------------------------------------------------
+
+export const EXPLORER_CATS: readonly MainCategory[] = ['closure', 'danger', 'caution', 'info']
+
+export interface PostedParkRef {
+  code: string
+  name: string
+  x: number | null
+  y: number | null
+  states?: string
+}
+
+/**
+ * Compact per-alert record sent to /trends for instant client-side brushing:
+ * `[parkIdx, compactId, postedDay, catIdx (0..3), versionCount, title]`.
+ */
+export type PostedAlertTuple = [
+  parkIdx: number,
+  id: string,
+  day: string,
+  catIdx: number,
+  versions: number,
+  title: string,
+]
+
+export interface PostedExplorerData {
+  parks: PostedParkRef[]
+  items: PostedAlertTuple[]
+}
+
+export interface PostedExplorerFilter {
+  from?: string | null
+  to?: string | null
+  cat?: MainCategory | null
+  park?: string | null
+}
+
+export interface FilteredPostedAlert {
+  parkCode: string
+  parkName: string
+  id: string
+  day: string
+  cat: MainCategory
+  versions: number
+  title: string
+}
+
+export interface FilteredPostedPark {
+  parkIdx: number
+  code: string
+  name: string
+  x: number | null
+  y: number | null
+  states?: string
+  count: number
+}
+
+export interface PostedExplorerResult {
+  items: FilteredPostedAlert[]
+  byCategory: Record<MainCategory, number>
+  parks: FilteredPostedPark[]
+  total: number
+  parkCount: number
+}
+
+/**
+ * Filters compact posted-alert records by date range, category, and/or park
+ * code, returning matching alerts plus category and per-park counts.
+ */
+export function filterPostedExplorer(
+  data: PostedExplorerData,
+  filter: PostedExplorerFilter
+): PostedExplorerResult {
+  const from = filter.from ?? null
+  const to = filter.to ?? null
+  const catFilter = filter.cat ?? null
+  const parkFilter = filter.park ? filter.park.toLowerCase() : null
+
+  const byCategory: Record<MainCategory, number> = { closure: 0, danger: 0, caution: 0, info: 0 }
+  const parkCounts = new Map<number, number>()
+  const items: FilteredPostedAlert[] = []
+
+  for (const [parkIdx, id, day, catIdx, versions, title] of data.items) {
+    if (from && day < from) continue
+    if (to && day > to) continue
+    const park = data.parks[parkIdx]
+    if (!park) continue
+    if (parkFilter && park.code !== parkFilter) continue
+    const cat = EXPLORER_CATS[catIdx]
+    if (!cat) continue
+    byCategory[cat]++
+    if (catFilter && cat !== catFilter) continue
+    parkCounts.set(parkIdx, (parkCounts.get(parkIdx) ?? 0) + 1)
+    items.push({
+      parkCode: park.code,
+      parkName: park.name,
+      id,
+      day,
+      cat,
+      versions,
+      title,
+    })
+  }
+
+  const parks: FilteredPostedPark[] = [...parkCounts.entries()]
+    .map(([parkIdx, count]) => {
+      const p = data.parks[parkIdx]
+      return {
+        parkIdx,
+        code: p.code,
+        name: p.name,
+        x: p.x,
+        y: p.y,
+        ...(p.states ? { states: p.states } : {}),
+        count,
+      }
+    })
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+
+  return {
+    items,
+    byCategory,
+    parks,
+    total: items.length,
+    parkCount: parks.length,
+  }
+}

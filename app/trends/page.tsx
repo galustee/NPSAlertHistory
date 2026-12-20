@@ -9,6 +9,7 @@ import SurvivalCurveChart from '@/app/components/SurvivalCurveChart'
 import CategoryTransitionMatrix from '@/app/components/CategoryTransitionMatrix'
 import VolatileAlertsGallery from '@/app/components/VolatileAlertsGallery'
 import ParkBehaviorChart from '@/app/components/ParkBehaviorChart'
+import { TrendsFilterProvider } from '@/app/components/TrendsFilterContext'
 import { getTrendsData } from '@/lib/insights-data'
 import { RECORD_START_DAY } from '@/lib/timeline'
 
@@ -43,6 +44,7 @@ export default async function TrendsPage() {
     allParkCoords,
     latSeasonality,
     posted,
+    postedExplorer,
     survival,
     ageSummary,
     coverage,
@@ -73,14 +75,21 @@ export default async function TrendsPage() {
         <p>National Park Service alerts recorded since Jan 2, 2026.</p>
       </TitleBand>
 
-      <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8">
-        <Section id="posted" heading="Alerts posted" meta={`${fmt(posted.totalPosted)} in 2026`} flush>
-          <ActiveStockChart posted={posted} coverage={coverage} shockwaves={pulse.shockwaves} />
-        </Section>
+      <TrendsFilterProvider>
+        <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8">
+          <Section id="posted" heading="Alerts posted" meta={`${fmt(posted.totalPosted)} in 2026`} flush>
+            <ActiveStockChart
+              posted={posted}
+              coverage={coverage}
+              shockwaves={pulse.shockwaves}
+              postedExplorer={postedExplorer}
+              allParkCoords={allParkCoords}
+            />
+          </Section>
 
-        <Section id="topics" heading="Alert topics">
-          <HazardAtlas atlas={hazardAtlas} allParkCoords={allParkCoords} partialMonthNote={partialMonthNote} />
-        </Section>
+          <Section id="topics" heading="Alert topics">
+            <HazardAtlas atlas={hazardAtlas} allParkCoords={allParkCoords} partialMonthNote={partialMonthNote} />
+          </Section>
 
         <Section id="latitude" heading="Topics by latitude" meta={`${fmt(latSeasonality.parksMapped)} parks`}>
           <LatSeasonalityChart data={latSeasonality} />
@@ -118,7 +127,8 @@ export default async function TrendsPage() {
         <Section id="parks" heading="By park" meta={`${fmt(behavior.points.length)} parks`}>
           <ParkBehaviorChart behavior={behavior} />
         </Section>
-      </main>
+        </main>
+      </TrendsFilterProvider>
     </>
   )
 }

@@ -3,6 +3,8 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
+import ParkCombobox from '@/app/components/ParkCombobox'
+import { useTrendsFilter } from '@/app/components/TrendsFilterContext'
 import type { ParkBehaviorPoint, ParkBehaviorSummary } from '@/lib/analytics'
 import { computeWilsonFunnel } from '@/lib/data-science'
 import { parkPath } from '@/lib/paths'
@@ -43,17 +45,32 @@ function shortParkName(name: string): string {
 /**
  * Clean park comparison scatterplot with horizontal axis labels, muted
  * typical-range band (95% binomial interval for alert count), width-aware
- * label collision avoidance, and a readable standout-parks strip below.
+ * label collision avoidance, "Find park" pinning, and standout-parks strip.
  */
 export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehaviorSummary }) {
   const router = useRouter()
+  const filter = useTrendsFilter()
   const [scope, setScope] = useState<'all' | 'np'>('all')
   const [yMetric, setYMetric] = useState<YMetric>('severeShare')
   const [hovered, setHovered] = useState<ParkBehaviorPoint | null>(null)
+  const [localPark, setLocalPark] = useState<string | null>(null)
+
+  const pinnedCode = filter ? filter.park : localPark
+  const setPinnedCode = filter ? filter.setPark : setLocalPark
 
   const points = useMemo(
     () => (scope === 'np' ? behavior.points.filter(isNationalPark) : behavior.points),
     [behavior.points, scope]
+  )
+
+  const pinnedPoint = useMemo(
+    () => (pinnedCode ? behavior.points.find((p) => p.code === pinnedCode) ?? null : null),
+    [behavior.points, pinnedCode]
+  )
+
+  const parkOptions = useMemo(
+    () => behavior.points.map((p) => ({ code: p.code, name: p.name })).sort((a, b) => a.name.localeCompare(b.name)),
+    [behavior.points]
   )
 
   const npCount = useMemo(() => behavior.points.filter(isNationalPark).length, [behavior.points])
@@ -133,12 +150,14 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
   // Width-aware collision check so park labels never overlap on dense production data.
   const labeled = useMemo(() => {
     const scored = [...points].sort((a, b) => {
+      const pinA = pinnedCode && a.code === pinnedCode ? 100 : 0
+      const pinB = pinnedCode && b.code === pinnedCode ? 100 : 0
       const outA = yMetric === 'severeShare' && funnel.statusByCode[a.code] !== 'within' ? 2.2 : 0
       const outB = yMetric === 'severeShare' && funnel.statusByCode[b.code] !== 'within' ? 2.2 : 0
       const boostA = isNationalPark(a) ? 0.9 : 0
       const boostB = isNationalPark(b) ? 0.9 : 0
-      const sA = Math.log10(a.alerts + 1) * 1.4 + (yValue(a) / Math.max(0.1, yDomainMax)) * 1.1 + boostA + outA
-      const sB = Math.log10(b.alerts + 1) * 1.4 + (yValue(b) / Math.max(0.1, yDomainMax)) * 1.1 + boostB + outB
+      const sA = pinA + Math.log10(a.alerts + 1) * 1.4 + (yValue(a) / Math.max(0.1, yDomainMax)) * 1.1 + boostA + outA
+      const sB = pinB + Math.log10(b.alerts + 1) * 1.4 + (yValue(b) / Math.max(0.1, yDomainMax)) * 1.1 + boostB + outB
       return sB - sA
     })
     const boxes: { x0: number; x1: number; y0: number; y1: number }[] = []
@@ -158,14 +177,14 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
       const y0 = ty - 11
       const y1 = ty + 3
       const collides = boxes.some((b) => !(x1 < b.x0 || x0 > b.x1 || y1 < b.y0 || y0 > b.y1))
-      if (!collides) {
+      if (!collides || p.code === pinnedCode) {
         boxes.push({ x0, x1, y0, y1 })
         chosen.push({ p, cx, cy, tx, ty, anchor: alignRight ? 'end' : 'start', text })
       }
     }
     return chosen
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [points, minX, maxX, yMetric, funnel, yDomainMax])
+  }, [points, minX, maxX, yMetric, funnel, yDomainMax, pinnedCode])
 
   const standoutList = useMemo(() => {
     if (yMetric === 'severeShare') {
@@ -262,8 +281,55 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
               </button>
             </div>
           )}
+          <div className="w-40">
+            <label htmlFor="behavior-find-park" className="sr-only">
+              Find park
+            </label>
+            <ParkCombobox
+              id="behavior-find-park"
+              name="park"
+              parks={parkOptions}
+              placeholder="Find park…"
+              clearOnSelect
+              onSelectPark={(p) => {
+                setPinnedCode(p.code)
+                if (scope === 'np') {
+                  const match = behavior.points.find((bp) => bp.code === p.code)
+                  if (match && !isNationalPark(match)) setScope('all')
+                }
+              }}
+              inputClassName="field-control !min-h-0 py-1 px-2 text-xs"
+              menuClassName="right-0 w-72 max-w-[calc(100vw-2rem)]"
+            />
+          </div>
         </div>
       </div>
+
+      {pinnedPoint && (
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-y border-rule py-1.5 font-mono text-xs tabular">
+          <span className="flex flex-wrap items-center gap-x-2 text-ink">
+            <span className="inline-block h-2.5 w-2.5 rounded-full border-2 border-band-accent" aria-hidden="true" />
+            <strong className="font-sans font-semibold">{pinnedPoint.name}</strong>
+            <span className="text-ink-muted">·</span>
+            <span>{formatMetric(pinnedPoint)}</span>
+            {yMetric === 'severeShare' && (
+              <span className="text-ink-muted">(avg {Math.round(funnel.meanShare * 100)}%)</span>
+            )}
+          </span>
+          <span className="flex items-center gap-3">
+            <Link href={parkPath(pinnedPoint.code)} className="font-sans text-xs no-underline hover:underline">
+              Open park →
+            </Link>
+            <button
+              type="button"
+              onClick={() => setPinnedCode(null)}
+              className="cursor-pointer text-[0.72rem] text-ink-muted underline decoration-rule underline-offset-2 hover:text-ink"
+            >
+              Clear
+            </button>
+          </span>
+        </div>
+      )}
 
       <svg
         viewBox={`0 0 ${W} ${H}`}
@@ -350,9 +416,10 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
           const cy = yPos(yValue(p))
           const isNP = isNationalPark(p)
           const isHov = hovered?.code === p.code
+          const isPinned = pinnedCode === p.code
           const status = funnel.statusByCode[p.code]
           const isOutlier = yMetric === 'severeShare' && status !== 'within'
-          const r = isHov ? 6.5 : isOutlier ? 4.6 : isNP ? 4.2 : 3
+          const r = isHov || isPinned ? 6.2 : isOutlier ? 4.6 : isNP ? 4.2 : 3
           const fill =
             yMetric === 'severeShare'
               ? status === 'above'
@@ -366,23 +433,35 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
                 ? 'var(--band-accent)'
                 : 'var(--chart)'
           return (
-            <circle
-              key={p.code}
-              cx={cx}
-              cy={cy}
-              r={r}
-              fill={fill}
-              fillOpacity={isHov ? 1 : isOutlier ? 0.92 : isNP ? 0.72 : 0.28}
-              stroke={isHov ? 'var(--ink)' : 'var(--paper)'}
-              strokeWidth={isHov ? 1.8 : 0.8}
-              className="cursor-pointer transition-opacity"
-              onMouseEnter={() => setHovered(p)}
-              onClick={() => router.push(parkPath(p.code))}
-            >
-              <title>
-                {p.name}: {formatMetric(p)}
-              </title>
-            </circle>
+            <g key={p.code}>
+              {isPinned && (
+                <circle
+                  cx={cx}
+                  cy={cy}
+                  r={10.5}
+                  fill="none"
+                  stroke="var(--band-accent)"
+                  strokeWidth={2.2}
+                  pointerEvents="none"
+                />
+              )}
+              <circle
+                cx={cx}
+                cy={cy}
+                r={r}
+                fill={fill}
+                fillOpacity={isHov || isPinned ? 1 : isOutlier ? 0.92 : isNP ? 0.72 : 0.28}
+                stroke={isHov || isPinned ? 'var(--ink)' : 'var(--paper)'}
+                strokeWidth={isHov || isPinned ? 1.8 : 0.8}
+                className="cursor-pointer transition-opacity"
+                onMouseEnter={() => setHovered(p)}
+                onClick={() => router.push(parkPath(p.code))}
+              >
+                <title>
+                  {p.name}: {formatMetric(p)}
+                </title>
+              </circle>
+            </g>
           )
         })}
 

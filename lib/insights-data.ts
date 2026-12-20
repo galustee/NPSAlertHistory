@@ -1,18 +1,23 @@
 import { getPollRunCoverage, getSiteIndex } from '@/lib/queries'
 import { mostEditedGroups, staleness } from '@/lib/insights'
 import { computeParkBehavior, computeSystemPulse } from '@/lib/analytics'
+import { categoryKey } from '@/lib/categories'
 import { dailyCoverageSeries, summarizeMonthlyCoverage } from '@/lib/coverage'
 import {
   computeActiveAgePoints,
   computeExactSurvivalCurves,
   computeLatSeasonalityFromHazardGeo,
   computePostedSeries,
+  EXPLORER_CATS,
+  type PostedAlertTuple,
+  type PostedExplorerData,
+  type PostedParkRef,
 } from '@/lib/data-science'
-import { NON_GEOGRAPHIC_PARK_CODES } from '@/lib/paths'
+import { compactAlertId, NON_GEOGRAPHIC_PARK_CODES } from '@/lib/paths'
 import { getParkGeo } from '@/lib/park-locations'
 import { projectPark } from '@/lib/park-map'
 import { dayKey } from '@/lib/time'
-import { RECORD_START_DAY } from '@/lib/timeline'
+import { postedDay, RECORD_START_DAY } from '@/lib/timeline'
 
 export interface MappedHazardPark {
   code: string
@@ -89,11 +94,41 @@ export async function getTrendsData(now: string) {
   const coverage = dailyCoverageSeries(RECORD_START_DAY, endDay, undefined, extraCounts)
   const monthlyCoverage = summarizeMonthlyCoverage(coverage)
 
+  // Compact client cross-filter index: only alerts posted since RECORD_START_DAY.
+  const explorerParkIdx = new Map<string, number>()
+  const explorerParks: PostedParkRef[] = []
+  const explorerItems: PostedAlertTuple[] = []
+  const catIdxMap = new Map<string, number>(EXPLORER_CATS.map((c, i) => [c, i]))
+  for (const a of alerts) {
+    const pDay = postedDay(a.firstSeenAt, a.firstNpsDate)
+    if (pDay < RECORD_START_DAY || pDay > endDay) continue
+    const cat = categoryKey(a.category)
+    const cIdx = catIdxMap.get(cat)
+    if (cIdx === undefined) continue
+    let pIdx = explorerParkIdx.get(a.parkCode)
+    if (pIdx === undefined) {
+      const loc = NON_GEOGRAPHIC_PARK_CODES.has(a.parkCode) ? undefined : geo.get(a.parkCode)
+      const xy = loc ? projectPark(loc) : null
+      pIdx = explorerParks.length
+      explorerParkIdx.set(a.parkCode, pIdx)
+      explorerParks.push({
+        code: a.parkCode,
+        name: a.parkName,
+        x: xy ? Math.round(xy[0] * 10) / 10 : null,
+        y: xy ? Math.round(xy[1] * 10) / 10 : null,
+        ...(loc?.states ? { states: loc.states } : {}),
+      })
+    }
+    explorerItems.push([pIdx, compactAlertId(a.npsAlertId), pDay, cIdx, a.versionCount, a.title])
+  }
+  const postedExplorer: PostedExplorerData = { parks: explorerParks, items: explorerItems }
+
   return {
     hazardAtlas,
     allParkCoords,
     latSeasonality: computeLatSeasonalityFromHazardGeo(hazardGeo, allGeoParkCodes, latByCode),
     posted: computePostedSeries(alerts, now),
+    postedExplorer,
     survival: computeExactSurvivalCurves(alerts, now),
     ageSummary: computeActiveAgePoints(alerts, now),
     coverage,

@@ -47,7 +47,10 @@ export default function ParkCombobox({
   defaultValue = '',
   placeholder = 'Find a park (e.g. Yosemite)',
   inputClassName = 'field-control',
+  menuClassName = 'inset-x-0',
   navigateOnSelect = false,
+  onSelectPark,
+  clearOnSelect = false,
 }: {
   parks: ParkOption[]
   id?: string
@@ -55,7 +58,10 @@ export default function ParkCombobox({
   defaultValue?: string
   placeholder?: string
   inputClassName?: string
+  menuClassName?: string
   navigateOnSelect?: boolean
+  onSelectPark?: (park: ParkOption) => void
+  clearOnSelect?: boolean
 }) {
   const router = useRouter()
   const listId = useId()
@@ -68,10 +74,12 @@ export default function ParkCombobox({
   const showMenu = open && matches.length > 0
 
   const selectPark = (park: ParkOption) => {
-    setValue(park.name)
+    setValue(clearOnSelect ? '' : park.name)
     setOpen(false)
     setActiveIdx(-1)
-    if (navigateOnSelect) {
+    if (onSelectPark) {
+      onSelectPark(park)
+    } else if (navigateOnSelect) {
       router.push(parkPath(park.code))
     }
   }
@@ -129,7 +137,7 @@ export default function ParkCombobox({
         <ul
           id={listId}
           role="listbox"
-          className="absolute inset-x-0 top-full z-30 mt-1 max-h-72 overflow-y-auto border border-rule-strong bg-surface shadow-lg"
+          className={`absolute top-full z-30 mt-1 max-h-72 overflow-y-auto border border-rule-strong bg-surface shadow-lg ${menuClassName}`}
         >
           {matches.map((p, idx) => {
             const isActive = idx === activeIdx

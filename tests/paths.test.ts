@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { alertPath, alertSlug, canonicalParkCode, parseAlertParam, slugifyAlertTitle } from '../lib/paths'
+import { alertPath, alertSlug, canonicalParkCode, compactAlertId, parseAlertParam, slugifyAlertTitle } from '../lib/paths'
 import { alertIdSchema } from '../lib/validation'
 
 const UUID = '66925B3A-390A-40B0-AEBE-D4EB6D5A0528'
@@ -18,10 +18,16 @@ test('slugifyAlertTitle normalizes punctuation, diacritics, and truncates on wor
   assert.equal(long, 'water-pipeline-break-limited-water-on-corridor')
 })
 
+test('compactAlertId trims standard UUIDs and preserves non-UUID IDs', () => {
+  assert.equal(compactAlertId(UUID), '66925b3a')
+  assert.equal(compactAlertId('a-paradise'), 'a-paradise')
+})
+
 test('alertSlug pairs readable title slug with lowercase 8-char UUID prefix', () => {
   const slug = alertSlug(UUID, 'Tioga Road closed')
   assert.equal(slug, 'tioga-road-closed-66925b3a')
   assert.ok(alertIdSchema.safeParse(slug).success)
+  assert.equal(alertSlug('66925b3a', 'Tioga Road closed'), 'tioga-road-closed-66925b3a')
   assert.equal(alertSlug(UUID), '66925b3a')
   assert.equal(alertSlug(UUID, '!!!'), '66925b3a')
   assert.equal(alertSlug('a-tioga', 'Tioga Road closed'), 'a-tioga')
@@ -29,6 +35,7 @@ test('alertSlug pairs readable title slug with lowercase 8-char UUID prefix', ()
 
 test('alertPath builds readable park alert URLs', () => {
   assert.equal(alertPath('YOSE', UUID, 'Tioga Road closed'), '/parks/yose/alerts/tioga-road-closed-66925b3a')
+  assert.equal(alertPath('YOSE', '66925b3a', 'Tioga Road closed'), '/parks/yose/alerts/tioga-road-closed-66925b3a')
   assert.equal(alertPath('es-es/cham', UUID, 'Visitor Center Hours'), '/parks/cham/alerts/visitor-center-hours-66925b3a')
 })
 
