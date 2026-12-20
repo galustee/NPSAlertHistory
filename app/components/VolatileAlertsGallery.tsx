@@ -41,7 +41,7 @@ export default function VolatileAlertsGallery({
     while (d.getTime() < t1) {
       if (d.getUTCMonth() % 2 === 0) {
         const f = (d.getTime() - t0) / span
-        if (f > 0.03 && f < 0.94) {
+        if (f > 0.03 && f < 0.88) {
           out.push({ ms: d.getTime(), label: d.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }) })
         }
       }
@@ -67,9 +67,9 @@ export default function VolatileAlertsGallery({
   }
 
   return (
-    <div className="border border-rule bg-surface p-4 sm:p-5">
+    <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 font-mono text-[0.7rem] text-ink-muted">
-        <span>Each bar is one wording edit · taller = more words changed</span>
+        <span>Bar height = words changed</span>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {KEY_CATS.map(([k, label]) => (
             <span key={k} className="inline-flex items-center gap-1">

@@ -96,7 +96,7 @@ export default function SystemPulseCalendar({
     const t = Math.sqrt(v / maxVal)
     const base = metric === 'all' ? 'var(--chart)' : 'var(--viz-up)'
     const pct = Math.round(18 + t * 80)
-    return `color-mix(in oklab, ${base} ${pct}%, var(--surface))`
+    return `color-mix(in oklab, ${base} ${pct}%, var(--paper))`
   }
 
   const CELL = 13
@@ -113,8 +113,8 @@ export default function SystemPulseCalendar({
   const hoveredCov = hovered ? covByDay.get(hovered.day) : undefined
 
   return (
-    <div className="space-y-4">
-      <div className="border border-rule bg-surface p-4 sm:p-5">
+    <div className="space-y-5">
+      <div>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="min-h-5 font-mono text-xs tabular" aria-live="polite">
             {hovered ? (
@@ -141,7 +141,7 @@ export default function SystemPulseCalendar({
             )}
           </div>
 
-          <div role="group" aria-label="Pulse calendar metric" className="inline-flex shrink-0 border border-rule bg-paper text-xs">
+          <div role="group" aria-label="Pulse calendar metric" className="inline-flex shrink-0 border border-rule bg-surface text-xs">
             <button
               type="button"
               aria-pressed={metric === 'all'}
@@ -301,13 +301,11 @@ export default function SystemPulseCalendar({
       </div>
 
       {pulse.shockwaves.length > 0 && (
-        <div>
-          <p className="mb-2 font-mono text-xs uppercase tracking-wide text-ink-muted">
-            Biggest multi-park days
-          </p>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="border-t border-rule pt-4">
+          <p className="mb-2.5 font-mono text-xs text-ink-muted">Busiest days</p>
+          <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
             {pulse.shockwaves.map((s) => (
-              <div key={s.day} className="flex flex-col justify-between border border-rule bg-surface p-3.5">
+              <div key={s.day} className="flex flex-col justify-between border-t border-rule/80 pt-2.5">
                 <div>
                   <div className="flex items-baseline justify-between gap-2">
                     <Link
@@ -321,19 +319,12 @@ export default function SystemPulseCalendar({
                     </span>
                   </div>
                   {s.topTerms.length > 0 && (
-                    <p className="mt-1.5 flex flex-wrap gap-1">
-                      {s.topTerms.map((term) => (
-                        <span
-                          key={term}
-                          className="border border-rule bg-paper px-1.5 py-0.5 font-mono text-[0.68rem] text-ink"
-                        >
-                          {term}
-                        </span>
-                      ))}
+                    <p className="mt-1 font-mono text-[0.7rem] text-ink-muted">
+                      {s.topTerms.join(', ')}
                     </p>
                   )}
                 </div>
-                <p className="mt-2.5 truncate text-xs text-ink-muted">
+                <p className="mt-1.5 truncate text-xs text-ink-muted">
                   {s.sampleParks.map((p, i) => (
                     <span key={p.code}>
                       {i > 0 ? ', ' : ''}

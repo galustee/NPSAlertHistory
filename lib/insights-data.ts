@@ -67,9 +67,17 @@ export async function getTrendsData(now: string) {
   }
 
   const latByCode = new Map<string, number>()
+  const allParkCoords: { code: string; x: number; y: number }[] = []
+  const seenCoords = new Set<string>()
   for (const [code, loc] of geo) {
-    if (!NON_GEOGRAPHIC_PARK_CODES.has(code) && Number.isFinite(loc.lat)) {
-      latByCode.set(code, loc.lat)
+    if (NON_GEOGRAPHIC_PARK_CODES.has(code)) continue
+    if (Number.isFinite(loc.lat)) latByCode.set(code, loc.lat)
+    if (!seenCoords.has(code)) {
+      const xy = projectPark(loc)
+      if (xy) {
+        allParkCoords.push({ code, x: xy[0], y: xy[1] })
+        seenCoords.add(code)
+      }
     }
   }
   const allGeoParkCodes = parks
@@ -83,6 +91,7 @@ export async function getTrendsData(now: string) {
 
   return {
     hazardAtlas,
+    allParkCoords,
     latSeasonality: computeLatSeasonalityFromHazardGeo(hazardGeo, allGeoParkCodes, latByCode),
     posted: computePostedSeries(alerts, now),
     survival: computeExactSurvivalCurves(alerts, now),

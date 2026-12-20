@@ -197,7 +197,7 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
   )
 
   return (
-    <div className="border border-rule bg-surface p-4 sm:p-5">
+    <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="min-h-5 font-mono text-xs tabular" aria-live="polite">
           {hovered ? (
@@ -209,14 +209,14 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
           ) : (
             <span className="text-ink-muted">
               {yMetric === 'severeShare'
-                ? `${fmt(points.length)} parks · average ${Math.round(funnel.meanShare * 100)}% closure/danger · ${aboveCount} unusually high`
+                ? `${fmt(points.length)} parks · avg ${Math.round(funnel.meanShare * 100)}% closure/danger · ${aboveCount} above 95% band`
                 : `${fmt(points.length)} parks · median ${yMetric === 'versionsPerAlert' ? medVal.toFixed(1) : `${Math.round(medVal * 100)}%`}`}
             </span>
           )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div role="group" aria-label="Comparison metric" className="inline-flex border border-rule bg-paper text-xs">
+          <div role="group" aria-label="Comparison metric" className="inline-flex border border-rule bg-surface text-xs">
             {(
               [
                 ['severeShare', 'Closure/Danger %'],
@@ -373,7 +373,7 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
               r={r}
               fill={fill}
               fillOpacity={isHov ? 1 : isOutlier ? 0.92 : isNP ? 0.72 : 0.28}
-              stroke={isHov ? 'var(--ink)' : 'var(--surface)'}
+              stroke={isHov ? 'var(--ink)' : 'var(--paper)'}
               strokeWidth={isHov ? 1.8 : 0.8}
               className="cursor-pointer transition-opacity"
               onMouseEnter={() => setHovered(p)}
@@ -395,7 +395,7 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
             fontSize={9.5}
             fontWeight={600}
             fill="var(--ink)"
-            style={{ paintOrder: 'stroke', stroke: 'var(--surface)', strokeWidth: 3 }}
+            style={{ paintOrder: 'stroke', stroke: 'var(--paper)', strokeWidth: 3 }}
             className="pointer-events-none select-none"
           >
             {text}
@@ -410,15 +410,19 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
             <>
               <span className="inline-flex items-center gap-1.5">
                 <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: 'var(--viz-up)' }} />
-                Unusually high
+                Above 95%
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: 'var(--viz-down)' }} />
-                Unusually low
+                Below 95%
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-2.5 w-2.5 rounded-full bg-band-accent" />
+                National Park
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="inline-block h-2.5 w-2.5 border border-rule bg-paper-raised" />
-                Typical range
+                95% band
               </span>
             </>
           ) : (
@@ -434,22 +438,21 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
             </>
           )}
         </div>
-        <span>{behavior.points.length > 25 ? 'Units with 3+ alerts shown' : 'All units shown'}</span>
+        <span>{behavior.points.length > 25 ? 'Units with 3+ alerts' : 'All units'}</span>
       </div>
 
-      {/* Readable standout list (great on phones where hover isn't available) */}
       {standoutList.length > 0 && (
         <div className="mt-4 border-t border-rule pt-3">
-          <p className="mb-2 font-mono text-[0.7rem] uppercase tracking-wide text-ink-muted">
+          <p className="mb-2 font-mono text-[0.7rem] text-ink-muted">
             {yMetric === 'severeShare'
-              ? 'Unusually high Closure & Danger share'
+              ? 'Above 95% Closure & Danger band'
               : yMetric === 'versionsPerAlert'
-                ? 'Most frequently edited per alert'
-                : 'Highest share untouched 6+ months'}
+                ? 'Most versions per alert'
+                : 'Highest share unchanged 6+ months'}
           </p>
-          <ul className="grid gap-1.5 text-xs sm:grid-cols-2">
+          <ul className="grid gap-x-6 text-xs sm:grid-cols-2">
             {standoutList.map((p) => (
-              <li key={p.code} className="flex items-baseline justify-between gap-2 border border-rule bg-paper/35 px-3 py-1.5">
+              <li key={p.code} className="flex items-baseline justify-between gap-2 border-b border-rule/70 py-1.5">
                 <Link href={parkPath(p.code)} className="truncate font-medium no-underline hover:underline">
                   {p.name}
                 </Link>
@@ -468,11 +471,10 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
 
       {yMetric === 'severeShare' && (
         <details className="mt-3 border-t border-rule pt-2 text-xs text-ink-muted">
-          <summary className="font-mono text-[0.72rem] hover:text-ink">How typical range is calculated</summary>
+          <summary className="font-mono text-[0.72rem] hover:text-ink">Method</summary>
           <p className="mt-1.5 max-w-2xl leading-relaxed">
-            The shaded band is a 95% binomial interval around the overall Closure &amp; Danger share for each park&apos;s
-            alert count. A small park with 2 of 3 severe alerts falls inside the band because tiny samples swing widely;
-            high-volume parks far outside it reflect genuinely different operational patterns.
+            Shaded band is the 95% binomial interval around the overall Closure and Danger share at each alert count.
+            Small parks with 2 of 3 severe alerts sit inside it; large parks outside it differ beyond sampling noise.
           </p>
         </details>
       )}

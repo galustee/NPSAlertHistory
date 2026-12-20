@@ -118,15 +118,15 @@ export default function ActiveAgeBeeswarm({
   const bucketLabel = selectedBucket ? BUCKETS.find((b) => b.key === selectedBucket)?.label : null
 
   return (
-    <div className="border border-rule bg-surface p-4 sm:p-5">
+    <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-ink">
           <strong className="font-semibold tabular">{fmt(oldestCount)}</strong> of{' '}
           <span className="tabular">{fmt(mainPoints.length)}</span> active alerts ({oldestPct}%){' '}
-          {metric === 'daysUnchanged' ? 'have gone 6+ months without an edit.' : 'were posted 6+ months ago.'}
+          {metric === 'daysUnchanged' ? 'unchanged for 6+ months.' : 'posted 6+ months ago.'}
         </p>
 
-        <div role="group" aria-label="Age measure" className="inline-flex shrink-0 border border-rule bg-paper text-xs">
+        <div role="group" aria-label="Age measure" className="inline-flex shrink-0 border border-rule bg-surface text-xs">
           <button
             type="button"
             aria-pressed={metric === 'daysUnchanged'}
@@ -162,7 +162,7 @@ export default function ActiveAgeBeeswarm({
           onSelectCat={() => setSelectedCat('all')}
           onSelectBucket={(b) => setSelectedBucket((prev) => (prev === b ? null : b))}
         />
-        <div className="border-t border-rule/70 pt-2 space-y-2">
+        <div className="space-y-2 border-t border-rule/70 pt-2">
           {rows.map((r) => (
             <StackedRow
               key={r.cat}
@@ -194,7 +194,7 @@ export default function ActiveAgeBeeswarm({
                 aria-pressed={isSel}
                 onClick={() => setSelectedBucket((prev) => (prev === b.key ? null : b.key))}
                 className={`inline-flex cursor-pointer items-center gap-1.5 border px-2 py-0.5 transition-colors ${
-                  isSel ? 'border-rule-strong bg-paper-raised text-ink' : 'border-rule bg-paper hover:text-ink'
+                  isSel ? 'border-rule-strong bg-paper-raised text-ink' : 'border-rule bg-surface hover:text-ink'
                 }`}
               >
                 <span className="h-2.5 w-2.5 border border-rule/60" style={{ background: b.bg }} aria-hidden="true" />
@@ -205,17 +205,17 @@ export default function ActiveAgeBeeswarm({
           })}
         </div>
         {summary.preRecordCount > 0 && (
-          <span className="tabular">{fmt(summary.preRecordCount)} already live before Jan 2</span>
+          <span className="tabular">{fmt(summary.preRecordCount)} live before Jan 2</span>
         )}
       </div>
 
       {/* Inspectable alert examples */}
-      <div className="mt-4 border-t border-rule pt-3">
+      <div className="mt-5 border-t border-rule pt-3">
         <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
           <p className="font-mono text-[0.7rem] uppercase tracking-wide text-ink-muted">
             {selectedCat === 'all' ? 'Active alerts' : `${CAT_LABEL[selectedCat]} alerts`}
             {bucketLabel ? ` · ${bucketLabel}` : ''}
-            {` · showing ${Math.min(10, filteredSamples.length)} of ${fmt(filteredSamples.length)}`}
+            {` · ${Math.min(10, filteredSamples.length)} of ${fmt(filteredSamples.length)}`}
           </p>
           {(selectedCat !== 'all' || selectedBucket !== null) && (
             <button
@@ -232,13 +232,13 @@ export default function ActiveAgeBeeswarm({
         </div>
 
         {filteredSamples.length === 0 ? (
-          <p className="py-3 text-xs text-ink-muted">No active alerts match this filter.</p>
+          <p className="py-3 text-xs text-ink-muted">No active alerts in this range.</p>
         ) : (
-          <ul className="divide-y divide-rule border border-rule bg-paper/35 text-sm">
+          <ul className="divide-y divide-rule border-y border-rule text-sm">
             {filteredSamples.slice(0, 10).map((a) => (
               <li
                 key={a.parkCode + a.npsAlertId}
-                className="flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-baseline sm:justify-between sm:gap-x-4"
+                className="flex flex-col gap-1 py-2 sm:flex-row sm:items-baseline sm:justify-between sm:gap-x-4"
               >
                 <div className="min-w-0 sm:flex-1">
                   <span className="mr-2 inline-block align-baseline">
@@ -265,9 +265,8 @@ export default function ActiveAgeBeeswarm({
       </div>
 
       {exactRemovedCount < 30 && (
-        <p className="mt-3 border-t border-rule pt-2.5 text-xs text-ink-muted">
-          Exact removal tracking began with 15-minute polling in Dec 2026 ({fmt(exactRemovedCount)} removed alerts
-          timed so far). Full duration curves for cleared alerts appear here once 30+ alerts are tracked end to end.
+        <p className="mt-3 font-mono text-[0.7rem] text-ink-muted">
+          Exact removal times began Dec 14, 2026 ({fmt(exactRemovedCount)} timed so far). Duration curves appear after 30.
         </p>
       )}
     </div>
@@ -329,8 +328,8 @@ function StackedRow({
               onClick={() => onSelectBucket(b.key)}
               title={`${label} · ${b.label}: ${fmt(cnt)} (${Math.round(pct)}%)`}
               style={{ width: `${pct}%`, background: b.bg, color: b.ink }}
-              className={`flex h-full cursor-pointer items-center justify-center overflow-hidden border-r border-surface/60 font-mono text-[0.7rem] font-medium tabular transition-opacity last:border-r-0 ${
-                dim ? 'opacity-40 hover:opacity-80' : 'opacity-100'
+              className={`flex h-full cursor-pointer items-center justify-center overflow-hidden border-r border-paper/70 font-mono text-[0.7rem] font-medium tabular transition-opacity last:border-r-0 ${
+                dim ? 'opacity-55 hover:opacity-85' : 'opacity-100'
               }`}
             >
               {pct >= 10 && <span>{Math.round(pct)}%</span>}

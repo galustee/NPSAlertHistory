@@ -91,12 +91,12 @@ export default function CategoryTransitionMatrix({
   const [selFrom, selTo] = selectedKey ? (selectedKey.split('->') as [MainCategory, MainCategory]) : [null, null]
 
   return (
-    <div className="border border-rule bg-surface p-4 sm:p-5">
+    <div>
       <p className="mb-4 text-sm text-ink">
         <strong className="font-semibold tabular" style={{ color: 'var(--viz-down)' }}>
           {fmt(downgrades)}
         </strong>{' '}
-        {downgrades === 1 ? 'downgrade' : 'downgrades'} ({downPct}%) vs{' '}
+        {downgrades === 1 ? 'downgrade' : 'downgrades'} ({downPct}%),{' '}
         <strong className="font-semibold tabular" style={{ color: 'var(--viz-up)' }}>
           {fmt(escalations)}
         </strong>{' '}
@@ -109,13 +109,10 @@ export default function CategoryTransitionMatrix({
         )}
       </p>
 
-      <div className="grid gap-5 lg:grid-cols-[1.05fr_1.2fr] lg:items-start">
+      <div className="grid gap-6 lg:grid-cols-[1.05fr_1.2fr] lg:items-start">
       <div>
-        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="font-mono text-xs text-ink-muted">
-            Click a cell to inspect edits
-          </div>
-          <div role="group" aria-label="Matrix value display" className="inline-flex border border-rule bg-paper text-[0.72rem]">
+        <div className="mb-2.5 flex flex-wrap items-center justify-end gap-2">
+          <div role="group" aria-label="Matrix value display" className="inline-flex border border-rule bg-surface text-[0.72rem]">
             <button
               type="button"
               aria-pressed={mode === 'count'}
@@ -178,7 +175,7 @@ export default function CategoryTransitionMatrix({
                     const isSel = selectedKey === key
                     if (i === j) {
                       return (
-                        <td key={colCat} className="border border-rule/60 bg-paper/60 py-2.5 text-ink-muted/45">
+                        <td key={colCat} className="border border-rule/60 bg-paper-raised/45 py-2.5 text-ink-muted/45">
                           —
                         </td>
                       )
@@ -189,8 +186,8 @@ export default function CategoryTransitionMatrix({
                     const inkStrong = isEsc ? 'var(--viz-up-ink)' : 'var(--viz-down-ink)'
                     const bg =
                       v > 0
-                        ? `color-mix(in oklab, ${baseColor} ${Math.round(14 + share * 76)}%, var(--surface))`
-                        : 'var(--surface)'
+                        ? `color-mix(in oklab, ${baseColor} ${Math.round(14 + share * 76)}%, var(--paper))`
+                        : 'var(--paper)'
                     const color = v > 0 && share > 0.52 ? inkStrong : v > 0 ? 'var(--ink)' : 'var(--ink-muted)'
                     const displayVal = mode === 'count' ? fmt(v) : rTotal > 0 ? `${Math.round((v / rTotal) * 100)}%` : '0%'
                     return (
@@ -251,9 +248,9 @@ export default function CategoryTransitionMatrix({
                 {order.indexOf(selTo) > order.indexOf(selFrom) ? 'Escalation' : 'Downgrade'}
               </span>
             </div>
-            <ul className="divide-y divide-rule border border-rule bg-paper/35 text-sm">
+            <ul className="divide-y divide-rule border-y border-rule text-sm">
               {activeExamples.map((ex) => (
-                <li key={`${ex.parkCode}-${ex.npsAlertId}-v${ex.versionNumber}`} className="px-3 py-2">
+                <li key={`${ex.parkCode}-${ex.npsAlertId}-v${ex.versionNumber}`} className="py-2">
                   <Link
                     href={`${alertPath(ex.parkCode, ex.npsAlertId, ex.title)}#v${ex.versionNumber}`}
                     className="block truncate text-[0.85rem] font-medium no-underline hover:underline"

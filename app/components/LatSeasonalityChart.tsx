@@ -39,10 +39,10 @@ export default function LatSeasonalityChart({ data }: { data: LatSeasonalityData
   }
 
   return (
-    <div className="border border-rule bg-surface p-4 sm:p-5">
+    <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <span className="font-mono text-xs text-ink-muted tabular">
-          % of parks in each latitude band mentioning the hazard that month
+          Share of parks in each latitude band with a matching alert
         </span>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -50,12 +50,12 @@ export default function LatSeasonalityChart({ data }: { data: LatSeasonalityData
             <button
               type="button"
               onClick={() => setShowAll((v) => !v)}
-              className="cursor-pointer border border-rule bg-paper px-2.5 py-1 text-xs font-medium text-ink-muted transition-colors hover:border-rule-strong hover:text-ink"
+              className="cursor-pointer border border-rule bg-surface px-2.5 py-1 text-xs font-medium text-ink-muted transition-colors hover:border-rule-strong hover:text-ink"
             >
-              {showAll ? 'Weather only (6)' : `All (${data.panels.length})`}
+              {showAll ? 'Weather (6)' : `All (${data.panels.length})`}
             </button>
           )}
-          <div role="group" aria-label="Latitude heatmap color scale" className="inline-flex border border-rule bg-paper text-xs">
+          <div role="group" aria-label="Color scale" className="inline-flex border border-rule bg-surface text-xs">
             <button
               type="button"
               aria-pressed={scale === 'panel'}
@@ -80,7 +80,7 @@ export default function LatSeasonalityChart({ data }: { data: LatSeasonalityData
         </div>
       </div>
 
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
         {shownPanels.map((panel) => {
           const denom = scale === 'global' ? Math.max(0.01, data.maxGlobalPrevalence) : Math.max(0.01, panel.maxPrevalence)
           const peakPct = Math.round(panel.maxPrevalence * 100)
@@ -94,7 +94,7 @@ export default function LatSeasonalityChart({ data }: { data: LatSeasonalityData
                   {panel.label}
                 </Link>
                 <span className="shrink-0 font-mono text-[0.7rem] text-ink-muted tabular">
-                  peak {peakPct}% · {panel.totalAlerts}
+                  {peakPct}% peak · {panel.totalAlerts}
                 </span>
               </div>
 
@@ -120,13 +120,13 @@ export default function LatSeasonalityChart({ data }: { data: LatSeasonalityData
                       const ratio = prev / denom
                       const bg =
                         pCnt > 0
-                          ? `color-mix(in oklab, var(--chart) ${Math.round(16 + Math.min(1, ratio) * 80)}%, var(--surface))`
-                          : 'var(--paper)'
+                          ? `color-mix(in oklab, var(--chart) ${Math.round(16 + Math.min(1, ratio) * 80)}%, var(--paper))`
+                          : 'var(--paper-raised)'
                       return (
                         <div
                           key={m}
                           role="cell"
-                          className="h-5 border-r border-surface last:border-r-0"
+                          className="h-5 border-r border-paper last:border-r-0"
                           style={{ background: bg }}
                           title={`${panel.label} · ${band.label} · ${monthShort(m)}: ${pCnt} of ${band.parkCount} parks (${Math.round(prev * 100)}%, ${aCnt} alerts)`}
                         />
@@ -151,19 +151,19 @@ export default function LatSeasonalityChart({ data }: { data: LatSeasonalityData
         })}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-2.5 font-mono text-[0.7rem] text-ink-muted">
-        <span>North (top) → South (bottom) · {data.parksMapped} parks mapped across {data.bands.length} bands</span>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 font-mono text-[0.7rem] text-ink-muted">
+        <span>{data.parksMapped} parks across {data.bands.length} latitude bands</span>
         <span className="inline-flex items-center gap-1.5">
           <span>0%</span>
           {[0.25, 0.55, 0.85, 1].map((f) => (
             <span
               key={f}
-              className="inline-block h-2.5 w-3 border border-surface"
-              style={{ background: `color-mix(in oklab, var(--chart) ${Math.round(16 + f * 80)}%, var(--surface))` }}
+              className="inline-block h-2.5 w-3 border border-paper"
+              style={{ background: `color-mix(in oklab, var(--chart) ${Math.round(16 + f * 80)}%, var(--paper))` }}
             />
           ))}
           <span className="tabular">
-            {scale === 'global' ? `${Math.round(data.maxGlobalPrevalence * 100)}%` : 'each peak'}
+            {scale === 'global' ? `${Math.round(data.maxGlobalPrevalence * 100)}%` : 'peak'}
           </span>
         </span>
       </div>

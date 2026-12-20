@@ -115,7 +115,7 @@ export default function SurvivalCurveChart({ summary }: { summary: SurvivalSumma
   const labelX = W - PAD.right + 10
 
   return (
-    <div className="mt-4 border border-rule bg-surface p-4 sm:p-5">
+    <div className="mt-6 border-t border-rule pt-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           {summary.curves.map((c) => {

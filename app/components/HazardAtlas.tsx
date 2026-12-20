@@ -39,18 +39,34 @@ function monthShort(ym: string) {
   return new Date(ym + '-15T12:00:00Z').toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })
 }
 
+function shortParkLabel(name: string): string {
+  return name
+    .replace(/\s+National\s+Park\s+and\s+Preserve$/i, '')
+    .replace(/\s+National\s+Park$/i, '')
+    .replace(/\s+National\s+Monument$/i, ' NM')
+    .replace(/\s+National\s+Seashore$/i, ' NS')
+    .replace(/\s+National\s+Recreation\s+Area$/i, ' NRA')
+    .replace(/\s+National\s+Historic\s+Site$/i, ' NHS')
+    .replace(/\s+National\s+Historical\s+Park$/i, ' NHP')
+    .replace(/\s+National\s+Military\s+Park$/i, ' NMP')
+    .replace(/\s+Parkway$/i, ' Pkwy')
+    .replace(/Sequoia\s*&\s*Kings Canyon/i, 'Sequoia & Kings')
+    .replace(/Great Smoky Mountains/i, 'Great Smoky Mtns')
+    .trim()
+}
+
 /**
- * Linked Hazard × US Map × Seasonal Matrix:
- * - Rows sorted by circular-mean peak month (wraps cleanly Dec -> Jan).
- * - Defaults to Share of monthly alerts (%) to neutralize polling-rate shifts
- *   and partial months; supports Peak per hazard and Absolute toggles.
- * - Proportional circle radii with explicit numeric size legend.
+ * Frameless Albers USA proportional-symbol map paired with a peak-month-sorted
+ * topic table. Shows all mapped NPS units as faint reference dots underneath so
+ * empty regions never confuse "no alerts" with "no parks."
  */
 export default function HazardAtlas({
   atlas,
+  allParkCoords = [],
   partialMonthNote,
 }: {
   atlas: HazardAtlasData
+  allParkCoords?: { code: string; x: number; y: number }[]
   partialMonthNote?: string
 }) {
   const sortedRows = useMemo(() => {
@@ -114,7 +130,6 @@ export default function HazardAtlas({
     [activeParks]
   )
 
-  // Stable max across all months for the active hazard when scrubbing a month.
   const globalHazardParkMax = useMemo(() => {
     if (!activeRow) return 1
     let best = 1
@@ -132,6 +147,35 @@ export default function HazardAtlas({
   )
   const radius = (v: number) => (v <= 0 ? 0 : Math.max(2.2, Math.sqrt(v / maxParkCount) * MAX_R))
   const sizeLegend = [...new Set([1, Math.round(maxParkCount / 3), maxParkCount])].filter((v) => v >= 1)
+
+  // Direct labels on the top 4 non-overlapping parks so the map reads without hovering.
+  const mapLabels = useMemo(() => {
+    const boxes: { x0: number; x1: number; y0: number; y1: number }[] = []
+    const out: { code: string; text: string; x: number; y: number; anchor: 'start' | 'end' }[] = []
+    for (const p of plotted) {
+      if (out.length >= 4) break
+      const text = shortParkLabel(p.name)
+      const r = radius(p.count)
+      const w = text.length * 8.2 + 10
+      const candidates: { x: number; y: number; anchor: 'start' | 'end' }[] = [
+        { x: p.x + r + 5, y: p.y + 4, anchor: 'start' },
+        { x: p.x - r - 5, y: p.y + 4, anchor: 'end' },
+      ]
+      for (const c of candidates) {
+        const x0 = c.anchor === 'start' ? c.x : c.x - w
+        const x1 = x0 + w
+        if (x0 < 8 || x1 > W - 8) continue
+        const y0 = c.y - 12
+        const y1 = c.y + 4
+        if (boxes.some((b) => !(x1 < b.x0 || x0 > b.x1 || y1 < b.y0 || y0 > b.y1))) continue
+        boxes.push({ x0, x1, y0, y1 })
+        out.push({ code: p.code, text, ...c })
+        break
+      }
+    }
+    return out
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plotted, maxParkCount])
 
   const hovered = useMemo(
     () => plotted.find((p) => p.code === hoverCode) ?? null,
@@ -155,12 +199,12 @@ export default function HazardAtlas({
   const tooltipTopPct = hovered ? (hovered.y / H) * 100 : 0
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {activeRow && (
-        <div className="grid gap-4 border border-rule bg-surface p-4 sm:p-5 lg:grid-cols-[1.42fr_1fr] lg:items-start">
+        <div className="grid gap-6 lg:grid-cols-[1.52fr_1fr] lg:items-start">
           <div>
-            <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-2">
-              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+              <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
                 <h3 className="text-base font-semibold">{activeRow.label}</h3>
                 {activeMonthStr && (
                   <button
@@ -172,16 +216,16 @@ export default function HazardAtlas({
                   </button>
                 )}
                 <span className="font-mono text-xs text-ink-muted tabular">
-                  {fmt(activeAlertCount)} {activeAlertCount === 1 ? 'alert' : 'alerts'} · {fmt(activeParks.length)}{' '}
+                  {fmt(activeAlertCount)} {activeAlertCount === 1 ? 'alert' : 'alerts'}, {fmt(activeParks.length)}{' '}
                   {activeParks.length === 1 ? 'park' : 'parks'}
                 </span>
               </div>
               <Link href={searchHref} className="text-xs text-ink-muted no-underline hover:text-ink hover:underline">
-                Search alerts →
+                Search
               </Link>
             </div>
 
-            <div className="relative w-full overflow-hidden border border-rule/70 bg-paper/40" style={{ aspectRatio: `${W} / ${H}` }}>
+            <div className="relative w-full" style={{ aspectRatio: `${W} / ${H}` }}>
               <svg
                 viewBox={`0 0 ${W} ${H}`}
                 className="block h-full w-full"
@@ -190,6 +234,20 @@ export default function HazardAtlas({
                 onMouseLeave={() => setHoverCode(null)}
               >
                 <image href="/maps/us-albers.svg" x={0} y={0} width={W} height={H} />
+
+                {/* All mapped NPS units as faint reference dots so empty regions read honestly */}
+                {allParkCoords.map((pt) => (
+                  <circle
+                    key={`ref-${pt.code}`}
+                    cx={pt.x}
+                    cy={pt.y}
+                    r={1.45}
+                    fill="var(--ink-muted)"
+                    fillOpacity={0.28}
+                    pointerEvents="none"
+                  />
+                ))}
+
                 {plotted.map((p) => {
                   const r = radius(p.count)
                   const isHov = hoverCode === p.code
@@ -201,14 +259,30 @@ export default function HazardAtlas({
                         r={r}
                         fill="var(--chart)"
                         fillOpacity={isHov ? 0.98 : 0.78}
-                        stroke="var(--surface)"
-                        strokeWidth={isHov ? 2 : 1.1}
+                        stroke="var(--paper)"
+                        strokeWidth={isHov ? 2.2 : 1.1}
                         className="cursor-pointer transition-opacity"
                         onMouseEnter={() => setHoverCode(p.code)}
                       />
                     </Link>
                   )
                 })}
+
+                {mapLabels.map((l) => (
+                  <text
+                    key={`lbl-${l.code}`}
+                    x={l.x}
+                    y={l.y}
+                    textAnchor={l.anchor}
+                    fontSize={13.5}
+                    fontWeight={600}
+                    fill="var(--ink)"
+                    style={{ paintOrder: 'stroke', stroke: 'var(--paper-raised)', strokeWidth: 3.5, strokeLinejoin: 'round' }}
+                    pointerEvents="none"
+                  >
+                    {l.text}
+                  </text>
+                ))}
               </svg>
 
               {hovered && (
@@ -228,31 +302,42 @@ export default function HazardAtlas({
               )}
             </div>
 
-            {/* Explicit numeric circle-size legend */}
-            <div className="mt-2 flex items-center justify-end gap-2.5 font-mono text-[0.7rem] text-ink-muted" aria-hidden="true">
-              {sizeLegend.map((v) => {
-                const r = Math.min(10, radius(v) * 0.75)
-                return (
-                  <span key={v} className="flex items-end gap-1">
-                    <svg width={r * 2 + 2} height={r * 2 + 2}>
-                      <circle cx={r + 1} cy={r + 1} r={r} fill="none" stroke="var(--ink-muted)" />
-                    </svg>
-                    <span className="tabular">{v}</span>
-                  </span>
-                )
-              })}
-              <span>{maxParkCount === 1 ? 'alert' : 'alerts'} (area-scaled)</span>
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[0.68rem] text-ink-muted">
+              {allParkCoords.length > 0 ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-block h-1.5 w-1.5 rounded-full bg-ink-muted/45" aria-hidden="true" />
+                  All {fmt(allParkCoords.length)} mapped parks
+                </span>
+              ) : (
+                <span />
+              )}
+              <span className="flex items-center gap-2.5" aria-hidden="true">
+                {sizeLegend.map((v) => {
+                  const r = Math.min(9.5, radius(v) * 0.72)
+                  return (
+                    <span key={v} className="flex items-end gap-1">
+                      <svg width={r * 2 + 2} height={r * 2 + 2}>
+                        <circle cx={r + 1} cy={r + 1} r={r} fill="none" stroke="var(--ink-muted)" />
+                      </svg>
+                      <span className="tabular">{v}</span>
+                    </span>
+                  )
+                })}
+                <span>{maxParkCount === 1 ? 'alert' : 'alerts'}</span>
+              </span>
             </div>
           </div>
 
-          <div className="flex flex-col gap-4">
-            {/* Monthly curve (strictly proportional) */}
+          <div className="flex flex-col gap-5 lg:pt-7">
             <div>
               <div className="mb-1.5 flex items-baseline justify-between font-mono text-[0.7rem] text-ink-muted">
-                <span>Monthly alerts</span>
+                <span>By month</span>
                 <span>{activeMonthStr ? monthShort(activeMonthStr) : `Peak ${maxMonthVal}`}</span>
               </div>
-              <div className="grid h-16 items-end gap-1 border-b border-rule-strong pb-0" style={{ gridTemplateColumns: `repeat(${atlas.months.length}, minmax(0, 1fr))` }}>
+              <div
+                className="grid h-16 items-end gap-1 border-b border-rule-strong"
+                style={{ gridTemplateColumns: `repeat(${atlas.months.length}, minmax(0, 1fr))` }}
+              >
                 {atlas.months.map((m, i) => {
                   const v = activeRow.byMonth[i] ?? 0
                   const pct = v > 0 ? (v / maxMonthVal) * 100 : 0
@@ -293,13 +378,10 @@ export default function HazardAtlas({
               </div>
             </div>
 
-            {/* Top affected parks */}
             <div className="border-t border-rule pt-3">
-              <p className="mb-2 font-mono text-[0.7rem] uppercase tracking-wide text-ink-muted">
-                Parks with the most alerts
-              </p>
+              <p className="mb-2 font-mono text-[0.7rem] text-ink-muted">Most alerts</p>
               {activeParks.length === 0 ? (
-                <p className="text-xs text-ink-muted">No alerts recorded in this slice.</p>
+                <p className="text-xs text-ink-muted">None in this slice.</p>
               ) : (
                 <ol className="space-y-1.5 text-sm">
                   {activeParks.slice(0, 6).map((p) => {
@@ -327,18 +409,17 @@ export default function HazardAtlas({
         </div>
       )}
 
-      {/* Peak-month-ordered Seasonal Hazard Matrix */}
       <div>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <span className="font-mono text-xs text-ink-muted">
-            Ordered by typical peak month{partialMonthNote ? ` · ${partialMonthNote}` : ''}
+            Sorted by peak month{partialMonthNote ? ` · ${partialMonthNote}` : ''}
           </span>
-          <div role="group" aria-label="Heatmap color scale" className="inline-flex shrink-0 border border-rule bg-surface text-xs">
+          <div role="group" aria-label="Table color scale" className="inline-flex shrink-0 border border-rule bg-surface text-xs">
             {(
               [
-                ['share', '% of month'],
-                ['row', 'Peak per hazard'],
-                ['global', 'Absolute'],
+                ['share', 'Share of month'],
+                ['row', 'Topic peak'],
+                ['global', 'Count'],
               ] as const
             ).map(([k, label], idx) => (
               <button
@@ -356,18 +437,18 @@ export default function HazardAtlas({
           </div>
         </div>
 
-        <div className="overflow-x-auto border border-rule bg-surface py-3 sm:py-4">
+        <div className="overflow-x-auto border-y border-rule">
           <table className="w-full min-w-[640px] border-collapse text-sm tabular">
             <thead>
-              <tr>
+              <tr className="border-b border-rule">
                 <th
                   scope="col"
-                  className="sticky left-0 z-10 bg-surface py-1.5 pl-3 pr-3 text-left font-mono text-[0.7rem] font-medium uppercase tracking-wide text-ink-muted shadow-[1px_0_0_var(--rule)] sm:pl-4 sm:shadow-none"
+                  className="sticky left-0 z-10 bg-paper py-2 pr-3 text-left font-mono text-[0.7rem] font-medium uppercase tracking-wide text-ink-muted"
                 >
-                  Hazard
+                  Topic
                 </th>
                 {atlas.months.map((m, i) => (
-                  <th key={m} scope="col" className="w-[6.6%] py-1.5 text-center font-mono text-xs font-normal text-ink-muted">
+                  <th key={m} scope="col" className="w-[6.6%] py-2 text-center font-mono text-xs font-normal text-ink-muted">
                     <button
                       type="button"
                       onClick={() => setSelectedMonthIdx((prev) => (prev === i ? null : i))}
@@ -379,7 +460,7 @@ export default function HazardAtlas({
                     </button>
                   </th>
                 ))}
-                <th scope="col" className="py-1.5 pl-3 pr-3 text-right font-mono text-[0.7rem] font-normal uppercase text-ink-muted sm:pr-4">
+                <th scope="col" className="py-2 pl-3 text-right font-mono text-[0.7rem] font-normal uppercase text-ink-muted">
                   Total
                 </th>
               </tr>
@@ -391,12 +472,12 @@ export default function HazardAtlas({
                 return (
                   <tr
                     key={row.label}
-                    className={isRowSelected ? 'bg-paper-raised/55' : 'hover:bg-paper-raised/30'}
+                    className={isRowSelected ? 'bg-paper-raised/65' : 'hover:bg-paper-raised/35'}
                   >
                     <th
                       scope="row"
-                      className={`sticky left-0 z-10 whitespace-nowrap py-1 pl-3 pr-3 text-left text-xs shadow-[1px_0_0_var(--rule)] sm:pl-4 sm:text-sm sm:shadow-none ${
-                        isRowSelected ? 'bg-paper-raised/85 font-semibold text-ink' : 'bg-surface font-medium text-ink'
+                      className={`sticky left-0 z-10 whitespace-nowrap py-1 pr-3 text-left text-xs sm:text-sm ${
+                        isRowSelected ? 'bg-paper-raised/85 font-semibold text-ink' : 'bg-paper font-medium text-ink'
                       }`}
                     >
                       <button
@@ -425,7 +506,7 @@ export default function HazardAtlas({
                             : v / globalMax
                       const isCellActive = isRowSelected && selectedMonthIdx === i
                       const cellBg = v
-                        ? `color-mix(in oklab, var(--chart) ${Math.round(14 + share * 80)}%, var(--surface))`
+                        ? `color-mix(in oklab, var(--chart) ${Math.round(14 + share * 80)}%, var(--paper))`
                         : undefined
                       const cellColor = share > 0.48 ? 'var(--chart-ink)' : v ? 'var(--ink)' : 'var(--ink-muted)'
                       const cellLabel =
@@ -436,7 +517,7 @@ export default function HazardAtlas({
                         <td
                           key={atlas.months[i]}
                           title={`${row.label}, ${monthShort(atlas.months[i])}: ${v} of ${monthTotal} alerts (${monthTotal > 0 ? Math.round(pctOfMonth * 100) : 0}%)`}
-                          className="border border-surface p-0 text-center font-mono text-xs"
+                          className="border border-paper p-0 text-center font-mono text-xs"
                           style={{ background: cellBg, color: cellColor }}
                         >
                           {v > 0 ? (
@@ -459,7 +540,7 @@ export default function HazardAtlas({
                         </td>
                       )
                     })}
-                    <td className="py-1 pl-3 pr-3 text-right font-mono text-xs text-ink-muted sm:pr-4">
+                    <td className="py-1 pl-3 text-right font-mono text-xs text-ink-muted">
                       {fmt(row.totalAlerts)}
                     </td>
                   </tr>
@@ -468,16 +549,16 @@ export default function HazardAtlas({
               <tr className="border-t border-rule font-mono text-xs text-ink-muted">
                 <th
                   scope="row"
-                  className="sticky left-0 z-10 bg-surface py-1.5 pl-3 pr-3 text-left font-sans font-normal shadow-[1px_0_0_var(--rule)] sm:pl-4 sm:shadow-none"
+                  className="sticky left-0 z-10 bg-paper py-2 pr-3 text-left font-sans font-normal"
                 >
                   All new alerts
                 </th>
                 {atlas.totals.map((v, i) => (
-                  <td key={atlas.months[i]} className="py-1.5 text-center">
+                  <td key={atlas.months[i]} className="py-2 text-center">
                     {v}
                   </td>
                 ))}
-                <td className="py-1.5 pl-3 pr-3 text-right font-medium text-ink sm:pr-4">
+                <td className="py-2 pl-3 text-right font-medium text-ink">
                   {fmt(atlas.totals.reduce((a, b) => a + b, 0))}
                 </td>
               </tr>

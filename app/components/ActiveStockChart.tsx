@@ -65,7 +65,7 @@ function formatShortDate(day: string): string {
 }
 
 /**
- * Year in review: honest stacked new alerts per week or month (never guessing
+ * Alerts posted: honest stacked new alerts per week or month (never guessing
  * unknown Era 1 removal dates), paired directly above the logged polling rate
  * so readers can see exactly where observation density changed.
  */
@@ -257,7 +257,7 @@ export default function ActiveStockChart({
   const hovered = hoverIdx !== null ? buckets[hoverIdx] ?? null : null
 
   return (
-    <div className="border border-rule bg-surface p-4 sm:p-5">
+    <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="min-h-5 font-mono text-xs tabular" aria-live="polite">
           {hovered ? (
@@ -428,7 +428,7 @@ export default function ActiveStockChart({
                   fontSize={10}
                   fontWeight={600}
                   fill="var(--ink)"
-                  style={{ paintOrder: 'stroke', stroke: 'var(--surface)', strokeWidth: 3 }}
+                  style={{ paintOrder: 'stroke', stroke: 'var(--paper)', strokeWidth: 3 }}
                 >
                   {a.text}
                 </text>
@@ -526,13 +526,12 @@ export default function ActiveStockChart({
       </div>
 
       <details className="mt-3 border-t border-rule pt-2 text-xs text-ink-muted">
-        <summary className="font-mono text-[0.72rem] hover:text-ink">Notes on dates and polling</summary>
+        <summary className="font-mono text-[0.72rem] hover:text-ink">Notes</summary>
         <p className="mt-1.5 max-w-2xl leading-relaxed">
-          Bars count new alerts by the day NPS dated them (or first sighting if later), starting{' '}
-          {formatDayKey(posted.startDay).replace(/^\w+, /, '')}. {fmt(posted.preRecordCount)} alerts were already live
-          before recording started and are excluded here. Polling logs begin March 5, 2026; dotted gaps have no run log
-          rather than zero polls. Faded final bar is still in progress. Because Era 1 slowed from ~24 polls/day in March
-          to ~2/day in early December, very brief same-day alerts were more likely to be missed late in the year.
+          Dated by NPS last-indexed day (or first capture if later), starting{' '}
+          {formatDayKey(posted.startDay).replace(/^\w+, /, '')}. {fmt(posted.preRecordCount)} alerts already live before
+          collection began are excluded. Polling logs start Mar 5, 2026; dotted gaps indicate missing logs, not zero
+          polls. Faded final bar is incomplete.
         </p>
       </details>
     </div>

@@ -17,7 +17,7 @@ export const dynamic = 'force-dynamic'
 
 const title = 'Trends'
 const description =
-  'A year of National Park Service alerts: weekly volume and polling coverage, seasonal hazards by map and latitude, oldest live notices, edits, and standout parks.'
+  'National Park Service alerts recorded since January 2026: volume, topics by park and latitude, active alert age, category changes, edits, and park comparisons.'
 
 export const metadata: Metadata = {
   title: 'National Park alert trends',
@@ -40,6 +40,7 @@ export default async function TrendsPage() {
   const now = nowIso()
   const {
     hazardAtlas,
+    allParkCoords,
     latSeasonality,
     posted,
     survival,
@@ -69,62 +70,41 @@ export default async function TrendsPage() {
           </span>
         }
       >
-        <p>Patterns from National Park Service alerts archived since January 2026.</p>
+        <p>National Park Service alerts recorded since Jan 2, 2026.</p>
       </TitleBand>
 
       <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8">
-        <Section
-          id="year"
-          heading="Year in review"
-          meta={`${fmt(posted.totalPosted)} new in 2026`}
-          flush
-        >
+        <Section id="posted" heading="Alerts posted" meta={`${fmt(posted.totalPosted)} in 2026`} flush>
           <ActiveStockChart posted={posted} coverage={coverage} shockwaves={pulse.shockwaves} />
         </Section>
 
-        <Section
-          id="hazards"
-          heading="Where & when hazards hit"
-          meta="Click any hazard or month"
-        >
-          <HazardAtlas atlas={hazardAtlas} partialMonthNote={partialMonthNote} />
+        <Section id="topics" heading="Alert topics">
+          <HazardAtlas atlas={hazardAtlas} allParkCoords={allParkCoords} partialMonthNote={partialMonthNote} />
         </Section>
 
-        <Section
-          id="latitude"
-          heading="North to south through the seasons"
-          meta={`${fmt(latSeasonality.parksMapped)} parks`}
-        >
+        <Section id="latitude" heading="Topics by latitude" meta={`${fmt(latSeasonality.parksMapped)} parks`}>
           <LatSeasonalityChart data={latSeasonality} />
         </Section>
 
-        <Section
-          id="pulse"
-          heading="Daily calendar & big storm days"
-          meta={`${fmt(pulse.totalPosted)} posted`}
-        >
+        <Section id="daily" heading="Daily count" meta={`${fmt(pulse.totalPosted)} posted`}>
           <SystemPulseCalendar pulse={pulse} coverage={coverage} />
         </Section>
 
-        <Section
-          id="age"
-          heading="How long live alerts have sat up"
-          meta={`${fmt(ageSummary.points.length)} active now`}
-        >
+        <Section id="age" heading="Age of active alerts" meta={`${fmt(ageSummary.points.length)} active`}>
           <ActiveAgeBeeswarm summary={ageSummary} exactRemovedCount={survival.exactRemovedCount} />
           {survival.exactRemovedCount >= 30 && <SurvivalCurveChart summary={survival} />}
         </Section>
 
         <Section
           id="transitions"
-          heading="When alerts change category"
+          heading="Category changes"
           meta={`${fmt(transitions.totalTransitions)} ${transitions.totalTransitions === 1 ? 'change' : 'changes'}`}
         >
           <CategoryTransitionMatrix transitions={transitions} />
         </Section>
 
         <Section
-          id="volatile"
+          id="edited"
           heading="Most-edited alerts"
           meta={`${fmt(volatileAlerts.length)} alerts`}
         >
@@ -135,11 +115,7 @@ export default async function TrendsPage() {
           />
         </Section>
 
-        <Section
-          id="parks"
-          heading="Which parks stand out"
-          meta={`${fmt(behavior.points.length)} parks`}
-        >
+        <Section id="parks" heading="By park" meta={`${fmt(behavior.points.length)} parks`}>
           <ParkBehaviorChart behavior={behavior} />
         </Section>
       </main>
@@ -161,8 +137,8 @@ function Section({
   children: React.ReactNode
 }) {
   return (
-    <section id={id} aria-labelledby={`${id}-heading`} className={`scroll-mt-6 ${flush ? '' : 'mt-12'}`}>
-      <div className="mb-3 flex items-baseline justify-between gap-4 border-b border-rule-strong pb-2">
+    <section id={id} aria-labelledby={`${id}-heading`} className={`scroll-mt-6 ${flush ? '' : 'mt-14'}`}>
+      <div className="mb-4 flex items-baseline justify-between gap-4 border-b border-rule-strong pb-2">
         <h2 id={`${id}-heading`} className="text-lg font-semibold">
           {heading}
         </h2>
