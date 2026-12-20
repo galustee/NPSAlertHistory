@@ -25,7 +25,7 @@ const SEVERITY_RANK: Record<MainCategory, number> = {
   info: 3,
 }
 
-type SortMode = 'edited' | 'newest' | 'severe'
+type SortMode = 'newest' | 'severe'
 
 function shortDay(day: string): string {
   return formatDayKey(day).replace(/^\w+, /, '')
@@ -73,7 +73,7 @@ export default function PostedSlicePanel({
   onCopyLink: () => void
   copied: boolean
 }) {
-  const [sortMode, setSortMode] = useState<SortMode>('edited')
+  const [sortMode, setSortMode] = useState<SortMode>('newest')
   const [limit, setLimit] = useState(10)
   const [hoverCode, setHoverCode] = useState<string | null>(null)
 
@@ -122,16 +122,14 @@ export default function PostedSlicePanel({
 
   const sortedAlerts = useMemo(() => {
     const copy = [...result.items]
-    if (sortMode === 'edited') {
-      copy.sort((a, b) => b.versions - a.versions || b.day.localeCompare(a.day) || a.title.localeCompare(b.title))
-    } else if (sortMode === 'newest') {
-      copy.sort((a, b) => b.day.localeCompare(a.day) || b.versions - a.versions || a.title.localeCompare(b.title))
+    if (sortMode === 'newest') {
+      copy.sort((a, b) => b.day.localeCompare(a.day) || SEVERITY_RANK[a.cat] - SEVERITY_RANK[b.cat] || a.title.localeCompare(b.title))
     } else {
       copy.sort(
         (a, b) =>
           SEVERITY_RANK[a.cat] - SEVERITY_RANK[b.cat] ||
-          b.versions - a.versions ||
-          b.day.localeCompare(a.day)
+          b.day.localeCompare(a.day) ||
+          a.title.localeCompare(b.title)
       )
     }
     return copy
@@ -295,7 +293,6 @@ export default function PostedSlicePanel({
             <div role="group" aria-label="Sort matching alerts" className="inline-flex border border-rule bg-paper text-[0.7rem]">
               {(
                 [
-                  ['edited', 'Most edited'],
                   ['newest', 'Newest'],
                   ['severe', 'Severe'],
                 ] as const
@@ -349,12 +346,6 @@ export default function PostedSlicePanel({
                         </button>
                         <span aria-hidden="true">·</span>
                         <span>{shortDay(a.day)}</span>
-                        {a.versions > 1 && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span>{a.versions}v</span>
-                          </>
-                        )}
                       </p>
                     </div>
                   </div>

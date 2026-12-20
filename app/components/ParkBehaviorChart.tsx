@@ -14,14 +14,7 @@ const fmt = (n: number) => n.toLocaleString('en-US')
 const W = 780
 const H = 340
 const PAD = { top: 30, right: 28, bottom: 42, left: 48 }
-
-type YMetric = 'severeShare' | 'versionsPerAlert' | 'staleActiveShare'
-
-const Y_LABEL: Record<YMetric, string> = {
-  severeShare: 'Share that are Closures or Danger',
-  versionsPerAlert: 'Average versions per alert',
-  staleActiveShare: 'Active alerts untouched 6+ months',
-}
+const Y_TICKS = [0, 0.25, 0.5, 0.75, 1]
 
 function isNationalPark(p: ParkBehaviorPoint): boolean {
   return p.group === 'National Park'
@@ -43,15 +36,14 @@ function shortParkName(name: string): string {
 }
 
 /**
- * Clean park comparison scatterplot with horizontal axis labels, muted
- * typical-range band (95% binomial interval for alert count), width-aware
+ * Clean park comparison scatterplot comparing total alerts recorded against
+ * Closure & Danger share, with a 95% binomial typical-range band, width-aware
  * label collision avoidance, "Find park" pinning, and standout-parks strip.
  */
 export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehaviorSummary }) {
   const router = useRouter()
   const filter = useTrendsFilter()
   const [scope, setScope] = useState<'all' | 'np'>('all')
-  const [yMetric, setYMetric] = useState<YMetric>('severeShare')
   const [hovered, setHovered] = useState<ParkBehaviorPoint | null>(null)
   const [localPark, setLocalPark] = useState<string | null>(null)
 
@@ -87,77 +79,47 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
     return { minX: Math.log10(lo * 0.85), maxX: Math.log10(hi * 1.15), xTicks: ticks }
   }, [points])
 
-  const maxVersions = useMemo(
-    () => Math.max(2, Math.ceil(Math.max(1, ...points.map((p) => p.versionsPerAlert)))),
-    [points]
-  )
-
-  const yValue = (p: ParkBehaviorPoint) => p[yMetric]
-  const yDomainMax = yMetric === 'versionsPerAlert' ? maxVersions : 1
-
-  const yTicks = useMemo(() => {
-    if (yMetric === 'versionsPerAlert') {
-      const step = maxVersions <= 5 ? 1 : maxVersions <= 12 ? 2 : Math.ceil(maxVersions / 5)
-      const arr: number[] = []
-      for (let v = 1; v <= maxVersions; v += step) arr.push(v)
-      return arr
-    }
-    return [0, 0.25, 0.5, 0.75, 1]
-  }, [yMetric, maxVersions])
-
   const xPos = (alerts: number) => {
     const lx = Math.log10(Math.max(1, alerts))
     const frac = (lx - minX) / Math.max(0.1, maxX - minX)
     return PAD.left + Math.min(1, Math.max(0, frac)) * innerW
   }
 
-  const yPos = (val: number) => {
-    const minY = yMetric === 'versionsPerAlert' ? 1 : 0
-    const frac = (val - minY) / Math.max(0.1, yDomainMax - minY)
-    return PAD.top + (1 - Math.min(1, Math.max(0, frac))) * (innerH - 4)
-  }
-
-  const medVal = useMemo(() => {
-    if (points.length === 0) return 0
-    const s = [...points.map(yValue)].sort((a, b) => a - b)
-    const m = Math.floor(s.length / 2)
-    return s.length % 2 === 1 ? s[m] : (s[m - 1] + s[m]) / 2
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [points, yMetric])
+  const yPos = (val: number) => PAD.top + (1 - Math.min(1, Math.max(0, val))) * (innerH - 4)
 
   const funnelPath = useMemo(() => {
-    if (yMetric !== 'severeShare' || funnel.bounds.length < 2) return null
+    if (funnel.bounds.length < 2) return null
     const upper = funnel.bounds.map((b, i) => `${i === 0 ? 'M' : 'L'}${xPos(b.n).toFixed(1)},${yPos(b.high).toFixed(1)}`)
     const lower = [...funnel.bounds]
       .reverse()
       .map((b) => `L${xPos(b.n).toFixed(1)},${yPos(b.low).toFixed(1)}`)
     return `${upper.join(' ')} ${lower.join(' ')} Z`
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [yMetric, funnel, minX, maxX])
+  }, [funnel, minX, maxX])
 
   // Draw muted points first, notable points on top.
   const drawOrder = useMemo(() => {
     return [...points].sort((a, b) => {
       const rank = (p: ParkBehaviorPoint) => {
-        if (yMetric === 'severeShare' && funnel.statusByCode[p.code] !== 'within') return 2
+        if (funnel.statusByCode[p.code] !== 'within') return 2
         if (isNationalPark(p)) return 1
         return 0
       }
       return rank(a) - rank(b)
     })
-  }, [points, yMetric, funnel])
+  }, [points, funnel])
 
   // Width-aware collision check so park labels never overlap on dense production data.
   const labeled = useMemo(() => {
     const scored = [...points].sort((a, b) => {
       const pinA = pinnedCode && a.code === pinnedCode ? 100 : 0
       const pinB = pinnedCode && b.code === pinnedCode ? 100 : 0
-      const outA = yMetric === 'severeShare' && funnel.statusByCode[a.code] !== 'within' ? 2.2 : 0
-      const outB = yMetric === 'severeShare' && funnel.statusByCode[b.code] !== 'within' ? 2.2 : 0
+      const outA = funnel.statusByCode[a.code] !== 'within' ? 2.2 : 0
+      const outB = funnel.statusByCode[b.code] !== 'within' ? 2.2 : 0
       const boostA = isNationalPark(a) ? 0.9 : 0
       const boostB = isNationalPark(b) ? 0.9 : 0
-      const sA = pinA + Math.log10(a.alerts + 1) * 1.4 + (yValue(a) / Math.max(0.1, yDomainMax)) * 1.1 + boostA + outA
-      const sB = pinB + Math.log10(b.alerts + 1) * 1.4 + (yValue(b) / Math.max(0.1, yDomainMax)) * 1.1 + boostB + outB
+      const sA = pinA + Math.log10(a.alerts + 1) * 1.4 + a.severeShare * 1.1 + boostA + outA
+      const sB = pinB + Math.log10(b.alerts + 1) * 1.4 + b.severeShare * 1.1 + boostB + outB
       return sB - sA
     })
     const boxes: { x0: number; x1: number; y0: number; y1: number }[] = []
@@ -166,7 +128,7 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
     for (const p of scored) {
       if (chosen.length >= 8) break
       const cx = xPos(p.alerts)
-      const cy = yPos(yValue(p))
+      const cy = yPos(p.severeShare)
       const text = shortParkName(p.name)
       const w = text.length * 5.6 + 10
       const alignRight = cx > W - PAD.right - w - 10
@@ -184,31 +146,17 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
     }
     return chosen
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [points, minX, maxX, yMetric, funnel, yDomainMax, pinnedCode])
+  }, [points, minX, maxX, funnel, pinnedCode])
 
   const standoutList = useMemo(() => {
-    if (yMetric === 'severeShare') {
-      return [...points]
-        .filter((p) => funnel.statusByCode[p.code] === 'above')
-        .sort((a, b) => b.severeAlerts - a.severeAlerts || b.severeShare - a.severeShare)
-        .slice(0, 6)
-    }
-    if (yMetric === 'versionsPerAlert') {
-      return [...points]
-        .sort((a, b) => b.versionsPerAlert - a.versionsPerAlert || b.versions - a.versions)
-        .slice(0, 6)
-    }
     return [...points]
-      .filter((p) => p.active > 0)
-      .sort((a, b) => b.staleActiveShare - a.staleActiveShare || b.active - a.active)
+      .filter((p) => funnel.statusByCode[p.code] === 'above')
+      .sort((a, b) => b.severeAlerts - a.severeAlerts || b.severeShare - a.severeShare)
       .slice(0, 6)
-  }, [points, yMetric, funnel])
+  }, [points, funnel])
 
-  const formatMetric = (p: ParkBehaviorPoint) => {
-    if (yMetric === 'severeShare') return `${fmt(p.severeAlerts)} of ${fmt(p.alerts)} severe (${Math.round(p.severeShare * 100)}%)`
-    if (yMetric === 'versionsPerAlert') return `${p.versionsPerAlert.toFixed(1)} versions/alert (${fmt(p.versions)} total)`
-    return `${Math.round(p.staleActiveShare * 100)}% untouched 6+ mo`
-  }
+  const formatMetric = (p: ParkBehaviorPoint) =>
+    `${fmt(p.severeAlerts)} of ${fmt(p.alerts)} severe (${Math.round(p.severeShare * 100)}%)`
 
   const aboveCount = useMemo(
     () => points.filter((p) => funnel.statusByCode[p.code] === 'above').length,
@@ -227,36 +175,12 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
             </span>
           ) : (
             <span className="text-ink-muted">
-              {yMetric === 'severeShare'
-                ? `${fmt(points.length)} parks · avg ${Math.round(funnel.meanShare * 100)}% closure/danger · ${aboveCount} above 95% band`
-                : `${fmt(points.length)} parks · median ${yMetric === 'versionsPerAlert' ? medVal.toFixed(1) : `${Math.round(medVal * 100)}%`}`}
+              {`${fmt(points.length)} parks · avg ${Math.round(funnel.meanShare * 100)}% closure/danger · ${aboveCount} above 95% band`}
             </span>
           )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div role="group" aria-label="Comparison metric" className="inline-flex border border-rule bg-surface text-xs">
-            {(
-              [
-                ['severeShare', 'Closure/Danger %'],
-                ['versionsPerAlert', 'Edits per alert'],
-                ['staleActiveShare', 'Untouched 6+ mo'],
-              ] as const
-            ).map(([k, label], idx) => (
-              <button
-                key={k}
-                type="button"
-                aria-pressed={yMetric === k}
-                onClick={() => setYMetric(k)}
-                className={`cursor-pointer px-2.5 py-1 font-medium transition-colors ${idx > 0 ? 'border-l border-rule' : ''} ${
-                  yMetric === k ? 'bg-band text-band-ink' : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
           {npCount > 0 && npCount < behavior.points.length && (
             <div role="group" aria-label="Filter parks in scatterplot" className="inline-flex border border-rule bg-paper text-xs">
               <button
@@ -312,9 +236,7 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
             <strong className="font-sans font-semibold">{pinnedPoint.name}</strong>
             <span className="text-ink-muted">·</span>
             <span>{formatMetric(pinnedPoint)}</span>
-            {yMetric === 'severeShare' && (
-              <span className="text-ink-muted">(avg {Math.round(funnel.meanShare * 100)}%)</span>
-            )}
+            <span className="text-ink-muted">(avg {Math.round(funnel.meanShare * 100)}%)</span>
           </span>
           <span className="flex items-center gap-3">
             <Link href={parkPath(pinnedPoint.code)} className="font-sans text-xs no-underline hover:underline">
@@ -335,21 +257,21 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
         viewBox={`0 0 ${W} ${H}`}
         className="block h-auto w-full"
         role="img"
-        aria-label={`Scatterplot of ${points.length} NPS units comparing total alerts recorded (log scale) against ${Y_LABEL[yMetric]}.`}
+        aria-label={`Scatterplot of ${points.length} NPS units comparing total alerts recorded (log scale) against share that are Closures or Danger.`}
         onMouseLeave={() => setHovered(null)}
       >
         {/* Horizontal Y-axis title at top-left (no rotated text) */}
         <text x={PAD.left} y={PAD.top - 12} fontSize={10} fontWeight={600} fill="var(--ink-muted)">
-          {Y_LABEL[yMetric]}
+          Share that are Closures or Danger
         </text>
 
-        {yTicks.map((t) => {
+        {Y_TICKS.map((t) => {
           const y = yPos(t)
           return (
             <g key={t}>
               <line x1={PAD.left} x2={W - PAD.right} y1={y} y2={y} stroke="var(--rule)" strokeWidth={0.75} strokeOpacity={0.5} />
               <text x={PAD.left - 8} y={y + 3.5} textAnchor="end" fontSize={10} fill="var(--ink-muted)">
-                {yMetric === 'versionsPerAlert' ? t : `${Math.round(t * 100)}%`}
+                {`${Math.round(t * 100)}%`}
               </text>
             </g>
           )
@@ -393,19 +315,6 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
           </>
         )}
 
-        {yMetric !== 'severeShare' && (
-          <line
-            x1={PAD.left}
-            x2={W - PAD.right}
-            y1={yPos(medVal)}
-            y2={yPos(medVal)}
-            stroke="var(--ink-muted)"
-            strokeWidth={1}
-            strokeDasharray="4 4"
-            strokeOpacity={0.7}
-          />
-        )}
-
         <line x1={PAD.left} x2={W - PAD.right} y1={H - PAD.bottom} y2={H - PAD.bottom} stroke="var(--rule-strong)" strokeWidth={1} />
         <text x={PAD.left + innerW / 2} y={H - 8} textAnchor="middle" fontSize={10} fill="var(--ink-muted)">
           Total alerts recorded (log scale)
@@ -413,25 +322,21 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
 
         {drawOrder.map((p) => {
           const cx = xPos(p.alerts)
-          const cy = yPos(yValue(p))
+          const cy = yPos(p.severeShare)
           const isNP = isNationalPark(p)
           const isHov = hovered?.code === p.code
           const isPinned = pinnedCode === p.code
           const status = funnel.statusByCode[p.code]
-          const isOutlier = yMetric === 'severeShare' && status !== 'within'
+          const isOutlier = status !== 'within'
           const r = isHov || isPinned ? 6.2 : isOutlier ? 4.6 : isNP ? 4.2 : 3
           const fill =
-            yMetric === 'severeShare'
-              ? status === 'above'
-                ? 'var(--viz-up)'
-                : status === 'below'
-                  ? 'var(--viz-down)'
-                  : isNP
-                    ? 'var(--band-accent)'
-                    : 'var(--viz-neutral)'
-              : isNP
-                ? 'var(--band-accent)'
-                : 'var(--chart)'
+            status === 'above'
+              ? 'var(--viz-up)'
+              : status === 'below'
+                ? 'var(--viz-down)'
+                : isNP
+                  ? 'var(--band-accent)'
+                  : 'var(--viz-neutral)'
           return (
             <g key={p.code}>
               {isPinned && (
@@ -485,37 +390,22 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
       {/* Legend */}
       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[0.7rem] text-ink-muted">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          {yMetric === 'severeShare' ? (
-            <>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: 'var(--viz-up)' }} />
-                Above 95%
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: 'var(--viz-down)' }} />
-                Below 95%
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block h-2.5 w-2.5 rounded-full bg-band-accent" />
-                National Park
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block h-2.5 w-2.5 border border-rule bg-paper-raised" />
-                95% band
-              </span>
-            </>
-          ) : (
-            <>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block h-2.5 w-2.5 rounded-full bg-band-accent" />
-                National Park
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block h-2.5 w-2.5 rounded-full bg-chart opacity-70" />
-                Other NPS unit
-              </span>
-            </>
-          )}
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: 'var(--viz-up)' }} />
+            Above 95%
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: 'var(--viz-down)' }} />
+            Below 95%
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-2.5 w-2.5 rounded-full bg-band-accent" />
+            National Park
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-2.5 w-2.5 border border-rule bg-paper-raised" />
+            95% band
+          </span>
         </div>
         <span>{behavior.points.length > 25 ? 'Units with 3+ alerts' : 'All units'}</span>
       </div>
@@ -523,11 +413,7 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
       {standoutList.length > 0 && (
         <div className="mt-4 border-t border-rule pt-3">
           <p className="mb-2 font-mono text-[0.7rem] text-ink-muted">
-            {yMetric === 'severeShare'
-              ? 'Above 95% Closure & Danger band'
-              : yMetric === 'versionsPerAlert'
-                ? 'Most versions per alert'
-                : 'Highest share unchanged 6+ months'}
+            Above 95% Closure &amp; Danger band
           </p>
           <ul className="grid gap-x-6 text-xs sm:grid-cols-2">
             {standoutList.map((p) => (
@@ -536,11 +422,7 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
                   {p.name}
                 </Link>
                 <span className="shrink-0 font-mono text-[0.7rem] text-ink-muted tabular">
-                  {yMetric === 'severeShare'
-                    ? `${p.severeAlerts}/${p.alerts} (${Math.round(p.severeShare * 100)}%)`
-                    : yMetric === 'versionsPerAlert'
-                      ? `${p.versionsPerAlert.toFixed(1)}×`
-                      : `${Math.round(p.staleActiveShare * 100)}%`}
+                  {`${p.severeAlerts}/${p.alerts} (${Math.round(p.severeShare * 100)}%)`}
                 </span>
               </li>
             ))}
@@ -548,15 +430,13 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
         </div>
       )}
 
-      {yMetric === 'severeShare' && (
-        <details className="mt-3 border-t border-rule pt-2 text-xs text-ink-muted">
-          <summary className="font-mono text-[0.72rem] hover:text-ink">Method</summary>
-          <p className="mt-1.5 max-w-2xl leading-relaxed">
-            Shaded band is the 95% binomial interval around the overall Closure and Danger share at each alert count.
-            Small parks with 2 of 3 severe alerts sit inside it; large parks outside it differ beyond sampling noise.
-          </p>
-        </details>
-      )}
+      <details className="mt-3 border-t border-rule pt-2 text-xs text-ink-muted">
+        <summary className="font-mono text-[0.72rem] hover:text-ink">Method</summary>
+        <p className="mt-1.5 max-w-2xl leading-relaxed">
+          Shaded band is the 95% binomial interval around the overall Closure and Danger share at each alert count.
+          Small parks with 2 of 3 severe alerts sit inside it; large parks outside it differ beyond sampling noise.
+        </p>
+      </details>
     </div>
   )
 }

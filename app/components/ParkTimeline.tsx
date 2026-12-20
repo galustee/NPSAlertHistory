@@ -35,12 +35,11 @@ interface Lane {
   key: CategoryKey
   latest: AlertRecord
   items: { alert: AlertRecord; span: Span }[]
-  totalVersions: number
   durationDays: number
   catShifts: number
 }
 
-type SortMode = 'chrono' | 'longest' | 'edited'
+type SortMode = 'chrono' | 'longest'
 
 /**
  * Responsive alert history timeline for an individual park:
@@ -105,13 +104,11 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
           key: categoryKey(alert.current.category),
           latest: alert,
           items: [{ alert, span }],
-          totalVersions: alert.versions.length,
           durationDays: alertDays,
           catShifts: shifts,
         })
       } else {
         existing.items.push({ alert, span })
-        existing.totalVersions += alert.versions.length
         existing.durationDays = Math.max(existing.durationDays, alertDays)
         existing.catShifts += shifts
         if (alert.current.seenAt > existing.latest.current.seenAt) {
@@ -127,7 +124,6 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
 
     const sorter = (a: Lane, b: Lane) => {
       if (sortMode === 'longest') return b.durationDays - a.durationDays || firstStart(a).localeCompare(firstStart(b))
-      if (sortMode === 'edited') return b.totalVersions - a.totalVersions || b.durationDays - a.durationDays
       return firstStart(a).localeCompare(firstStart(b))
     }
 
@@ -160,7 +156,7 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
               <span className="flex flex-wrap items-center gap-x-2 text-ink">
                 <strong className="font-sans font-semibold">{inspected.stem}</strong>
                 <span className="text-ink-muted">
-                  {inspected.durationDays}d · {inspected.totalVersions}v
+                  {inspected.durationDays}d
                   {inspected.catShifts > 0 ? ` · ${inspected.catShifts} severity ${inspected.catShifts === 1 ? 'change' : 'changes'}` : ''}
                   {' · '}
                   {formatInstantDay(firstStart(inspected))}
@@ -183,7 +179,6 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
                 [
                   ['chrono', 'By group'],
                   ['longest', 'Longest'],
-                  ['edited', 'Most edited'],
                 ] as const
               ).map(([m, label], idx) => (
                 <button
@@ -287,7 +282,7 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
               )}
               <ul className={g.key === 'all' ? 'mt-2' : ''}>
                 {g.lanes.map((lane) => {
-                  const desc = `${lane.stem}: ${lane.items.length} alert${lane.items.length === 1 ? '' : 's'}, ${lane.totalVersions} version${lane.totalVersions === 1 ? '' : 's'}, ${lane.durationDays}d span, first seen ${formatInstantDay(firstStart(lane))}.`
+                  const desc = `${lane.stem}: ${lane.items.length} alert${lane.items.length === 1 ? '' : 's'}, ${lane.durationDays}d span, first seen ${formatInstantDay(firstStart(lane))}.`
                   const href = alertPath(parkCode, lane.latest.npsAlertId, lane.latest.current.title)
                   const isHov = inspectedStem === lane.stem
                   return (
@@ -307,7 +302,7 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
                           {lane.stem}
                         </Link>
                         <span className="shrink-0 font-mono text-[0.68rem] text-ink-muted tabular">
-                          {lane.durationDays}d{lane.totalVersions > 1 ? ` · ${lane.totalVersions}v` : ''}
+                          {lane.durationDays}d
                         </span>
                       </div>
                       <Link
@@ -358,14 +353,6 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
                                   }}
                                 />
                               )}
-                              {/* White edit notches inside the bar */}
-                              {alert.versions.slice(0, -1).map((v) => (
-                                <span
-                                  key={v.id}
-                                  className="absolute top-1 h-3 w-[1.5px] bg-surface sm:top-1.5"
-                                  style={{ left: pct(new Date(v.seenAt).getTime()) }}
-                                />
-                              ))}
                             </span>
                           )
                         })}
@@ -380,7 +367,7 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
       )}
 
       <figcaption className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-3 font-mono text-[0.7rem] text-ink-muted">
-        <span>Bar color tracks category changes · Notches: edits</span>
+        <span>Bar color tracks category shifts</span>
         <span>Dashed end: removal time unrecorded · Dashed start: live before Jan 2</span>
       </figcaption>
     </figure>

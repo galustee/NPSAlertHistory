@@ -1,5 +1,5 @@
 import { getSiteIndex } from '@/lib/queries'
-import { mostEditedGroups, staleness } from '@/lib/insights'
+import { staleness } from '@/lib/insights'
 import { computeParkBehavior, computeSystemPulse } from '@/lib/analytics'
 import { categoryKey } from '@/lib/categories'
 import {
@@ -43,7 +43,7 @@ export interface MappedHazardAtlas {
 
 export async function getTrendsData(now: string) {
   const [index, geo] = await Promise.all([getSiteIndex(), getParkGeo()])
-  const { alerts, parks, hazardGeo, transitions, volatileAlerts } = index
+  const { alerts, parks, hazardGeo, transitions } = index
 
   const hazardAtlas: MappedHazardAtlas = {
     months: hazardGeo.months,
@@ -130,8 +130,6 @@ export async function getTrendsData(now: string) {
     pulse: computeSystemPulse(alerts, now),
     behavior: computeParkBehavior(alerts, parks, now, NON_GEOGRAPHIC_PARK_CODES),
     transitions,
-    volatileAlerts,
-    edited: mostEditedGroups(alerts, 12),
     stale: staleness(alerts, now),
     totalAlerts: alerts.length,
     totalParks: parks.length,

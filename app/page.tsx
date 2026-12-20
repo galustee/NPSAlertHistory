@@ -1,14 +1,13 @@
 import type { Metadata } from 'next'
 import TitleBand from '@/app/components/TitleBand'
 import HomeDashboard, { type DispatchItem } from '@/app/components/HomeDashboard'
-import { getRecentChanges, getSiteIndex, type ChangeWithPark } from '@/lib/queries'
+import { getChanges, getSiteIndex, type ChangeWithPark } from '@/lib/queries'
 import { categoryKey } from '@/lib/categories'
 import { getParkGeo } from '@/lib/park-locations'
 import { historicalParkMapData, projectPark } from '@/lib/park-map'
 import { alertPath, NON_GEOGRAPHIC_PARK_CODES } from '@/lib/paths'
 import { dayKey, formatClock, formatInstantDay } from '@/lib/time'
 import { monthsBetween, RECORD_START_DAY } from '@/lib/timeline'
-import { diffStats, wordDiff } from '@/lib/word-diff'
 
 // Rendered per request; data comes from the five-minute cache in lib/queries.ts.
 export const dynamic = 'force-dynamic'
@@ -18,14 +17,15 @@ export const metadata: Metadata = { alternates: { canonical: '/' } }
 const DAY_MS = 24 * 60 * 60 * 1000
 const fmt = (n: number) => n.toLocaleString('en-US')
 
-function groupRecentChanges(changes: ChangeWithPark[]): DispatchItem[] {
+function groupRecentAlerts(changes: ChangeWithPark[]): DispatchItem[] {
   const seen = new Map<string, { primary: ChangeWithPark; parks: { code: string; name: string }[] }>()
   const order: string[] = []
 
   for (const c of changes) {
+    if (c.kind !== 'posted') continue
     // Collapse simultaneous identical cross-park alerts within the same hour bucket
     const hourKey = c.row.fetched_at.slice(0, 13)
-    const key = `${hourKey}|${c.kind}|${c.row.category ?? ''}|${c.row.title}|${c.row.description ?? ''}`
+    const key = `${hourKey}|${c.row.category ?? ''}|${c.row.title}|${c.row.description ?? ''}`
     const existing = seen.get(key)
     if (existing) {
       if (!existing.parks.some((p) => p.code === c.park.code)) {
@@ -41,27 +41,11 @@ function groupRecentChanges(changes: ChangeWithPark[]): DispatchItem[] {
 
   return order.map((key) => {
     const { primary: c, parks } = seen.get(key)!
-    const prev = c.previous
-    const bodyDiff = prev ? wordDiff(prev.description ?? '', c.row.description ?? '') : null
-    const stats = bodyDiff ? diffStats(bodyDiff) : null
     const desc = (c.row.description ?? '').trim()
-    const excerptText = c.kind === 'posted' && desc ? (desc.length > 140 ? desc.slice(0, 139).trimEnd() + '…' : desc) : null
+    const excerptText = desc ? (desc.length > 140 ? desc.slice(0, 139).trimEnd() + '…' : desc) : null
 
     const itemDay = dayKey(c.row.fetched_at)
     const timeLabel = itemDay === nowDay ? formatClock(c.row.fetched_at) : formatInstantDay(c.row.fetched_at)
-
-    const statsLabel =
-      stats && stats.added > 0 && stats.removed > 0
-        ? `+${stats.added} −${stats.removed}w`
-        : stats && stats.added > 0
-          ? `+${stats.added}w`
-          : stats && stats.removed > 0
-            ? `−${stats.removed}w`
-            : prev && prev.title !== c.row.title
-              ? 'title edited'
-              : prev && prev.category !== c.row.category
-                ? 'category changed'
-                : null
 
     return {
       id: c.row.id,
@@ -70,18 +54,19 @@ function groupRecentChanges(changes: ChangeWithPark[]): DispatchItem[] {
       title: c.row.title,
       category: c.row.category,
       categoryKey: categoryKey(c.row.category),
-      kind: c.kind,
       seenAt: new Date(c.row.fetched_at).toISOString(),
       timeLabel,
-      statsLabel,
       excerptText,
-      diffSegments: null,
     }
   })
 }
 
 export default async function Home() {
-  const [index, changes, geo] = await Promise.all([getSiteIndex(), getRecentChanges(60), getParkGeo()])
+  const [index, { changes }, geo] = await Promise.all([
+    getSiteIndex(),
+    getChanges({ kind: 'posted' }, 40),
+    getParkGeo(),
+  ])
   const { parks, alerts, activeByCategory } = index
   const now = new Date().toISOString()
   const months = monthsBetween(RECORD_START_DAY.slice(0, 7), dayKey(now).slice(0, 7))
@@ -89,8 +74,8 @@ export default async function Home() {
 
   const lastDay = changesSince(changes, DAY_MS)
   const rawDispatch = lastDay.length >= 5 ? lastDay : changes.slice(0, 24)
-  const dispatch = groupRecentChanges(rawDispatch)
-  const dispatchHeading = lastDay.length >= 5 ? 'Last 24 hours' : 'Latest changes'
+  const dispatch = groupRecentAlerts(rawDispatch)
+  const dispatchHeading = lastDay.length >= 5 ? 'Last 24 hours' : 'Latest alerts'
 
   const mapData =
     geo.size > 0

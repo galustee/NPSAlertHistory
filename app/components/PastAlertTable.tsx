@@ -24,9 +24,6 @@ export default function PastAlertTable({ records, parkCode, now }: { records: Al
             <th scope="col" className="hidden py-2.5 pr-4 font-semibold sm:table-cell">
               Seen
             </th>
-            <th scope="col" className="hidden py-2.5 pr-4 text-right font-semibold sm:table-cell">
-              Versions
-            </th>
           </tr>
         </thead>
         <tbody>
@@ -47,9 +44,6 @@ export default function PastAlertTable({ records, parkCode, now }: { records: Al
                   <span className="tabular mt-0.5 block text-xs text-ink-muted sm:hidden">{seen}</span>
                 </td>
                 <td className="tabular hidden whitespace-nowrap py-3 pr-4 text-ink-muted sm:table-cell">{seen}</td>
-                <td className="tabular hidden whitespace-nowrap py-3 pr-4 text-right text-ink-muted sm:table-cell">
-                  {alert.versions.length > 1 ? `${alert.versions.length}` : '1'}
-                </td>
               </tr>
             )
           })}

@@ -7,18 +7,16 @@ import SystemPulseCalendar from '@/app/components/SystemPulseCalendar'
 import ActiveAgeBeeswarm from '@/app/components/ActiveAgeBeeswarm'
 import SurvivalCurveChart from '@/app/components/SurvivalCurveChart'
 import CategoryTransitionMatrix from '@/app/components/CategoryTransitionMatrix'
-import VolatileAlertsGallery from '@/app/components/VolatileAlertsGallery'
 import ParkBehaviorChart from '@/app/components/ParkBehaviorChart'
 import { TrendsFilterProvider } from '@/app/components/TrendsFilterContext'
 import { getTrendsData } from '@/lib/insights-data'
-import { RECORD_START_DAY } from '@/lib/timeline'
 
 // Rendered per request; data comes from the five-minute cache in lib/queries.ts.
 export const dynamic = 'force-dynamic'
 
 const title = 'Trends'
 const description =
-  'National Park Service alerts recorded since January 2026: volume, topics by park and season, active alert age, category changes, edits, and park comparisons.'
+  'National Park Service alerts recorded since January 2026: volume, topics by park and season, active alert age, category changes, and park comparisons.'
 
 export const metadata: Metadata = {
   title: 'National Park alert trends',
@@ -49,7 +47,6 @@ export default async function TrendsPage() {
     pulse,
     behavior,
     transitions,
-    volatileAlerts,
     totalAlerts,
   } = await getTrendsData(now)
 
@@ -111,18 +108,6 @@ export default async function TrendsPage() {
           meta={`${fmt(transitions.totalTransitions)} ${transitions.totalTransitions === 1 ? 'change' : 'changes'}`}
         >
           <CategoryTransitionMatrix transitions={transitions} />
-        </Section>
-
-        <Section
-          id="edited"
-          heading="Most-edited alerts"
-          meta={`${fmt(volatileAlerts.length)} alerts`}
-        >
-          <VolatileAlertsGallery
-            items={volatileAlerts}
-            startIso={`${RECORD_START_DAY}T00:00:00Z`}
-            endIso={now}
-          />
         </Section>
 
         <Section id="parks" heading="By park" meta={`${fmt(behavior.points.length)} parks`}>

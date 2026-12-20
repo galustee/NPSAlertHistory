@@ -11,7 +11,6 @@ import HistoricalParkMap, {
 } from '@/app/components/HistoricalParkMap'
 import { CATEGORY_ORDER, type CategoryKey } from '@/lib/categories'
 import { parkPath } from '@/lib/paths'
-import type { DiffSegment } from '@/lib/word-diff'
 
 export interface DispatchItem {
   id: string
@@ -20,12 +19,9 @@ export interface DispatchItem {
   title: string
   category: string | null
   categoryKey: CategoryKey
-  kind: 'posted' | 'edited'
   seenAt: string
   timeLabel: string
-  statsLabel: string | null
   excerptText: string | null
-  diffSegments: DiffSegment[] | null
 }
 
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -57,8 +53,8 @@ function shortParkName(name: string): string {
  * - Slim park jump bar directly on paper.
  * - Left: frameless US map (defaulting to `Now`), merged category filter/legend,
  *   12-month scrubber, and concise territories line.
- * - Right: hairline-ruled `Last 24 hours` / `Latest changes` ledger with crisp
- *   single-line metadata and no mid-word clipped diffs.
+ * - Right: hairline-ruled `Last 24 hours` / `Latest alerts` ledger of newly
+ *   posted alerts.
  */
 export default function HomeDashboard({
   activeByCategory,
@@ -80,7 +76,6 @@ export default function HomeDashboard({
   const [windowKey, setWindowKey] = useState<MapWindowKey>('now')
   const [monthIdx, setMonthIdx] = useState<number | null>(null)
   const [selectedCategory, setSelectedCategory] = useState<CategoryKey | 'all'>('all')
-  const [kindFilter, setKindFilter] = useState<'all' | 'posted' | 'edited'>('all')
 
   const categoryCounts = useMemo(() => {
     if (mapParks.length === 0 || (monthIdx === null && windowKey === 'now')) {
@@ -98,20 +93,14 @@ export default function HomeDashboard({
   }, [mapParks, windowKey, monthIdx, activeByCategory])
 
   const filteredDispatch = useMemo(() => {
-    return dispatch.filter((item) => {
-      if (selectedCategory !== 'all' && item.categoryKey !== selectedCategory) return false
-      if (kindFilter !== 'all' && item.kind !== kindFilter) return false
-      return true
-    })
-  }, [dispatch, selectedCategory, kindFilter])
+    return dispatch.filter((item) => selectedCategory === 'all' || item.categoryKey === selectedCategory)
+  }, [dispatch, selectedCategory])
 
-  const shownDispatch = filteredDispatch.slice(0, 8)
+  const shownDispatch = filteredDispatch.slice(0, 7)
   const changesHref =
     selectedCategory !== 'all'
-      ? `/changes?category=${selectedCategory}${kindFilter !== 'all' ? `&kind=${kindFilter}` : ''}`
-      : kindFilter !== 'all'
-        ? `/changes?kind=${kindFilter}`
-        : '/changes'
+      ? `/changes?category=${selectedCategory}&kind=posted`
+      : '/changes?kind=posted'
 
   return (
     <div>
@@ -141,7 +130,7 @@ export default function HomeDashboard({
           {/* Merged category filter row (also serves as the map's color legend) */}
           <div
             role="group"
-            aria-label="Filter map and recent changes by category"
+            aria-label="Filter map and recent alerts by category"
             className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-rule pb-2.5 font-mono text-xs tabular"
           >
             {CATEGORY_ORDER.map((key) => {
@@ -200,42 +189,19 @@ export default function HomeDashboard({
 
         <section aria-labelledby="dispatch-heading">
           <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-rule-strong pb-2">
-            <div className="flex items-baseline gap-2.5">
-              <h2 id="dispatch-heading" className="text-base font-semibold leading-tight">
-                {dispatchHeading}
-              </h2>
-              <span className="font-mono text-[0.7rem] text-ink-muted tabular">
-                {shownDispatch.length < filteredDispatch.length
-                  ? `${shownDispatch.length} of ${filteredDispatch.length}`
-                  : `${filteredDispatch.length}`}
-              </span>
-            </div>
-            <div role="group" aria-label="Filter recent changes" className="inline-flex text-xs">
-              {([
-                ['all', 'All'],
-                ['posted', 'New'],
-                ['edited', 'Edits'],
-              ] as const).map(([val, label], idx) => (
-                <button
-                  key={val}
-                  type="button"
-                  aria-pressed={kindFilter === val}
-                  onClick={() => setKindFilter(val)}
-                  className={`cursor-pointer px-2 py-0.5 transition-colors ${idx > 0 ? 'ml-0.5' : ''} ${
-                    kindFilter === val
-                      ? 'font-semibold text-ink underline decoration-band-accent decoration-2 underline-offset-4'
-                      : 'text-ink-muted hover:text-ink'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <h2 id="dispatch-heading" className="text-base font-semibold leading-tight">
+              {dispatchHeading}
+            </h2>
+            <span className="font-mono text-[0.7rem] text-ink-muted tabular">
+              {shownDispatch.length < filteredDispatch.length
+                ? `${shownDispatch.length} of ${filteredDispatch.length}`
+                : `${filteredDispatch.length}`}
+            </span>
           </div>
 
           {shownDispatch.length === 0 ? (
             <p className="py-8 text-sm text-ink-muted">
-              No recent changes match this filter.
+              No recent alerts match this filter.
             </p>
           ) : (
             <ol className="divide-y divide-rule border-b border-rule">
@@ -259,10 +225,6 @@ export default function HomeDashboard({
                       <span className="shrink-0 font-mono text-[0.68rem]">+{item.parks.length - 1}</span>
                     )}
                     <span aria-hidden="true" className="shrink-0">·</span>
-                    <span className="shrink-0 font-mono text-[0.68rem] tabular">
-                      {item.kind === 'posted' ? 'new' : item.statsLabel ?? 'edited'}
-                    </span>
-                    <span aria-hidden="true" className="shrink-0">·</span>
                     <time dateTime={item.seenAt} className="shrink-0 font-mono text-[0.68rem] tabular">
                       {item.timeLabel}
                     </time>
@@ -285,7 +247,7 @@ export default function HomeDashboard({
 
           <div className="mt-3 flex items-center justify-between text-xs">
             <Link href={changesHref} className="font-medium no-underline hover:underline">
-              All changes →
+              All alerts →
             </Link>
             <Link href="/trends" className="text-ink-muted no-underline hover:text-ink hover:underline">
               Trends →

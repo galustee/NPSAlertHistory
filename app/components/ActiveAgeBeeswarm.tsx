@@ -65,7 +65,6 @@ export default function ActiveAgeBeeswarm({
   summary: ActiveAgeSummary
   exactRemovedCount?: number
 }) {
-  const [metric, setMetric] = useState<'daysUnchanged' | 'daysLive'>('daysUnchanged')
   const [selectedCat, setSelectedCat] = useState<CategoryKey | 'all'>('all')
   const mainPoints = useMemo(
     () => summary.points.filter((p) => p.category !== 'other'),
@@ -74,35 +73,35 @@ export default function ActiveAgeBeeswarm({
 
   const [selectedBucket, setSelectedBucket] = useState<BucketKey | null>(() => {
     const initialPoints = summary.points.filter((p) => p.category !== 'other')
-    if (initialPoints.some((p) => bucketFor(p.daysUnchanged) === 'gte180')) return 'gte180'
+    if (initialPoints.some((p) => bucketFor(p.daysLive) === 'gte180')) return 'gte180'
     for (let i = BUCKETS.length - 1; i >= 0; i--) {
-      if (initialPoints.some((p) => bucketFor(p.daysUnchanged) === BUCKETS[i].key)) return BUCKETS[i].key
+      if (initialPoints.some((p) => bucketFor(p.daysLive) === BUCKETS[i].key)) return BUCKETS[i].key
     }
     return null
   })
 
   const countBuckets = (pts: ActiveAgePoint[]) => {
     const counts: Record<BucketKey, number> = { lt7: 0, d7_30: 0, d30_90: 0, d90_180: 0, gte180: 0 }
-    for (const p of pts) counts[bucketFor(p[metric])]++
+    for (const p of pts) counts[bucketFor(p.daysLive)]++
     return counts
   }
 
-  const allCounts = useMemo(() => countBuckets(mainPoints), [mainPoints, metric]) // eslint-disable-line react-hooks/exhaustive-deps
+  const allCounts = useMemo(() => countBuckets(mainPoints), [mainPoints])
   const rows = useMemo(
     () =>
       CATEGORY_ORDER.map((cat) => {
         const pts = mainPoints.filter((p) => p.category === cat)
         return { cat, total: pts.length, counts: countBuckets(pts) }
       }).filter((r) => r.total > 0),
-    [mainPoints, metric] // eslint-disable-line react-hooks/exhaustive-deps
+    [mainPoints]
   )
 
   const filteredSamples = useMemo(() => {
     return mainPoints
       .filter((p) => (selectedCat === 'all' ? true : p.category === selectedCat))
-      .filter((p) => (selectedBucket === null ? true : bucketFor(p[metric]) === selectedBucket))
-      .sort((a, b) => b[metric] - a[metric] || a.title.localeCompare(b.title))
-  }, [mainPoints, selectedCat, selectedBucket, metric])
+      .filter((p) => (selectedBucket === null ? true : bucketFor(p.daysLive) === selectedBucket))
+      .sort((a, b) => b.daysLive - a.daysLive || a.title.localeCompare(b.title))
+  }, [mainPoints, selectedCat, selectedBucket])
 
   if (summary.points.length === 0) {
     return (
@@ -122,32 +121,8 @@ export default function ActiveAgeBeeswarm({
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-ink">
           <strong className="font-semibold tabular">{fmt(oldestCount)}</strong> of{' '}
-          <span className="tabular">{fmt(mainPoints.length)}</span> active alerts ({oldestPct}%){' '}
-          {metric === 'daysUnchanged' ? 'unchanged for 6+ months.' : 'posted 6+ months ago.'}
+          <span className="tabular">{fmt(mainPoints.length)}</span> active alerts ({oldestPct}%) posted 6+ months ago.
         </p>
-
-        <div role="group" aria-label="Age measure" className="inline-flex shrink-0 border border-rule bg-surface text-xs">
-          <button
-            type="button"
-            aria-pressed={metric === 'daysUnchanged'}
-            onClick={() => setMetric('daysUnchanged')}
-            className={`cursor-pointer px-2.5 py-1 font-medium transition-colors ${
-              metric === 'daysUnchanged' ? 'bg-band text-band-ink' : 'text-ink-muted hover:text-ink'
-            }`}
-          >
-            Since last edit
-          </button>
-          <button
-            type="button"
-            aria-pressed={metric === 'daysLive'}
-            onClick={() => setMetric('daysLive')}
-            className={`cursor-pointer border-l border-rule px-2.5 py-1 font-medium transition-colors ${
-              metric === 'daysLive' ? 'bg-band text-band-ink' : 'text-ink-muted hover:text-ink'
-            }`}
-          >
-            Since posted
-          </button>
-        </div>
       </div>
 
       {/* Category-by-age stacked horizontal bars */}
@@ -256,7 +231,7 @@ export default function ActiveAgeBeeswarm({
                   </span>
                 </div>
                 <span className="shrink-0 font-mono text-xs text-ink-muted tabular">
-                  {fmt(a[metric])}d{a.preRecord ? '+' : ''} · {formatInstantDay(metric === 'daysLive' ? a.firstSeenAt : a.latestSeenAt)}
+                  {fmt(a.daysLive)}d{a.preRecord ? '+' : ''} · {formatInstantDay(a.firstSeenAt)}
                 </span>
               </li>
             ))}
