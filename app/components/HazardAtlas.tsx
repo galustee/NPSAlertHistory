@@ -223,8 +223,8 @@ export default function HazardAtlas({
                   {activeParks.length === 1 ? 'park' : 'parks'}
                 </span>
               </div>
-              <Link href={searchHref} className="text-xs text-ink-muted no-underline hover:text-ink hover:underline">
-                Search
+              <Link href={searchHref} className="text-xs font-medium text-ink-muted no-underline hover:text-ink hover:underline">
+                Search alerts →
               </Link>
             </div>
 
@@ -321,7 +321,7 @@ export default function HazardAtlas({
               {allParkCoords.length > 0 ? (
                 <span className="inline-flex items-center gap-1.5">
                   <span className="inline-block h-1.5 w-1.5 rounded-full bg-ink-muted/45" aria-hidden="true" />
-                  All {fmt(allParkCoords.length)} mapped parks
+                  {fmt(allParkCoords.length)} NPS units
                 </span>
               ) : (
                 <span />
@@ -481,7 +481,7 @@ export default function HazardAtlas({
               </tr>
             </thead>
             <tbody>
-              {sortedRows.map((row) => {
+              {sortedRows.filter((row) => row.totalAlerts > 0).map((row) => {
                 const rowMax = Math.max(1, ...row.byMonth)
                 const isRowSelected = activeRow?.label === row.label
                 return (

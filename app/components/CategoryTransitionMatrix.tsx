@@ -136,12 +136,6 @@ export default function CategoryTransitionMatrix({
           </div>
         </div>
 
-        {/* Compact directional balance bar */}
-        <div className="mb-3 flex h-1.5 w-full overflow-hidden bg-paper-raised" aria-hidden="true">
-          <span className="h-full" style={{ width: `${escPct}%`, background: 'var(--viz-up)' }} />
-          <span className="h-full" style={{ width: `${downPct}%`, background: 'var(--viz-down)' }} />
-        </div>
-
         <table className="w-full border-collapse text-center font-mono text-xs tabular">
           <thead>
             <tr>
@@ -151,7 +145,7 @@ export default function CategoryTransitionMatrix({
               {order.map((col) => (
                 <th key={col} scope="col" className="w-[19%] py-1.5 font-medium text-ink-muted">
                   <span className="inline-flex items-center gap-1">
-                    <span className="h-2 w-2 shrink-0" style={{ background: `var(--cat-${col})` }} aria-hidden="true" />
+                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: `var(--cat-${col})` }} aria-hidden="true" />
                     {LABEL[col]}
                   </span>
                 </th>
@@ -165,7 +159,7 @@ export default function CategoryTransitionMatrix({
                 <tr key={rowCat}>
                   <th scope="row" className="whitespace-nowrap py-2 pr-2 text-left font-medium text-ink-muted">
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2 w-2 shrink-0" style={{ background: `var(--cat-${rowCat})` }} aria-hidden="true" />
+                      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: `var(--cat-${rowCat})` }} aria-hidden="true" />
                       {LABEL[rowCat]}
                     </span>
                   </th>
@@ -262,8 +256,6 @@ export default function CategoryTransitionMatrix({
                       {ex.parkName}
                     </Link>
                     <span aria-hidden="true">·</span>
-                    <span>v{ex.versionNumber}</span>
-                    <span aria-hidden="true">·</span>
                     <span>{formatInstantDay(ex.seenAt)}</span>
                   </p>
                 </li>
@@ -271,7 +263,7 @@ export default function CategoryTransitionMatrix({
             </ul>
           </>
         ) : (
-          <p className="text-xs text-ink-muted">Select a transition cell to inspect diffs.</p>
+          <p className="text-xs text-ink-muted">Select a cell to view matching alerts.</p>
         )}
       </div>
     </div>

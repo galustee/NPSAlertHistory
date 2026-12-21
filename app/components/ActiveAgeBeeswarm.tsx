@@ -2,7 +2,6 @@
 
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
-import CategoryBadge from '@/app/components/CategoryBadge'
 import { CATEGORY_ORDER, type CategoryKey } from '@/lib/categories'
 import type { ActiveAgePoint, ActiveAgeSummary } from '@/lib/data-science'
 import { alertPath, parkPath } from '@/lib/paths'
@@ -105,9 +104,9 @@ export default function ActiveAgeBeeswarm({
 
   if (summary.points.length === 0) {
     return (
-      <div className="border border-rule bg-surface p-5 text-sm text-ink-muted">
+      <p className="py-6 text-sm text-ink-muted">
         No active alerts currently recorded.
-      </div>
+      </p>
     )
   }
 
@@ -159,22 +158,27 @@ export default function ActiveAgeBeeswarm({
 
       {/* Color key (clickable age filter) */}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 font-mono text-[0.7rem] text-ink-muted">
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter list by age">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5" role="group" aria-label="Filter list by age">
           {BUCKETS.map((b) => {
             const isSel = selectedBucket === b.key
+            const isDim = selectedBucket !== null && !isSel
             return (
               <button
                 key={b.key}
                 type="button"
                 aria-pressed={isSel}
                 onClick={() => setSelectedBucket((prev) => (prev === b.key ? null : b.key))}
-                className={`inline-flex cursor-pointer items-center gap-1.5 border px-2 py-0.5 transition-colors ${
-                  isSel ? 'border-rule-strong bg-paper-raised text-ink' : 'border-rule bg-surface hover:text-ink'
+                className={`inline-flex cursor-pointer items-center gap-1.5 transition-opacity hover:text-ink ${
+                  isSel
+                    ? 'font-semibold text-ink underline decoration-2 underline-offset-4'
+                    : isDim
+                      ? 'opacity-45 hover:opacity-100'
+                      : 'text-ink'
                 }`}
               >
-                <span className="h-2.5 w-2.5 border border-rule/60" style={{ background: b.bg }} aria-hidden="true" />
+                <span className="h-2.5 w-2.5 border border-rule/80" style={{ background: b.bg }} aria-hidden="true" />
                 <span>{b.label}</span>
-                <span className="tabular opacity-75">{fmt(allCounts[b.key])}</span>
+                <span className="tabular text-ink-muted">{fmt(allCounts[b.key])}</span>
               </button>
             )
           })}
@@ -215,19 +219,22 @@ export default function ActiveAgeBeeswarm({
                 key={a.parkCode + a.npsAlertId}
                 className="flex flex-col gap-1 py-2 sm:flex-row sm:items-baseline sm:justify-between sm:gap-x-4"
               >
-                <div className="min-w-0 sm:flex-1">
-                  <span className="mr-2 inline-block align-baseline">
-                    <CategoryBadge
-                      category={a.category === 'info' ? 'Information' : a.category === 'closure' ? 'Park Closure' : a.category}
-                    />
-                  </span>
-                  <Link href={alertPath(a.parkCode, a.npsAlertId, a.title)} className="font-medium no-underline hover:underline">
-                    {a.title}
-                  </Link>
-                  <span className="ml-2 text-xs text-ink-muted">
-                    <Link href={parkPath(a.parkCode)} className="text-ink-muted no-underline hover:text-ink hover:underline">
-                      {a.parkName}
+                <div className="flex min-w-0 items-baseline gap-2 sm:flex-1">
+                  <span
+                    aria-hidden="true"
+                    className="h-2 w-2 shrink-0 translate-y-[-1px] rounded-full"
+                    style={{ background: `var(--cat-${a.category})` }}
+                    title={CAT_LABEL[a.category]}
+                  />
+                  <span className="min-w-0 truncate">
+                    <Link href={alertPath(a.parkCode, a.npsAlertId, a.title)} className="font-medium no-underline hover:underline">
+                      {a.title}
                     </Link>
+                    <span className="ml-2 text-xs text-ink-muted">
+                      <Link href={parkPath(a.parkCode)} className="text-ink-muted no-underline hover:text-ink hover:underline">
+                        {a.parkName}
+                      </Link>
+                    </span>
                   </span>
                 </div>
                 <span className="shrink-0 font-mono text-xs text-ink-muted tabular">

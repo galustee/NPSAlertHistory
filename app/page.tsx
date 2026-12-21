@@ -67,10 +67,16 @@ export default async function Home() {
     getChanges({ kind: 'posted' }, 40),
     getParkGeo(),
   ])
-  const { parks, alerts, activeByCategory } = index
+  const { parks, alerts, activeByCategory, hazardGeo } = index
   const now = new Date().toISOString()
   const months = monthsBetween(RECORD_START_DAY.slice(0, 7), dayKey(now).slice(0, 7))
   const postedNow = parks.reduce((n, p) => n + p.activeAlerts, 0)
+
+  const topTopics = [...hazardGeo.rows]
+    .filter((r) => r.totalAlerts > 0)
+    .sort((a, b) => b.totalAlerts - a.totalAlerts || a.label.localeCompare(b.label))
+    .slice(0, 5)
+    .map((r) => ({ label: r.label, search: r.search, count: r.totalAlerts }))
 
   const lastDay = changesSince(changes, DAY_MS)
   const rawDispatch = lastDay.length >= 5 ? lastDay : changes.slice(0, 24)
@@ -99,7 +105,7 @@ export default async function Home() {
         title="National Park alerts"
         aside={
           <span className="font-mono text-xs text-ink-muted tabular">
-            {fmt(postedNow)} active · {fmt(alerts.length)} archived
+            {fmt(postedNow)} active · {fmt(alerts.length)} archived since Jan 2, 2026
           </span>
         }
       />
@@ -113,6 +119,7 @@ export default async function Home() {
           dispatch={dispatch}
           dispatchHeading={dispatchHeading}
           parksForDatalist={parks.map((p) => ({ code: p.code, name: p.name }))}
+          topTopics={topTopics}
         />
       </main>
     </>

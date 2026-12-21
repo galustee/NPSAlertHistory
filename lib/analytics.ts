@@ -491,6 +491,10 @@ export interface ParkMonthBar {
   month: string
   total: number
   severe: number
+  closure: number
+  danger: number
+  caution: number
+  info: number
 }
 
 export interface ParkHazardCount {
@@ -515,7 +519,15 @@ export interface ParkDossier {
 export function computeParkDossier(records: AlertRecord[], now: string): ParkDossier {
   const months = monthsBetween(RECORD_START_DAY.slice(0, 7), dayKey(now).slice(0, 7))
   const monthIdx = new Map(months.map((m, i) => [m, i]))
-  const bars: ParkMonthBar[] = months.map((month) => ({ month, total: 0, severe: 0 }))
+  const bars: ParkMonthBar[] = months.map((month) => ({
+    month,
+    total: 0,
+    severe: 0,
+    closure: 0,
+    danger: 0,
+    caution: 0,
+    info: 0,
+  }))
   const hazardCounts = HAZARDS.map((h) => ({ label: h.label, search: h.search, count: 0 }))
   const categoryTotals: Record<MainCategory, number> = { closure: 0, danger: 0, caution: 0, info: 0 }
 
@@ -535,6 +547,7 @@ export function computeParkDossier(records: AlertRecord[], now: string): ParkDos
       if (mi !== undefined) {
         bars[mi].total++
         if (isSevere) bars[mi].severe++
+        if (cat !== 'other') bars[mi][cat]++
       }
     }
 

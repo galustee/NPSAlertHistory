@@ -64,10 +64,10 @@ export default function DateLookupForm({ parkCode, from = '', to = '' }: { parkC
         </button>
       </form>
       {presets.length > 0 && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-rule/70 pt-3 text-xs">
-          <span className="font-semibold uppercase tracking-wide text-ink-muted">Jump to</span>
+        <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
+          <span className="font-mono text-[0.68rem] uppercase tracking-wide text-ink-muted">Jump to</span>
           {presets.map((p) => (
-            <Link key={p.day} href={`/parks/${parkCode}/on/${p.day}`} className="btn-secondary !min-h-0 px-2.5 py-1 text-xs">
+            <Link key={p.day} href={`/parks/${parkCode}/on/${p.day}`} className="text-ink-muted no-underline hover:text-ink hover:underline">
               {p.label}
             </Link>
           ))}

@@ -64,6 +64,7 @@ export default function HomeDashboard({
   dispatch,
   dispatchHeading,
   parksForDatalist,
+  topTopics = [],
 }: {
   activeByCategory: Record<CategoryKey, number>
   mapParks: HistoricalMapParkItem[]
@@ -72,6 +73,7 @@ export default function HomeDashboard({
   dispatch: DispatchItem[]
   dispatchHeading: string
   parksForDatalist: { code: string; name: string }[]
+  topTopics?: { label: string; search: string; count: number }[]
 }) {
   const [windowKey, setWindowKey] = useState<MapWindowKey>('now')
   const [monthIdx, setMonthIdx] = useState<number | null>(null)
@@ -99,8 +101,8 @@ export default function HomeDashboard({
   const shownDispatch = filteredDispatch.slice(0, 7)
   const changesHref =
     selectedCategory !== 'all'
-      ? `/changes?category=${selectedCategory}&kind=posted`
-      : '/changes?kind=posted'
+      ? `/changes?category=${selectedCategory}`
+      : '/changes'
 
   return (
     <div>
@@ -184,6 +186,29 @@ export default function HomeDashboard({
             />
           ) : (
             <p className="py-10 text-center text-sm text-ink-muted">Map coordinates unavailable.</p>
+          )}
+
+          {topTopics.length > 0 && (
+            <div className="mt-4 border-t border-rule pt-2.5 text-xs">
+              <div className="mb-1.5 flex items-baseline justify-between gap-2">
+                <span className="font-mono text-[0.68rem] uppercase tracking-wide text-ink-muted">Top topics</span>
+                <Link href="/trends#topics" className="shrink-0 text-ink-muted no-underline hover:text-ink hover:underline">
+                  All topics →
+                </Link>
+              </div>
+              <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1">
+                {topTopics.map((t) => (
+                  <Link
+                    key={t.label}
+                    href={`/search?q=${encodeURIComponent(t.search)}`}
+                    className="inline-flex items-baseline gap-1 text-ink no-underline hover:underline"
+                  >
+                    <span className="font-medium">{t.label}</span>
+                    <span className="font-mono text-[0.68rem] text-ink-muted tabular">{fmt(t.count)}</span>
+                  </Link>
+                ))}
+              </div>
+            </div>
           )}
         </section>
 

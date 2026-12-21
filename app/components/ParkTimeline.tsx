@@ -4,7 +4,6 @@ import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import type { AlertRecord } from '@/lib/alert-history'
 import { CATEGORY_ORDER, categoryKey, type CategoryKey } from '@/lib/categories'
-import CategoryBadge from '@/app/components/CategoryBadge'
 import { segmentSpanByCategory } from '@/lib/data-science'
 import { titleStem } from '@/lib/insights'
 import { alertPath } from '@/lib/paths'
@@ -147,7 +146,7 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
   )
 
   return (
-    <figure className="border border-rule bg-surface p-4 sm:p-5" onMouseLeave={() => setInspectedStem(null)}>
+    <figure onMouseLeave={() => setInspectedStem(null)}>
       {/* Top toolbar: live readout + window / sort / category controls */}
       <div className="mb-3 flex flex-col gap-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -174,7 +173,7 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div role="group" aria-label="Sort timeline rows" className="inline-flex shrink-0 border border-rule bg-paper text-xs">
+            <div role="group" aria-label="Sort timeline rows" className="inline-flex shrink-0 border border-rule bg-surface text-xs">
               {(
                 [
                   ['chrono', 'By group'],
@@ -195,7 +194,7 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
               ))}
             </div>
 
-            <div role="group" aria-label="Timeline window" className="inline-flex shrink-0 border border-rule bg-paper text-xs">
+            <div role="group" aria-label="Timeline window" className="inline-flex shrink-0 border border-rule bg-surface text-xs">
               {(
                 [
                   [90, '90d'],
@@ -219,13 +218,13 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
         </div>
 
         {availableCats.size > 1 && (
-          <div role="group" aria-label="Filter timeline by category" className="flex flex-wrap items-center gap-1.5 text-[0.72rem]">
+          <div role="group" aria-label="Filter timeline by category" className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs">
             <button
               type="button"
               aria-pressed={catFilter === 'all'}
               onClick={() => setCatFilter('all')}
-              className={`cursor-pointer border px-2 py-0.5 font-medium transition-colors ${
-                catFilter === 'all' ? 'border-band bg-band text-band-ink' : 'border-rule bg-paper text-ink-muted hover:text-ink'
+              className={`cursor-pointer transition-colors ${
+                catFilter === 'all' ? 'font-semibold text-ink underline decoration-2 underline-offset-4' : 'text-ink-muted hover:text-ink'
               }`}
             >
               All
@@ -236,11 +235,15 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
                 type="button"
                 aria-pressed={catFilter === k}
                 onClick={() => setCatFilter((prev) => (prev === k ? 'all' : k))}
-                className={`inline-flex cursor-pointer items-center gap-1.5 border px-2 py-0.5 font-medium transition-colors ${
-                  catFilter === k ? 'border-rule-strong bg-paper-raised text-ink' : 'border-rule bg-paper text-ink-muted hover:text-ink'
+                className={`inline-flex cursor-pointer items-center gap-1.5 transition-opacity hover:text-ink ${
+                  catFilter === k
+                    ? 'font-semibold text-ink underline decoration-2 underline-offset-4'
+                    : catFilter !== 'all'
+                      ? 'text-ink-muted opacity-45 hover:opacity-100'
+                      : 'text-ink'
                 }`}
               >
-                <span className="h-2 w-2 shrink-0" style={{ background: `var(--cat-${k})` }} aria-hidden="true" />
+                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: `var(--cat-${k})` }} aria-hidden="true" />
                 {SHORT_LABEL[k]}
               </button>
             ))}
@@ -252,7 +255,7 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
         <p className="py-6 text-sm text-ink-muted">None in the last {rangeDays === 90 ? '90 days' : '12 months'}.</p>
       ) : (
         <>
-          <div aria-hidden="true" className="h-6 border-b border-rule-strong sm:ml-[34%]">
+          <div aria-hidden="true" className="h-6 border-b border-rule-strong sm:ml-[38%]">
             <div className="relative h-full">
               {ticks.map((mo, i) => {
                 const frac = (mo.at - start) / (end - start)
@@ -276,8 +279,13 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
           {groups.map((g) => (
             <section key={g.key} aria-label={g.key === 'all' ? 'All matching subjects' : GROUP_LABEL[g.key]}>
               {g.key !== 'all' && (
-                <h3 className="mb-1.5 mt-4 text-sm">
-                  <CategoryBadge category={g.key === 'info' ? 'Information' : g.key === 'closure' ? 'Park Closure' : g.key} />
+                <h3 className="mb-1 mt-4 flex items-center gap-1.5 font-mono text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                  <span
+                    aria-hidden="true"
+                    className="h-2 w-2 shrink-0 rounded-full"
+                    style={{ background: `var(--cat-${g.key})` }}
+                  />
+                  {GROUP_LABEL[g.key]}
                 </h3>
               )}
               <ul className={g.key === 'all' ? 'mt-2' : ''}>
@@ -293,7 +301,7 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
                         isHov ? 'bg-paper-raised/60' : 'hover:bg-paper-raised/45'
                       }`}
                     >
-                      <div className="flex items-baseline justify-between gap-2 sm:w-[34%] sm:shrink-0 sm:py-1.5 sm:pr-3">
+                      <div className="flex items-baseline justify-between gap-2 sm:w-[38%] sm:shrink-0 sm:py-1.5 sm:pr-4">
                         <Link
                           href={href}
                           className="truncate font-medium no-underline group-hover:underline sm:font-normal"

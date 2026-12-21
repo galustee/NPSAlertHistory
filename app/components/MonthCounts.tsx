@@ -22,8 +22,8 @@ export default function MonthCounts({
   const name = (m: string) => new Date(m + '-15T12:00:00Z').toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })
   return (
     <figure>
-      <figcaption className="mb-2 text-xs text-ink-muted">{label}</figcaption>
-      <table className="w-full max-w-2xl table-fixed text-xs tabular">
+      <figcaption className="mb-2 font-mono text-[0.7rem] uppercase tracking-wide text-ink-muted">{label}</figcaption>
+      <table className="w-full table-fixed text-xs tabular">
         <tbody>
           <tr className="h-16 align-bottom">
             {counts.map((v, i) => {

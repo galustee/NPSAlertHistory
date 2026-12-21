@@ -31,10 +31,18 @@ export default async function ParksPage({ searchParams }: { searchParams: Promis
   for (const [code, loc] of geo) {
     if (loc.states) statesByCode[code] = loc.states
   }
+  const activeUnits = parks.filter((p) => p.activeAlerts > 0).length
 
   return (
     <>
-      <TitleBand title="Parks" />
+      <TitleBand
+        title="Parks"
+        aside={
+          <span className="font-mono text-xs text-ink-muted tabular">
+            {activeUnits.toLocaleString('en-US')} active · {parks.length.toLocaleString('en-US')} units
+          </span>
+        }
+      />
       <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8">
         <ParkDirectory parks={parks} statesByCode={statesByCode} initialQuery={typeof q === 'string' ? q.slice(0, 80) : ''} />
       </main>

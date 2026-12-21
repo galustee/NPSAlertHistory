@@ -109,6 +109,34 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
     })
   }, [points, funnel])
 
+  // Slightly separate parks sharing identical (alerts, severeShare) coordinates
+  // so co-located dots never hide completely behind one another.
+  const pointCoords = useMemo(() => {
+    const groups = new Map<string, ParkBehaviorPoint[]>()
+    for (const p of points) {
+      const k = `${p.alerts}|${Math.round(p.severeShare * 1000)}`
+      const arr = groups.get(k) ?? []
+      arr.push(p)
+      groups.set(k, arr)
+    }
+    const coords = new Map<string, { cx: number; cy: number }>()
+    for (const arr of groups.values()) {
+      arr.sort((a, b) => a.code.localeCompare(b.code))
+      const n = arr.length
+      arr.forEach((p, idx) => {
+        const baseX = xPos(p.alerts)
+        const baseY = yPos(p.severeShare)
+        const dx = n === 1 ? 0 : (idx - (n - 1) / 2) * Math.min(8, 22 / n)
+        coords.set(p.code, {
+          cx: Math.min(W - PAD.right - 4, Math.max(PAD.left + 4, baseX + dx)),
+          cy: baseY,
+        })
+      })
+    }
+    return coords
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [points, minX, maxX])
+
   // Width-aware collision check so park labels never overlap on dense production data.
   const labeled = useMemo(() => {
     const scored = [...points].sort((a, b) => {
@@ -127,8 +155,9 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
 
     for (const p of scored) {
       if (chosen.length >= 8) break
-      const cx = xPos(p.alerts)
-      const cy = yPos(p.severeShare)
+      const pt = pointCoords.get(p.code)
+      const cx = pt ? pt.cx : xPos(p.alerts)
+      const cy = pt ? pt.cy : yPos(p.severeShare)
       const text = shortParkName(p.name)
       const w = text.length * 5.6 + 10
       const alignRight = cx > W - PAD.right - w - 10
@@ -146,7 +175,7 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
     }
     return chosen
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [points, minX, maxX, funnel, pinnedCode])
+  }, [points, pointCoords, funnel, pinnedCode])
 
   const standoutList = useMemo(() => {
     return [...points]
@@ -175,7 +204,7 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
             </span>
           ) : (
             <span className="text-ink-muted">
-              {`${fmt(points.length)} parks · avg ${Math.round(funnel.meanShare * 100)}% closure/danger · ${aboveCount} above 95% band`}
+              {`${fmt(points.length)} parks · avg ${Math.round(funnel.meanShare * 100)}% closure/danger · ${aboveCount} higher than typical`}
             </span>
           )}
         </div>
@@ -321,14 +350,15 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
         </text>
 
         {drawOrder.map((p) => {
-          const cx = xPos(p.alerts)
-          const cy = yPos(p.severeShare)
+          const pt = pointCoords.get(p.code)
+          const cx = pt ? pt.cx : xPos(p.alerts)
+          const cy = pt ? pt.cy : yPos(p.severeShare)
           const isNP = isNationalPark(p)
           const isHov = hovered?.code === p.code
           const isPinned = pinnedCode === p.code
           const status = funnel.statusByCode[p.code]
           const isOutlier = status !== 'within'
-          const r = isHov || isPinned ? 6.2 : isOutlier ? 4.6 : isNP ? 4.2 : 3
+          const r = isHov || isPinned ? 6.2 : isOutlier ? 4.6 : isNP ? 4.2 : 3.2
           const fill =
             status === 'above'
               ? 'var(--viz-up)'
@@ -355,9 +385,9 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
                 cy={cy}
                 r={r}
                 fill={fill}
-                fillOpacity={isHov || isPinned ? 1 : isOutlier ? 0.92 : isNP ? 0.72 : 0.28}
+                fillOpacity={isHov || isPinned ? 1 : isOutlier ? 0.92 : isNP ? 0.78 : 0.42}
                 stroke={isHov || isPinned ? 'var(--ink)' : 'var(--paper)'}
-                strokeWidth={isHov || isPinned ? 1.8 : 0.8}
+                strokeWidth={isHov || isPinned ? 1.8 : 0.9}
                 className="cursor-pointer transition-opacity"
                 onMouseEnter={() => setHovered(p)}
                 onClick={() => router.push(parkPath(p.code))}
@@ -392,19 +422,23 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: 'var(--viz-up)' }} />
-            Above 95%
+            Higher than typical
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: 'var(--viz-down)' }} />
-            Below 95%
+            Lower than typical
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block h-2.5 w-2.5 rounded-full bg-band-accent" />
             National Park
           </span>
           <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-2.5 w-2.5 rounded-full opacity-55" style={{ background: 'var(--viz-neutral)' }} />
+            Other unit
+          </span>
+          <span className="inline-flex items-center gap-1.5">
             <span className="inline-block h-2.5 w-2.5 border border-rule bg-paper-raised" />
-            95% band
+            Typical range
           </span>
         </div>
         <span>{behavior.points.length > 25 ? 'Units with 3+ alerts' : 'All units'}</span>
@@ -413,7 +447,7 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
       {standoutList.length > 0 && (
         <div className="mt-4 border-t border-rule pt-3">
           <p className="mb-2 font-mono text-[0.7rem] text-ink-muted">
-            Above 95% Closure &amp; Danger band
+            Higher Closure &amp; Danger share than typical
           </p>
           <ul className="grid gap-x-6 text-xs sm:grid-cols-2">
             {standoutList.map((p) => (

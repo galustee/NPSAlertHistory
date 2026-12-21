@@ -536,7 +536,7 @@ export default function HistoricalParkMap({
           {allParkCoords.length > 0 && (
             <>
               <span className="inline-block h-1.5 w-1.5 rounded-full bg-ink-muted/45" aria-hidden="true" />
-              <span>{fmt(allParkCoords.length)} mapped parks</span>
+              <span>{fmt(allParkCoords.length)} NPS units</span>
             </>
           )}
           {category === 'all' && <span className="opacity-80">· color = most severe</span>}
@@ -559,7 +559,15 @@ export default function HistoricalParkMap({
 
       {/* Frameless 12-Month Scrubber */}
       {months.length > 1 && (
-        <div className="mt-3 border-t border-rule pt-3">
+        <div className="mt-3 border-t border-rule pt-2.5">
+          <div className="mb-1.5 flex items-baseline justify-between font-mono text-[0.68rem] text-ink-muted">
+            <span className="uppercase tracking-wide">Posted by month</span>
+            <span className="tabular">
+              {activeMonthStr
+                ? `${monthShort(activeMonthStr)}: ${fmt(monthlyTotals[monthIdx!] ?? 0)}`
+                : `${yr1Label}: ${fmt(monthlyTotals.reduce((a, b) => a + b, 0))}`}
+            </span>
+          </div>
           <div className="flex items-center gap-3">
             <button
               type="button"
