@@ -2,11 +2,11 @@
 
 import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
-import CategoryBadge from '@/app/components/CategoryBadge'
 import type { CategoryKey } from '@/lib/categories'
 import { alertPath, parkPath } from '@/lib/paths'
 
 export type MapWindowKey = 'now' | 'd30' | 'm6' | 'yr1'
+export type MapCategoryFilter = CategoryKey | 'all' | 'severe'
 export type CatQuad = [number, number, number, number]
 
 export interface HistoricalMapAlertItem {
@@ -23,6 +23,7 @@ export interface HistoricalMapParkItem {
   y: number | null
   states?: string
   systemWide?: boolean
+  isNationalPark?: boolean
   windows: Record<MapWindowKey, CatQuad>
   byMonth: CatQuad[]
   nowAlerts: { id: string; title: string; category: CategoryKey }[]
@@ -97,8 +98,9 @@ export function quadForSlice(p: HistoricalMapParkItem, win: MapWindowKey, monthI
   return p.windows[win]
 }
 
-export function countFromQuad(q: CatQuad, cat: CategoryKey | 'all'): number {
+export function countFromQuad(q: CatQuad, cat: MapCategoryFilter): number {
   if (cat === 'all') return q[0] + q[1] + q[2] + q[3]
+  if (cat === 'severe') return q[0] + q[1]
   if (cat === 'closure') return q[0]
   if (cat === 'danger') return q[1]
   if (cat === 'caution') return q[2]
@@ -106,7 +108,9 @@ export function countFromQuad(q: CatQuad, cat: CategoryKey | 'all'): number {
   return 0
 }
 
-function worstFromQuad(q: CatQuad): CategoryKey {
+function worstFromQuad(q: CatQuad, cat: MapCategoryFilter): CategoryKey {
+  if (cat === 'severe') return q[0] > 0 ? 'closure' : 'danger'
+  if (cat !== 'all') return cat
   if (q[0] > 0) return 'closure'
   if (q[1] > 0) return 'danger'
   if (q[2] > 0) return 'caution'
@@ -121,7 +125,7 @@ function inMidAtlantic(x: number, y: number): boolean {
  * Frameless Albers USA proportional-circle map:
  * - Single circle geometry so the size legend always matches plotted marks.
  * - Faint mapped-park reference dots underneath via one SVG data URI.
- * - Direct collision-free labels on top 4 parks in the active slice.
+ * - Direct collision-free labels on top 5 parks in the active slice.
  * - `Now / 30d / 6m / 2026` window switcher, 12-month bar scrubber, Mid-Atlantic
  *   corridor zoom, and inline hairline-ruled park preview.
  */
@@ -134,15 +138,17 @@ export default function HistoricalParkMap({
   onWindowChange,
   monthIdx,
   onMonthIdxChange,
+  refUnitsLabel,
 }: {
   parks: HistoricalMapParkItem[]
   allParkCoords?: { code: string; x: number; y: number }[]
   months: string[]
-  category: CategoryKey | 'all'
+  category: MapCategoryFilter
   windowKey: MapWindowKey
   onWindowChange: (w: MapWindowKey) => void
   monthIdx: number | null
   onMonthIdxChange: (m: number | null) => void
+  refUnitsLabel?: string
 }) {
   const [playing, setPlaying] = useState(false)
   const [zoomMidAtlantic, setZoomMidAtlantic] = useState(false)
@@ -224,7 +230,7 @@ export default function HistoricalParkMap({
       .map((p) => {
         const q = quadForSlice(p, windowKey, monthIdx)
         const count = countFromQuad(q, category)
-        const kind = category === 'all' ? worstFromQuad(q) : category
+        const kind = worstFromQuad(q, category)
         return { ...p, displayCount: count, displayKind: kind }
       })
       .filter((p) => p.displayCount > 0)
@@ -285,7 +291,7 @@ export default function HistoricalParkMap({
     const fontSize = isZoomed ? 3.5 : 14
     const charW = fontSize * 0.58
     for (const p of labelSrc) {
-      if (out.length >= 4) break
+      if (out.length >= 5) break
       const text = shortParkLabel(p.name)
       const r = radius(p.displayCount) * markerScale
       const pad = isZoomed ? 2 : 7
@@ -330,24 +336,32 @@ export default function HistoricalParkMap({
   const activeMonthStr = monthIdx !== null ? months[monthIdx] : null
   const parkWord = visible.length === 1 ? 'park' : 'parks'
   const alertWord = totalAlertsVisible === 1 ? 'alert' : 'alerts'
+  const catPhrase =
+    category === 'all'
+      ? ''
+      : category === 'severe'
+        ? 'closure/danger '
+        : `${NAMES[category].toLowerCase()} `
   const sliceSummary = activeMonthStr
-    ? `${fmt(totalAlertsVisible)} ${category === 'all' ? alertWord : NAMES[category].toLowerCase()} in ${monthShort(activeMonthStr)} · ${visible.length} ${parkWord}`
-    : `${fmt(totalAlertsVisible)} ${category === 'all' ? '' : `${NAMES[category].toLowerCase()} `}${windowProse(windowKey)} · ${visible.length} ${parkWord}`
+    ? `${fmt(totalAlertsVisible)} ${catPhrase || `${alertWord} `}in ${monthShort(activeMonthStr)} · ${visible.length} ${parkWord}`
+    : `${fmt(totalAlertsVisible)} ${catPhrase}${windowProse(windowKey)} · ${visible.length} ${parkWord}`
+
+  const matchesCategory = (c: CategoryKey) =>
+    category === 'all' || (category === 'severe' ? c === 'closure' || c === 'danger' : c === category)
 
   const previewAlerts: HistoricalMapAlertItem[] = useMemo(() => {
     if (!selected) return []
     if (monthIdx === null && windowKey === 'now') {
-      return selected.nowAlerts
-        .filter((a) => category === 'all' || a.category === category)
-        .slice(0, 4)
+      return selected.nowAlerts.filter((a) => matchesCategory(a.category)).slice(0, 4)
     }
     return selected.histAlerts
       .filter((a) => {
-        if (category !== 'all' && a.category !== category) return false
+        if (!matchesCategory(a.category)) return false
         if (activeMonthStr && !a.day.startsWith(activeMonthStr)) return false
         return true
       })
       .slice(0, 4)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, monthIdx, windowKey, category, activeMonthStr])
 
   const selectedChangesHref = selected
@@ -536,10 +550,10 @@ export default function HistoricalParkMap({
           {allParkCoords.length > 0 && (
             <>
               <span className="inline-block h-1.5 w-1.5 rounded-full bg-ink-muted/45" aria-hidden="true" />
-              <span>{fmt(allParkCoords.length)} NPS units</span>
+              <span>{refUnitsLabel ?? `${fmt(allParkCoords.length)} NPS units`}</span>
             </>
           )}
-          {category === 'all' && <span className="opacity-80">· color = most severe</span>}
+          {(category === 'all' || category === 'severe') && <span className="opacity-80">· color = most severe</span>}
         </span>
         <span className="flex items-center gap-2" aria-hidden="true">
           {sizes.map((v) => {
@@ -678,17 +692,12 @@ export default function HistoricalParkMap({
             <ul className="mt-2.5 divide-y divide-rule text-sm">
               {previewAlerts.map((a) => (
                 <li key={a.id} className="flex items-baseline gap-2 py-1.5">
-                  <span className="shrink-0">
-                    <CategoryBadge
-                      category={
-                        a.category === 'info'
-                          ? 'Information'
-                          : a.category === 'closure'
-                            ? 'Park Closure'
-                            : a.category
-                      }
-                    />
-                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="h-2 w-2 shrink-0 translate-y-[-1px] rounded-full"
+                    style={{ background: `var(--cat-${a.category})` }}
+                    title={NAMES[a.category]}
+                  />
                   <Link href={alertPath(selected.code, a.id, a.title)} className="min-w-0 flex-1 truncate font-medium no-underline hover:underline">
                     {a.title}
                   </Link>
