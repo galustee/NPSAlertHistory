@@ -40,7 +40,7 @@ export function ogCard({ kicker, title, facts }: { kicker?: string; title: strin
               justifyContent: 'flex-end',
               width: 18,
               height: 26,
-              background: '#f7f5f0',
+              background: '#ffffff',
               paddingBottom: 4,
             }}
           >

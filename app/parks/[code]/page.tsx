@@ -60,10 +60,10 @@ export default async function ParkPage({ params }: Params) {
 
   return (
     <>
-      <TitleBand title={park.name} kicker={kickerParts.join(' · ')}>
+      <TitleBand title={park.name} kicker={kickerParts.join(', ')}>
         <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1.5">
-          <span className="font-mono text-xs tabular">
-            {current.length} active · {stats.recorded} recorded
+          <span className="text-xs tabular">
+            {current.length} posted now, {stats.recorded} recorded
           </span>
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
             <Link href={`/changes?park=${park.park_code}`} className="text-ink-muted hover:text-ink">
@@ -77,15 +77,15 @@ export default async function ParkPage({ params }: Params) {
               rel="noopener noreferrer"
               className="text-ink-muted hover:text-ink"
             >
-              NPS.gov ↗
+              NPS.gov
             </a>
           </div>
         </div>
       </TitleBand>
 
-      <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8">
+      <main id="main" className="mx-auto max-w-6xl px-5 py-6 sm:px-8">
         <section aria-labelledby="current-heading">
-          <h2 id="current-heading" className="border-b border-rule-strong pb-2 text-lg font-semibold">
+          <h2 id="current-heading" className="text-xl font-semibold">
             Posted now
           </h2>
           {current.length === 0 ? (
@@ -101,15 +101,15 @@ export default async function ParkPage({ params }: Params) {
 
         {allRecords.length > 0 && (
           <section aria-labelledby="profile-heading" className="mt-12">
-            <h2 id="profile-heading" className="mb-4 border-b border-rule-strong pb-2 text-lg font-semibold">
-              By month &amp; topic
+            <h2 id="profile-heading" className="mb-4 text-xl font-semibold">
+              Alerts by month
             </h2>
             <ParkSeasonality dossier={dossier} parkCode={park.park_code} totalAlerts={allRecords.length} />
           </section>
         )}
 
         <section aria-labelledby="year-heading" className="mt-12">
-          <h2 id="year-heading" className="mb-4 border-b border-rule-strong pb-2 text-lg font-semibold">
+          <h2 id="year-heading" className="mb-4 text-xl font-semibold">
             Alert timeline
           </h2>
           <ParkTimeline records={allRecords} parkCode={park.park_code} now={now} />
@@ -117,7 +117,7 @@ export default async function ParkPage({ params }: Params) {
 
         {past.length > 0 && (
           <section aria-labelledby="past-heading" className="mt-12">
-            <h2 id="past-heading" className="mb-4 border-b border-rule-strong pb-2 text-lg font-semibold">
+            <h2 id="past-heading" className="mb-4 text-xl font-semibold">
               No longer posted
             </h2>
             <PastAlertTable records={past} parkCode={park.park_code} now={now} />
@@ -125,7 +125,7 @@ export default async function ParkPage({ params }: Params) {
         )}
 
         <section aria-labelledby="lookup-heading" className="mt-12 scroll-mt-6">
-          <h2 id="lookup-heading" className="mb-4 border-b border-rule-strong pb-2 text-lg font-semibold">
+          <h2 id="lookup-heading" className="mb-4 text-xl font-semibold">
             Posted on a date
           </h2>
           <DateLookupForm parkCode={park.park_code} />

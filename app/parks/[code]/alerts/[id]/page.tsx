@@ -68,42 +68,33 @@ export default async function AlertPage({ params }: Params) {
         title={current.title}
         kicker={
           <Link href={parkPath(park.park_code)} className="text-ink-muted no-underline hover:text-ink hover:underline">
-            ← {park.name}
+            {park.name}
           </Link>
         }
       >
-        <p className="font-mono text-xs tabular">
-          {alert.isActive ? 'Active' : 'Removed'}
-          {' · '}
-          {total === 1 ? '1 version' : `${total} versions`}
-          {' · '}
-          first seen {formatInstantDay(alert.firstSeenAt)}
+        <p className="text-xs tabular">
+          {alert.isActive ? 'Posted now' : 'No longer posted'}, {total === 1 ? '1 version' : `${total} versions`}, first
+          seen {formatInstantDay(alert.firstSeenAt)}
         </p>
       </TitleBand>
 
-      <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8 *:max-w-3xl">
-        <section aria-labelledby="current-heading" className="border border-rule bg-surface shadow-[0_1px_0_rgba(25,26,23,0.04)]">
+      <main id="main" className="mx-auto max-w-6xl px-5 py-6 sm:px-8 *:max-w-3xl">
+        <section aria-labelledby="current-heading" className="border border-rule">
           <Overbar category={current.category}>{alert.isActive ? 'posted now' : 'no longer posted'}</Overbar>
           <div className="px-5 pb-5 pt-4">
             <h2 id="current-heading" className="sr-only">
               {alert.isActive ? 'Current text' : 'Last recorded text'}
             </h2>
-            <p className="whitespace-pre-line font-serif text-lg leading-relaxed">{current.description || current.title}</p>
+            <p className="whitespace-pre-line text-lg leading-relaxed">{current.description || current.title}</p>
             <p className="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-rule/70 pt-3 text-xs text-ink-muted">
               <Timestamp kind="seen" value={current.seenAt} label={total > 1 ? 'Version seen' : 'First seen'} />
               {current.npsDate && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <Timestamp kind="nps" value={current.npsDate} />
-                </>
+                <Timestamp kind="nps" value={current.npsDate} />
               )}
               {sourceUrl && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <a href={sourceUrl} rel="noopener noreferrer" className="text-ink-muted hover:text-ink">
-                    NPS.gov ↗
-                  </a>
-                </>
+                <a href={sourceUrl} rel="noopener noreferrer" className="text-ink-muted hover:text-ink">
+                  NPS.gov
+                </a>
               )}
             </p>
           </div>
@@ -111,7 +102,7 @@ export default async function AlertPage({ params }: Params) {
 
         {total > 1 && (
           <section aria-labelledby="history-heading" className="mt-10">
-            <h2 id="history-heading" className="mb-4 border-b border-rule-strong pb-2 text-lg font-semibold">
+            <h2 id="history-heading" className="mb-4 text-xl font-semibold">
               {total} versions
             </h2>
             <AlertHistoryViewer

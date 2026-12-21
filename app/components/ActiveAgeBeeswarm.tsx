@@ -4,18 +4,18 @@ import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { CATEGORY_ORDER, type CategoryKey } from '@/lib/categories'
 import type { ActiveAgePoint, ActiveAgeSummary } from '@/lib/data-science'
+import { upSince } from '@/lib/findings'
 import { alertPath, parkPath } from '@/lib/paths'
-import { formatInstantDay } from '@/lib/time'
 
 const fmt = (n: number) => n.toLocaleString('en-US')
 
 type BucketKey = 'lt7' | 'd7_30' | 'd30_90' | 'd90_180' | 'gte180'
 
 const BUCKETS: { key: BucketKey; label: string; min: number; max: number; bg: string; ink: string }[] = [
-  { key: 'lt7', label: '< 1 wk', min: 0, max: 7, bg: 'var(--paper-raised)', ink: 'var(--ink)' },
+  { key: 'lt7', label: 'under a week', min: 0, max: 7, bg: 'var(--paper-raised)', ink: 'var(--ink)' },
   {
     key: 'd7_30',
-    label: '1–4 wk',
+    label: '1 to 4 weeks',
     min: 7,
     max: 30,
     bg: 'color-mix(in oklab, var(--chart) 24%, var(--surface))',
@@ -23,7 +23,7 @@ const BUCKETS: { key: BucketKey; label: string; min: number; max: number; bg: st
   },
   {
     key: 'd30_90',
-    label: '1–3 mo',
+    label: '1 to 3 months',
     min: 30,
     max: 90,
     bg: 'color-mix(in oklab, var(--chart) 48%, var(--surface))',
@@ -31,13 +31,13 @@ const BUCKETS: { key: BucketKey; label: string; min: number; max: number; bg: st
   },
   {
     key: 'd90_180',
-    label: '3–6 mo',
+    label: '3 to 6 months',
     min: 90,
     max: 180,
     bg: 'color-mix(in oklab, var(--chart) 74%, var(--surface))',
     ink: 'var(--chart-ink)',
   },
-  { key: 'gte180', label: '6+ mo', min: 180, max: Infinity, bg: 'var(--chart)', ink: 'var(--chart-ink)' },
+  { key: 'gte180', label: 'over 6 months', min: 180, max: Infinity, bg: 'var(--chart)', ink: 'var(--chart-ink)' },
 ]
 
 const CAT_LABEL: Record<CategoryKey, string> = {
@@ -59,10 +59,10 @@ function bucketFor(days: number): BucketKey {
  */
 export default function ActiveAgeBeeswarm({
   summary,
-  exactRemovedCount = 0,
+  now,
 }: {
   summary: ActiveAgeSummary
-  exactRemovedCount?: number
+  now: string
 }) {
   const [selectedCat, setSelectedCat] = useState<CategoryKey | 'all'>('all')
   const mainPoints = useMemo(
@@ -110,20 +110,10 @@ export default function ActiveAgeBeeswarm({
     )
   }
 
-  const totalMain = Math.max(1, mainPoints.length)
-  const oldestCount = allCounts.gte180
-  const oldestPct = Math.round((oldestCount / totalMain) * 100)
   const bucketLabel = selectedBucket ? BUCKETS.find((b) => b.key === selectedBucket)?.label : null
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-ink">
-          <strong className="font-semibold tabular">{fmt(oldestCount)}</strong> of{' '}
-          <span className="tabular">{fmt(mainPoints.length)}</span> active alerts ({oldestPct}%) posted 6+ months ago.
-        </p>
-      </div>
-
       {/* Category-by-age stacked horizontal bars */}
       <div className="space-y-2">
         <StackedRow
@@ -157,7 +147,7 @@ export default function ActiveAgeBeeswarm({
       </div>
 
       {/* Color key (clickable age filter) */}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 font-mono text-[0.7rem] text-ink-muted">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5" role="group" aria-label="Filter list by age">
           {BUCKETS.map((b) => {
             const isSel = selectedBucket === b.key
@@ -184,17 +174,17 @@ export default function ActiveAgeBeeswarm({
           })}
         </div>
         {summary.preRecordCount > 0 && (
-          <span className="tabular">{fmt(summary.preRecordCount)} live before Jan 2</span>
+          <span className="tabular">{fmt(summary.preRecordCount)} were up before recording began</span>
         )}
       </div>
 
       {/* Inspectable alert examples */}
       <div className="mt-5 border-t border-rule pt-3">
         <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-          <p className="font-mono text-[0.7rem] uppercase tracking-wide text-ink-muted">
-            {selectedCat === 'all' ? 'Active alerts' : `${CAT_LABEL[selectedCat]} alerts`}
-            {bucketLabel ? ` · ${bucketLabel}` : ''}
-            {` · ${Math.min(10, filteredSamples.length)} of ${fmt(filteredSamples.length)}`}
+          <p className="text-xs text-ink-muted">
+            {selectedCat === 'all' ? 'All alerts' : `${CAT_LABEL[selectedCat]} alerts`}
+            {bucketLabel ? ` up ${bucketLabel}` : ''}, longest first. Showing {Math.min(10, filteredSamples.length)} of{' '}
+            {fmt(filteredSamples.length)}.
           </p>
           {(selectedCat !== 'all' || selectedBucket !== null) && (
             <button
@@ -203,7 +193,7 @@ export default function ActiveAgeBeeswarm({
                 setSelectedCat('all')
                 setSelectedBucket(null)
               }}
-              className="cursor-pointer font-mono text-[0.7rem] text-ink-muted underline hover:text-ink"
+              className="cursor-pointer text-xs text-ink-muted underline hover:text-ink"
             >
               Show all
             </button>
@@ -237,8 +227,8 @@ export default function ActiveAgeBeeswarm({
                     </span>
                   </span>
                 </div>
-                <span className="shrink-0 font-mono text-xs text-ink-muted tabular">
-                  {fmt(a.daysLive)}d{a.preRecord ? '+' : ''} · {formatInstantDay(a.firstSeenAt)}
+                <span className="shrink-0 text-xs text-ink-muted tabular">
+                  Since {upSince(a.daysLive, now)}
                 </span>
               </li>
             ))}
@@ -246,11 +236,6 @@ export default function ActiveAgeBeeswarm({
         )}
       </div>
 
-      {exactRemovedCount < 30 && (
-        <p className="mt-3 font-mono text-[0.7rem] text-ink-muted">
-          Exact removal times began Dec 14, 2026 ({fmt(exactRemovedCount)} timed so far). Duration curves appear after 30.
-        </p>
-      )}
     </div>
   )
 }
@@ -290,7 +275,7 @@ function StackedRow({
           {dotColor && <span className="h-2.5 w-2.5 shrink-0" style={{ background: dotColor }} aria-hidden="true" />}
           <span className={isTotal ? 'font-semibold text-ink' : ''}>{label}</span>
         </span>
-        <span className="font-mono text-[0.7rem] text-ink-muted tabular">{fmt(total)}</span>
+        <span className="text-xs text-ink-muted tabular">{fmt(total)}</span>
       </button>
 
       <div
@@ -308,9 +293,9 @@ function StackedRow({
               key={b.key}
               type="button"
               onClick={() => onSelectBucket(b.key)}
-              title={`${label} · ${b.label}: ${fmt(cnt)} (${Math.round(pct)}%)`}
+              title={`${label}, ${b.label}: ${fmt(cnt)} (${Math.round(pct)}%)`}
               style={{ width: `${pct}%`, background: b.bg, color: b.ink }}
-              className={`flex h-full cursor-pointer items-center justify-center overflow-hidden border-r border-paper/70 font-mono text-[0.7rem] font-medium tabular transition-opacity last:border-r-0 ${
+              className={`flex h-full cursor-pointer items-center justify-center overflow-hidden border-r border-paper/70 text-xs font-medium tabular transition-opacity last:border-r-0 ${
                 dim ? 'opacity-55 hover:opacity-85' : 'opacity-100'
               }`}
             >

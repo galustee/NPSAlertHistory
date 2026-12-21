@@ -156,19 +156,19 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
       {/* Top toolbar: live readout + window / sort / category controls */}
       <div className="mb-3 flex flex-col gap-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="min-h-6 flex-1 font-mono text-xs tabular" aria-live="polite">
+          <div className="min-h-6 flex-1 text-xs tabular" aria-live="polite">
             {inspected ? (
               <span className="flex flex-wrap items-center gap-x-2 text-ink">
                 <strong className="font-sans font-semibold">{inspected.stem}</strong>
                 <span className="text-ink-muted">
                   {durationLabel(inspected.durationDays, inspected.durationKnown)}
-                  {inspected.catShifts > 0 ? ` · ${inspected.catShifts} severity ${inspected.catShifts === 1 ? 'change' : 'changes'}` : ''}
-                  {' · '}
+                  {inspected.catShifts > 0 ? `, ${inspected.catShifts} severity ${inspected.catShifts === 1 ? 'change' : 'changes'}` : ''}
+                  {', '}
                   {formatInstantDay(firstStart(inspected))}
-                  {inspected.latest.isActive ? ' · active' : ''}
+                  {inspected.latest.isActive ? ', still posted' : ''}
                 </span>
                 <Link href={alertPath(parkCode, inspected.latest.npsAlertId, inspected.latest.current.title)} className="font-sans font-medium no-underline hover:underline">
-                  Open →
+                  Open
                 </Link>
               </span>
             ) : (
@@ -224,7 +224,7 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
         </div>
 
         {availableCats.size > 1 && (
-          <div role="group" aria-label="Filter timeline by category" className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs">
+          <div role="group" aria-label="Filter timeline by category" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
             <button
               type="button"
               aria-pressed={catFilter === 'all'}
@@ -276,7 +276,7 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
                   </span>
                 ) : null
               })}
-              <span className="absolute right-0 top-0 text-[0.7rem] font-semibold uppercase tracking-wide text-band-accent">
+              <span className="absolute right-0 top-0 text-xs font-semibold text-band-accent">
                 Today
               </span>
             </div>
@@ -285,7 +285,7 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
           {groups.map((g) => (
             <section key={g.key} aria-label={g.key === 'all' ? 'All matching subjects' : GROUP_LABEL[g.key]}>
               {g.key !== 'all' && (
-                <h3 className="mb-1 mt-4 flex items-center gap-1.5 font-mono text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                <h3 className="mb-1 mt-4 flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
                   <span
                     aria-hidden="true"
                     className="h-2 w-2 shrink-0 rounded-full"
@@ -315,7 +315,7 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
                         >
                           {lane.stem}
                         </Link>
-                        <span className="shrink-0 font-mono text-[0.68rem] text-ink-muted tabular">
+                        <span className="shrink-0 text-xs text-ink-muted tabular">
                           {durationLabel(lane.durationDays, lane.durationKnown)}
                         </span>
                       </div>
@@ -380,9 +380,9 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
         </>
       )}
 
-      <figcaption className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-3 font-mono text-[0.7rem] text-ink-muted">
+      <figcaption className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-3 text-xs text-ink-muted">
         <span>Bar color tracks category shifts</span>
-        <span>Dashed end: removal time unrecorded · Dashed start: live before Jan 2</span>
+        <span>Dashed end: removal time not recorded. Dashed start: already up on Jan 2, 2026.</span>
       </figcaption>
     </figure>
   )

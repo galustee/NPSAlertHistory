@@ -65,25 +65,24 @@ export default function VersionStrip({
       aria-label={`Version history timeline with ${allTicks.length} versions across ${lanes.length} title lanes from ${formatInstantDay(start)} to ${formatInstantDay(end)}.`}
       onMouseLeave={() => setHovered(null)}
     >
-      <div className="mb-3 flex min-h-6 flex-wrap items-center justify-between gap-2 border-b border-rule/70 pb-2 font-mono text-xs tabular" aria-live="polite">
+      <div className="mb-3 flex min-h-6 flex-wrap items-center justify-between gap-2 border-b border-rule/70 pb-2 text-xs tabular" aria-live="polite">
         {inspected ? (
           <span className="flex flex-wrap items-center gap-x-2 text-ink">
             <strong className="font-semibold">v{inspected.n}</strong>
             <span className="text-ink-muted">{formatInstant(inspected.at)}</span>
-            <span aria-hidden="true" className="text-ink-muted">·</span>
             <span>
               {inspected.n === 1 ? 'first recorded' : `+${inspected.added} −${inspected.removed}w`}
             </span>
             {inspected.catChanged && (
-              <span className="font-semibold" style={{ color: 'var(--viz-up)' }}>· category changed</span>
+              <span className="font-semibold" style={{ color: 'var(--viz-up)' }}>category changed</span>
             )}
           </span>
         ) : (
           <span className="text-ink-muted">
-            {allTicks.length} versions · {formatInstantDay(start)} – {formatInstantDay(end)}
+            {allTicks.length} versions, {formatInstantDay(start)} to {formatInstantDay(end)}
           </span>
         )}
-        <div className="flex flex-wrap items-center gap-3 text-[0.68rem] text-ink-muted">
+        <div className="flex flex-wrap items-center gap-3 text-xs text-ink-muted">
           <span className="inline-flex items-end gap-1.5" aria-hidden="true">
             {refDeltas.map((d) => (
               <span key={d} className="inline-flex items-end gap-0.5">

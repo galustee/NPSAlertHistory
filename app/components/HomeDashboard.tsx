@@ -11,29 +11,12 @@ import HistoricalParkMap, {
   type MapCategoryFilter,
   type MapWindowKey,
 } from '@/app/components/HistoricalParkMap'
-import HomeTimelinePreview, { type HomeTimelinePark } from '@/app/components/HomeTimelinePreview'
 import { CATEGORY_ORDER, type CategoryKey } from '@/lib/categories'
+import type { CurrentSevereAlert } from '@/lib/home-list'
 import { parkPath } from '@/lib/paths'
 import { RECORD_START_DAY } from '@/lib/timeline'
 
-export interface DispatchItem {
-  id: string
-  href: string
-  parks: { code: string; name: string }[]
-  title: string
-  category: string | null
-  categoryKey: CategoryKey
-  seenAt: string
-  timeLabel: string
-  excerptText: string | null
-}
-
-export interface HomeTopicItem {
-  label: string
-  search: string
-  alerts: number
-  parks: number
-}
+const LIST_LENGTH = 8
 
 const fmt = (n: number) => n.toLocaleString('en-US')
 const SHORT: Record<CategoryKey, string> = {
@@ -44,523 +27,269 @@ const SHORT: Record<CategoryKey, string> = {
   other: 'Other',
 }
 
-function shortParkName(name: string): string {
-  return name
-    .replace(/\s+National\s+Park\s+and\s+Preserve$/i, '')
-    .replace(/\s+National\s+Park$/i, '')
-    .replace(/\s+National\s+and\s+State\s+Parks$/i, '')
-    .replace(/\s+National\s+Monument$/i, ' NM')
-    .replace(/\s+National\s+Seashore$/i, ' NS')
-    .replace(/\s+National\s+Recreation\s+Area$/i, ' NRA')
-    .replace(/\s+National\s+Historic\s+Site$/i, ' NHS')
-    .replace(/\s+National\s+Historical\s+Park$/i, ' NHP')
-    .replace(/\s+National\s+Military\s+Park$/i, ' NMP')
-    .replace(/\s+Parkway$/i, ' Pkwy')
-    .trim()
-}
-
-function isoDay(d: Date): string {
-  return d.toISOString().slice(0, 10)
-}
-
-function lastMondayOfMay(year: number): string {
-  const d = new Date(Date.UTC(year, 4, 31))
-  d.setUTCDate(31 - ((d.getUTCDay() + 6) % 7))
-  return isoDay(d)
-}
-
-function firstMondayOfSep(year: number): string {
-  const d = new Date(Date.UTC(year, 8, 1))
-  d.setUTCDate(1 + ((8 - d.getUTCDay()) % 7))
-  return isoDay(d)
-}
-
-function buildDatePresets(today: string): { label: string; day: string }[] {
-  const nowMs = Date.parse(today + 'T12:00:00Z')
-  const year = Number(today.slice(0, 4))
-  const ago30 = isoDay(new Date(nowMs - 30 * 86_400_000))
-  const mostRecent = (fn: (y: number) => string) => {
-    const thisYear = fn(year)
-    return thisYear <= today ? thisYear : fn(year - 1)
-  }
-  const raw = [
-    { label: '30 days ago', day: ago30 },
-    { label: 'Memorial Day', day: mostRecent(lastMondayOfMay) },
-    { label: 'July 4', day: mostRecent((y) => `${y}-07-04`) },
-    { label: 'Labor Day', day: mostRecent(firstMondayOfSep) },
-  ]
-  const seen = new Set<string>()
-  return raw.filter((p) => {
-    if (p.day < RECORD_START_DAY || p.day > today || seen.has(p.day)) return false
-    seen.add(p.day)
-    return true
-  })
+/** "Dec 18" for a day key. */
+function shortDay(day: string): string {
+  return new Date(day + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
 }
 
 /**
- * Landlog homepage:
- * 1. Slim park jump bar + quick links to top National Parks.
- * 2. Above the fold: focused US map defaulting to the 63 National Parks and
- *    Closures & Danger (with one-click All units / All categories toggles),
- *    paired with a high-signal recent Closures & Danger ledger.
- * 3. Below the fold: interactive ParkTimeline showcase across National Parks,
- *    plus inline Park + Date lookup and Top archive topics.
+ * Homepage: find a park (or a park on a date), then what is closed or dangerous
+ * now as a list, with the same alerts on a map beside it.
  */
 export default function HomeDashboard({
   mapParks,
   allParkCoords = [],
   npParkCoords = [],
   months,
-  dispatch,
+  severeNow,
   parksForDatalist,
-  timelineParks = [],
-  topTopics = [],
-  now,
+  today,
 }: {
   mapParks: HistoricalMapParkItem[]
   allParkCoords?: { code: string; x: number; y: number }[]
   npParkCoords?: { code: string; x: number; y: number }[]
   months: string[]
-  dispatch: DispatchItem[]
+  severeNow: CurrentSevereAlert[]
   parksForDatalist: { code: string; name: string }[]
-  timelineParks?: HomeTimelinePark[]
-  topTopics?: HomeTopicItem[]
-  now: string
+  today: string
 }) {
-  const router = useRouter()
   const hasNPs = useMemo(() => mapParks.some((p) => p.isNationalPark), [mapParks])
   const [unitScope, setUnitScope] = useState<'np' | 'all'>(hasNPs ? 'np' : 'all')
   const [windowKey, setWindowKey] = useState<MapWindowKey>('now')
   const [monthIdx, setMonthIdx] = useState<number | null>(null)
-  const [selectedCategory, setSelectedCategory] = useState<MapCategoryFilter>('severe')
+  const [category, setCategory] = useState<MapCategoryFilter>('severe')
 
-  const defaultTimelineCode = timelineParks[0]?.code ?? parksForDatalist[0]?.code ?? ''
-  const [timelineCode, setTimelineCode] = useState<string>(defaultTimelineCode)
-
-  const today = now.slice(0, 10)
-  const datePresets = useMemo(() => buildDatePresets(today), [today])
-  const [lookupParkCode, setLookupParkCode] = useState<string>(defaultTimelineCode)
-  const [lookupDate, setLookupDate] = useState<string>(datePresets[0]?.day ?? today)
-
+  const npOnly = unitScope === 'np' && hasNPs
   const scopedMapParks = useMemo(
-    () => (unitScope === 'np' && hasNPs ? mapParks.filter((p) => p.isNationalPark) : mapParks),
-    [mapParks, unitScope, hasNPs]
+    () => (npOnly ? mapParks.filter((p) => p.isNationalPark) : mapParks),
+    [mapParks, npOnly]
   )
-  const scopedRefCoords = unitScope === 'np' && npParkCoords.length > 0 ? npParkCoords : allParkCoords
-  const refUnitsLabel =
-    unitScope === 'np' && npParkCoords.length > 0
-      ? `${fmt(npParkCoords.length)} National Parks`
-      : `${fmt(allParkCoords.length)} NPS units`
+  const scopedRefCoords = npOnly && npParkCoords.length > 0 ? npParkCoords : allParkCoords
 
   const categoryCounts = useMemo(() => {
     const counts: Record<CategoryKey, number> = { closure: 0, danger: 0, caution: 0, info: 0, other: 0 }
     for (const p of scopedMapParks) {
       const q = quadForSlice(p, windowKey, monthIdx)
-      counts.closure += countFromQuad(q, 'closure')
-      counts.danger += countFromQuad(q, 'danger')
-      counts.caution += countFromQuad(q, 'caution')
-      counts.info += countFromQuad(q, 'info')
+      for (const key of CATEGORY_ORDER) counts[key] += countFromQuad(q, key)
     }
     return counts
   }, [scopedMapParks, windowKey, monthIdx])
 
-  const filteredDispatch = useMemo(() => {
-    return dispatch.filter((item) => {
-      if (selectedCategory === 'all') return true
-      if (selectedCategory === 'severe') return item.categoryKey === 'closure' || item.categoryKey === 'danger'
-      return item.categoryKey === selectedCategory
-    })
-  }, [dispatch, selectedCategory])
-
-  const shownDispatch = filteredDispatch.slice(0, 7)
-
-  const ledgerHeading =
-    selectedCategory === 'severe'
-      ? 'Recent closures & danger'
-      : selectedCategory === 'all'
-        ? 'Latest alerts'
-        : `Recent ${SHORT[selectedCategory].toLowerCase()}`
-
-  const changesHref =
-    selectedCategory === 'closure' ||
-    selectedCategory === 'danger' ||
-    selectedCategory === 'caution' ||
-    selectedCategory === 'info'
-      ? `/changes?category=${selectedCategory}`
-      : '/changes'
-
-  const quickParks = useMemo(() => timelineParks.slice(0, 6), [timelineParks])
-  const lookupParkObj = useMemo(
-    () => parksForDatalist.find((p) => p.code === lookupParkCode) ?? parksForDatalist[0] ?? null,
-    [parksForDatalist, lookupParkCode]
-  )
-  const maxTopicAlerts = Math.max(1, ...topTopics.map((t) => t.alerts))
-
-  const handleToggleCat = (key: CategoryKey) => {
-    setSelectedCategory((prev) => (prev === key ? 'all' : key))
-  }
-
-  const handleLookupSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!lookupParkObj || !lookupDate) return
-    router.push(`/parks/${lookupParkObj.code}/on/${lookupDate}`)
-  }
+  const scoped = useMemo(() => (npOnly ? severeNow.filter((a) => a.isNationalPark) : severeNow), [severeNow, npOnly])
+  const listed = scoped.filter((a) => !a.holiday)
+  const holiday = scoped.filter((a) => a.holiday)
 
   return (
     <div>
-      {/* Direct park jump bar + quick National Park links */}
-      <form action="/parks" role="search" className="mb-6">
-        <label htmlFor="park-q" className="sr-only">
-          Find a park
-        </label>
-        <div className="flex gap-2">
-          <ParkCombobox
-            id="park-q"
-            name="q"
-            parks={parksForDatalist}
-            placeholder="Find a park (e.g. Yosemite)"
-            inputClassName="field-control min-h-10 border-rule-strong bg-surface text-sm sm:text-base"
-            navigateOnSelect
-          />
-          <button type="submit" className="btn-primary min-h-10 px-5">
-            Go
-          </button>
-        </div>
-        {quickParks.length > 0 && (
-          <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-xs">
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span className="font-mono text-[0.68rem] uppercase tracking-wide text-ink-muted">Parks</span>
-              {quickParks.map((p) => (
-                <Link
-                  key={p.code}
-                  href={parkPath(p.code)}
-                  className="text-ink-muted no-underline hover:text-ink hover:underline"
-                >
-                  {shortParkName(p.name)}
-                </Link>
-              ))}
-            </div>
-            <Link href="/parks" className="shrink-0 text-ink-muted no-underline hover:text-ink hover:underline">
-              All {fmt(parksForDatalist.length)} units →
-            </Link>
+      <ParkLookup parks={parksForDatalist} today={today} />
+
+      <div className="mb-5 mt-12 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <h2 className="text-xl font-semibold leading-snug sm:text-2xl">Closures and danger alerts posted now</h2>
+        {hasNPs && (
+          <div role="group" aria-label="Which parks to show" className="inline-flex shrink-0 border border-rule text-sm">
+            {(
+              [
+                ['np', 'National parks'],
+                ['all', `All ${fmt(parksForDatalist.length)} sites`],
+              ] as const
+            ).map(([val, label]) => (
+              <button
+                key={val}
+                type="button"
+                aria-pressed={unitScope === val}
+                onClick={() => setUnitScope(val)}
+                className={`cursor-pointer px-3 py-1.5 font-medium transition-colors ${
+                  unitScope === val ? 'bg-band text-band-ink' : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         )}
-      </form>
+      </div>
 
-      {/* Above the fold: Focused US map + high-signal closures/danger ledger */}
-      <div className="grid gap-8 lg:grid-cols-[1.52fr_1fr] lg:items-start lg:gap-9">
-        <section aria-label="United States park alert map">
-          {/* Category legend/filter + National Parks / All units scope */}
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-rule pb-2.5">
-            <div
-              role="group"
-              aria-label="Filter map and recent alerts by category"
-              className="flex flex-wrap items-center gap-x-3.5 gap-y-1 font-mono text-xs tabular"
-            >
-              {CATEGORY_ORDER.map((key) => {
-                const isIncluded =
-                  selectedCategory === 'all' ||
-                  selectedCategory === key ||
-                  (selectedCategory === 'severe' && (key === 'closure' || key === 'danger'))
-                const isPinnedSingle = selectedCategory === key
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={isPinnedSingle}
-                    onClick={() => handleToggleCat(key)}
-                    className={`inline-flex cursor-pointer items-center gap-1.5 transition-opacity hover:text-ink ${
-                      isPinnedSingle
-                        ? 'font-semibold text-ink underline decoration-2 underline-offset-4'
-                        : isIncluded
-                          ? 'text-ink'
-                          : 'text-ink-muted opacity-40 hover:opacity-100'
-                    }`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ background: `var(--cat-${key})` }}
-                    />
-                    <span>{SHORT[key]}</span>
-                    <span className="text-ink-muted">{fmt(categoryCounts[key])}</span>
-                  </button>
-                )
-              })}
-              {selectedCategory !== 'all' && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedCategory('all')}
-                  className="cursor-pointer text-[0.72rem] text-ink-muted underline decoration-rule underline-offset-2 hover:text-ink"
-                >
-                  All
-                </button>
-              )}
-            </div>
+      <div className="grid gap-x-12 gap-y-10 lg:grid-cols-[1fr_1.45fr] lg:items-start">
+        <section aria-label="Latest closures and danger alerts">
+          {listed.length === 0 ? (
+            <p className="text-sm text-ink-muted">No closures or danger alerts are posted.</p>
+          ) : (
+            <ol className="space-y-4">
+              {listed.slice(0, LIST_LENGTH).map((a) => (
+                <li key={a.id}>
+                  <Link href={a.href} className="block font-semibold leading-snug no-underline hover:underline">
+                    {a.title}
+                  </Link>
+                  <p className="mt-0.5 text-sm text-ink-muted">
+                    {a.category === 'danger' && (
+                      <span className="font-semibold" style={{ color: 'var(--cat-danger)' }}>
+                        Danger,{' '}
+                      </span>
+                    )}
+                    <Link href={parkPath(a.parks[0].code)} className="text-ink-muted no-underline hover:text-ink hover:underline">
+                      {a.parks[0].name}
+                    </Link>
+                    {a.parks.length > 1 && ` and ${a.parks.length - 1} more`}, {shortDay(a.day)}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          )}
 
-            {hasNPs && (
-              <div role="group" aria-label="Park scope" className="inline-flex shrink-0 border border-rule bg-surface text-[0.72rem]">
-                <button
-                  type="button"
-                  aria-pressed={unitScope === 'np'}
-                  onClick={() => setUnitScope('np')}
-                  className={`cursor-pointer px-2 py-0.5 font-medium transition-colors ${
-                    unitScope === 'np' ? 'bg-band text-band-ink' : 'text-ink-muted hover:text-ink'
-                  }`}
-                >
-                  National Parks
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={unitScope === 'all'}
-                  onClick={() => setUnitScope('all')}
-                  className={`cursor-pointer border-l border-rule px-2 py-0.5 font-medium transition-colors ${
-                    unitScope === 'all' ? 'bg-band text-band-ink' : 'text-ink-muted hover:text-ink'
-                  }`}
-                >
-                  All units
-                </button>
-              </div>
+          {holiday.length > 0 && (
+            <details className="mt-5 text-sm">
+              <summary>
+                {holiday.length === 1 ? '1 more is a holiday closure' : `${fmt(holiday.length)} more are holiday closures`}
+              </summary>
+              <ul className="mt-2 space-y-1.5 pl-[1.1em]">
+                {holiday.map((a) => (
+                  <li key={a.id}>
+                    <Link href={a.href} className="no-underline hover:underline">
+                      {a.title}
+                    </Link>
+                    <span className="text-ink-muted">, {a.parks[0].name}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+
+          <p className="mt-5 text-sm">
+            {listed.length > LIST_LENGTH && (
+              <span className="text-ink-muted">
+                Newest {LIST_LENGTH} of {fmt(listed.length)}.{' '}
+              </span>
             )}
+            <Link href="/changes">See every alert</Link>
+          </p>
+        </section>
+
+        <section aria-label="Map of park alerts">
+          <div
+            role="group"
+            aria-label="Filter the map by category"
+            className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm"
+          >
+            {CATEGORY_ORDER.map((key) => {
+              const pinned = category === key
+              const included =
+                category === 'all' || pinned || (category === 'severe' && (key === 'closure' || key === 'danger'))
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={included}
+                  onClick={() => setCategory(pinned ? 'severe' : key)}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 hover:text-ink ${
+                    pinned
+                      ? 'font-semibold text-ink underline decoration-2 underline-offset-4'
+                      : included
+                        ? 'text-ink'
+                        : 'text-ink-muted'
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`h-2.5 w-2.5 shrink-0 rounded-full ${included ? '' : 'opacity-40'}`}
+                    style={{ background: `var(--cat-${key})` }}
+                  />
+                  {SHORT[key]} <span className="tabular text-ink-muted">{fmt(categoryCounts[key])}</span>
+                </button>
+              )
+            })}
+            <button
+              type="button"
+              aria-pressed={category === 'all'}
+              onClick={() => setCategory(category === 'all' ? 'severe' : 'all')}
+              className={`cursor-pointer hover:text-ink ${
+                category === 'all' ? 'font-semibold text-ink underline decoration-2 underline-offset-4' : 'text-ink-muted'
+              }`}
+            >
+              All
+            </button>
           </div>
 
           {scopedMapParks.length > 0 ? (
             <HistoricalParkMap
               parks={scopedMapParks}
               allParkCoords={scopedRefCoords}
-              refUnitsLabel={refUnitsLabel}
+              refUnitsLabel={
+                npOnly ? `${fmt(scopedRefCoords.length)} national parks` : `${fmt(scopedRefCoords.length)} mapped sites`
+              }
               months={months}
-              category={selectedCategory}
+              category={category}
               windowKey={windowKey}
               onWindowChange={setWindowKey}
               monthIdx={monthIdx}
               onMonthIdxChange={setMonthIdx}
             />
           ) : (
-            <p className="py-10 text-center text-sm text-ink-muted">Map coordinates unavailable.</p>
+            <p className="py-10 text-sm text-ink-muted">Park locations are unavailable, so the map is not shown.</p>
           )}
         </section>
-
-        <section aria-labelledby="dispatch-heading">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-rule-strong pb-2">
-            <h2 id="dispatch-heading" className="text-base font-semibold leading-tight">
-              {ledgerHeading}
-            </h2>
-            <div role="group" aria-label="Recent alerts filter" className="inline-flex items-baseline gap-2.5 text-xs">
-              <button
-                type="button"
-                aria-pressed={selectedCategory === 'severe'}
-                onClick={() => setSelectedCategory('severe')}
-                className={`cursor-pointer transition-colors ${
-                  selectedCategory === 'severe'
-                    ? 'font-semibold text-ink underline decoration-band-accent decoration-2 underline-offset-4'
-                    : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                Major
-              </button>
-              <button
-                type="button"
-                aria-pressed={selectedCategory === 'all'}
-                onClick={() => setSelectedCategory('all')}
-                className={`cursor-pointer transition-colors ${
-                  selectedCategory === 'all'
-                    ? 'font-semibold text-ink underline decoration-band-accent decoration-2 underline-offset-4'
-                    : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                All
-              </button>
-            </div>
-          </div>
-
-          {shownDispatch.length === 0 ? (
-            <p className="py-8 text-sm text-ink-muted">
-              No recent alerts match this filter.
-            </p>
-          ) : (
-            <ol className="divide-y divide-rule border-b border-rule">
-              {shownDispatch.map((item) => (
-                <li key={item.id} className="py-2.5 transition-colors">
-                  <div className="flex items-center gap-x-1.5 text-[0.72rem] text-ink-muted">
-                    <span
-                      aria-hidden="true"
-                      className="h-2 w-2 shrink-0 rounded-full"
-                      style={{ background: `var(--cat-${item.categoryKey})` }}
-                      title={SHORT[item.categoryKey]}
-                    />
-                    <Link
-                      href={parkPath(item.parks[0].code)}
-                      title={item.parks[0].name}
-                      className="min-w-0 truncate font-medium text-ink-muted no-underline hover:text-ink hover:underline"
-                    >
-                      {shortParkName(item.parks[0].name)}
-                    </Link>
-                    {item.parks.length > 1 && (
-                      <span className="shrink-0 font-mono text-[0.68rem]">+{item.parks.length - 1}</span>
-                    )}
-                    <span aria-hidden="true" className="shrink-0">·</span>
-                    <time dateTime={item.seenAt} className="shrink-0 font-mono text-[0.68rem] tabular">
-                      {item.timeLabel}
-                    </time>
-                  </div>
-                  <Link
-                    href={item.href}
-                    className="mt-0.5 block text-[0.9rem] font-medium leading-snug text-ink no-underline hover:underline"
-                  >
-                    {item.title}
-                  </Link>
-                  {item.excerptText && (
-                    <p className="mt-0.5 line-clamp-1 font-serif text-[0.8rem] leading-snug text-ink-muted">
-                      {item.excerptText}
-                    </p>
-                  )}
-                </li>
-              ))}
-            </ol>
-          )}
-
-          <div className="mt-3 flex items-center justify-between text-xs">
-            <Link href={changesHref} className="font-medium no-underline hover:underline">
-              All alerts →
-            </Link>
-            <Link href="/trends" className="text-ink-muted no-underline hover:text-ink hover:underline">
-              Trends →
-            </Link>
-          </div>
-        </section>
-      </div>
-
-      {/* Below the fold: Signature interactive ParkTimeline showcase */}
-      {timelineParks.length > 0 && (
-        <HomeTimelinePreview
-          parks={timelineParks}
-          now={now}
-          selectedCode={timelineCode}
-          onSelectPark={(code) => {
-            setTimelineCode(code)
-            setLookupParkCode(code)
-          }}
-        />
-      )}
-
-      {/* Archive utilities: Park + Date lookup & Top topics */}
-      <div className="mt-14 grid gap-10 lg:grid-cols-[1.08fr_1fr] lg:items-start">
-        <section aria-labelledby="home-lookup-heading">
-          <div className="mb-3 border-b border-rule-strong pb-2">
-            <h2 id="home-lookup-heading" className="text-lg font-semibold">
-              Look up a date
-            </h2>
-          </div>
-          <p className="mb-4 text-sm text-ink-muted">
-            Check every alert that was posted at a park on any day since Jan 2, 2026.
-          </p>
-
-          <form onSubmit={handleLookupSubmit} className="space-y-3">
-            <div className="grid gap-3 sm:grid-cols-[1.3fr_0.9fr_auto] sm:items-end">
-              <div>
-                <label htmlFor="home-lookup-park" className="block font-mono text-[0.7rem] font-medium uppercase tracking-wide text-ink-muted">
-                  Park
-                </label>
-                <div className="mt-1">
-                  <ParkCombobox
-                    key={lookupParkObj?.code ?? 'default'}
-                    id="home-lookup-park"
-                    name="lookupPark"
-                    parks={parksForDatalist}
-                    defaultValue={lookupParkObj?.name ?? ''}
-                    placeholder="Choose a park"
-                    onSelectPark={(p) => setLookupParkCode(p.code)}
-                    inputClassName="field-control text-sm"
-                  />
-                </div>
-              </div>
-              <label className="block font-mono text-[0.7rem] font-medium uppercase tracking-wide text-ink-muted">
-                Date
-                <input
-                  type="date"
-                  value={lookupDate}
-                  min={RECORD_START_DAY}
-                  max={today}
-                  required
-                  onChange={(e) => setLookupDate(e.target.value)}
-                  className="field-control mt-1 font-sans text-sm"
-                />
-              </label>
-              <button type="submit" className="btn-primary w-full sm:w-auto">
-                Look up
-              </button>
-            </div>
-          </form>
-
-          {lookupParkObj && datePresets.length > 0 && (
-            <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
-              <span className="font-mono text-[0.68rem] uppercase tracking-wide text-ink-muted">
-                {shortParkName(lookupParkObj.name)} on
-              </span>
-              {datePresets.map((p) => (
-                <Link
-                  key={p.day}
-                  href={`/parks/${lookupParkObj.code}/on/${p.day}`}
-                  className="text-ink-muted no-underline hover:text-ink hover:underline"
-                >
-                  {p.label}
-                </Link>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {topTopics.length > 0 && (
-          <section aria-labelledby="home-topics-heading">
-            <div className="mb-3 flex items-baseline justify-between gap-2 border-b border-rule-strong pb-2">
-              <h2 id="home-topics-heading" className="text-lg font-semibold">
-                Top topics
-              </h2>
-              <Link href="/trends#season" className="text-xs text-ink-muted no-underline hover:text-ink hover:underline">
-                Seasonal maps →
-              </Link>
-            </div>
-
-            <ol className="divide-y divide-rule border-b border-rule text-sm">
-              {topTopics.map((t) => {
-                const barW = (t.alerts / maxTopicAlerts) * 100
-                return (
-                  <li key={t.label} className="py-2">
-                    <Link
-                      href={`/search?q=${encodeURIComponent(t.search)}`}
-                      className="group flex items-center gap-3 no-underline"
-                    >
-                      <span className="w-36 shrink-0 truncate font-medium text-ink group-hover:underline">
-                        {t.label}
-                      </span>
-                      <span className="h-2 flex-1 bg-paper-raised" aria-hidden="true">
-                        <span
-                          className="block h-full bg-chart/85 transition-opacity group-hover:opacity-80"
-                          style={{ width: `${barW}%`, minWidth: '3px' }}
-                        />
-                      </span>
-                      <span className="w-28 shrink-0 text-right font-mono text-xs text-ink-muted tabular">
-                        <strong className="font-medium text-ink">{fmt(t.alerts)}</strong> · {fmt(t.parks)}{' '}
-                        {t.parks === 1 ? 'park' : 'parks'}
-                      </span>
-                    </Link>
-                  </li>
-                )
-              })}
-            </ol>
-
-            <div className="mt-3 flex items-center justify-between text-xs">
-              <Link href="/trends" className="font-medium no-underline hover:underline">
-                Explore full trends →
-              </Link>
-              <Link href="/search" className="text-ink-muted no-underline hover:text-ink hover:underline">
-                Search archive →
-              </Link>
-            </div>
-          </section>
-        )}
       </div>
     </div>
+  )
+}
+
+/** One lookup: a park opens its page, a park and a date opens that day. */
+function ParkLookup({ parks, today }: { parks: { code: string; name: string }[]; today: string }) {
+  const router = useRouter()
+  const [code, setCode] = useState<string | null>(null)
+  const [error, setError] = useState(false)
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const data = new FormData(e.currentTarget)
+    const typed = String(data.get('q') ?? '').trim()
+    const date = String(data.get('date') ?? '')
+    const lower = typed.toLowerCase()
+    const picked = parks.find((p) => p.code === code && p.name === typed)
+    const match = picked ?? parks.find((p) => p.name.toLowerCase() === lower || p.code === lower)
+    if (match) {
+      router.push(date ? `/parks/${match.code}/on/${date}` : parkPath(match.code))
+    } else if (typed && !date) {
+      router.push(`/parks?q=${encodeURIComponent(typed)}`)
+    } else {
+      setError(true)
+    }
+  }
+
+  return (
+    <form action="/parks" role="search" onSubmit={handleSubmit} onChange={() => setError(false)}>
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_auto] sm:items-end">
+        <div>
+          <label htmlFor="park-q" className="mb-1 block text-sm font-medium">
+            Park
+          </label>
+          <ParkCombobox
+            id="park-q"
+            name="q"
+            parks={parks}
+            placeholder="Yosemite, Gettysburg, Cape Cod"
+            inputClassName="field-control min-h-11 border-rule-strong text-base"
+            onSelectPark={(p) => setCode(p.code)}
+          />
+        </div>
+        <label className="block text-sm font-medium">
+          Date <span className="font-normal text-ink-muted">(optional)</span>
+          <input
+            type="date"
+            name="date"
+            min={RECORD_START_DAY}
+            max={today}
+            className="field-control mt-1 min-h-11 border-rule-strong text-base font-normal"
+          />
+        </label>
+        <button type="submit" className="btn-primary min-h-11 px-6 text-base">
+          Look up
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="mt-2 text-sm" style={{ color: 'var(--cat-danger)' }}>
+          Pick a park from the list to look up a date.
+        </p>
+      )}
+    </form>
   )
 }

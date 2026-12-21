@@ -86,24 +86,24 @@ export default async function DatePage(props: Props) {
         title={label(from, to)}
         kicker={
           <Link href={parkPath(code)} className="text-ink-muted no-underline hover:text-ink hover:underline">
-            ← {park.name}
+            {park.name}
           </Link>
         }
       />
 
-      <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8">
+      <main id="main" className="mx-auto max-w-6xl px-5 py-6 sm:px-8">
         <div className="mb-8 border-b border-rule pb-5">
           <DateLookupForm parkCode={code} from={from} to={range ? to : ''} />
           {(lastYear.to >= RECORD_START_DAY || nextYear.from <= today) && (
             <nav aria-label="Other dates" className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
               {lastYear.to >= RECORD_START_DAY && (
                 <Link href={href(lastYear.from, lastYear.to)} className="text-ink-muted no-underline hover:text-ink hover:underline">
-                  Same dates in {lastYear.from.slice(0, 4)} →
+                  Same dates in {lastYear.from.slice(0, 4)}
                 </Link>
               )}
               {nextYear.from <= today && (
                 <Link href={href(nextYear.from, nextYear.to)} className="text-ink-muted no-underline hover:text-ink hover:underline">
-                  Same dates in {nextYear.from.slice(0, 4)} →
+                  Same dates in {nextYear.from.slice(0, 4)}
                 </Link>
               )}
             </nav>
@@ -137,8 +137,8 @@ export default async function DatePage(props: Props) {
 function Results({ heading, note, items, code, empty }: { heading: string; note?: string; items: InEffect[]; code: string; empty?: string }) {
   return (
     <section className="mb-10">
-      <h2 className="mb-1 border-b border-rule-strong pb-2 text-lg font-semibold">{heading}</h2>
-      {note && <p className="mb-3 mt-2 max-w-3xl font-mono text-xs text-ink-muted">{note}</p>}
+      <h2 className="mb-1 text-xl font-semibold">{heading}</h2>
+      {note && <p className="mb-3 mt-2 max-w-3xl text-xs text-ink-muted">{note}</p>}
       {items.length === 0 && empty && <p className="py-6 text-sm text-ink-muted">{empty}</p>}
       {items.length > 0 && (
         <ol className="divide-y divide-rule border-b border-rule">
@@ -150,8 +150,8 @@ function Results({ heading, note, items, code, empty }: { heading: string; note?
                 className="py-5 pl-4"
                 style={{ borderLeft: `3px solid var(--cat-${style.key})` }}
               >
-                <p className="flex flex-wrap items-center gap-x-2 font-mono text-xs text-ink-muted tabular">
-                  <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wide text-ink">
+                <p className="flex flex-wrap items-center gap-x-2 text-xs text-ink-muted tabular">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
                     <span
                       aria-hidden="true"
                       className="h-2 w-2 shrink-0 rounded-full"
@@ -159,9 +159,7 @@ function Results({ heading, note, items, code, empty }: { heading: string; note?
                     />
                     {SHORT[style.key] ?? style.label}
                   </span>
-                  <span aria-hidden="true">·</span>
                   <Timestamp kind="seen" value={wording.seenAt} label="Seen" />
-                  <span aria-hidden="true">·</span>
                   <span>{alert.isActive ? 'still posted' : 'no longer posted'}</span>
                 </p>
                 <h3 className="mt-1.5 max-w-3xl text-lg font-semibold leading-snug">
@@ -169,7 +167,7 @@ function Results({ heading, note, items, code, empty }: { heading: string; note?
                     {wording.title}
                   </Link>
                 </h3>
-                <p className="mt-2 max-w-3xl whitespace-pre-line font-serif leading-relaxed">{wording.description}</p>
+                <p className="mt-2 max-w-3xl whitespace-pre-line leading-relaxed">{wording.description}</p>
               </li>
             )
           })}

@@ -62,17 +62,17 @@ export default async function ChangesPage({ searchParams }: Props) {
 
   return (
     <>
-      <TitleBand title={parkName ? `Alerts · ${parkName}` : 'Alerts'}>
+      <TitleBand title={parkName ? `Alerts at ${parkName}` : 'Alerts'}>
         <p>National Park Service alerts posted across {parkName ?? 'all parks'}.</p>
       </TitleBand>
 
-      <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8">
+      <main id="main" className="mx-auto max-w-6xl px-5 py-6 sm:px-8">
         <Collapsible label={`Filters${activeCount(filters) ? ` (${activeCount(filters)})` : ''}`}>
           <FilterForm filters={filters} types={types} parks={parks} parkName={parkName} />
         </Collapsible>
 
         {/* Category quick filter bar matching homepage */}
-        <div className="mb-6 mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-rule pb-3 font-mono text-xs">
+        <div className="mb-6 mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-rule pb-3 text-xs">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
             <Link
               href={`/changes${filtersToQuery(baseWithoutCat)}`}
@@ -120,7 +120,7 @@ export default async function ChangesPage({ searchParams }: Props) {
         {nextBefore && (
           <p className="mt-6 text-right">
             <Link href={`/changes${filtersToQuery({ ...filters, before: nextBefore })}`} rel="nofollow" className="btn-secondary">
-              Older alerts →
+              Older alerts
             </Link>
           </p>
         )}
@@ -148,7 +148,7 @@ function ActiveFilters({ filters, parkName }: { filters: ChangeFilters; parkName
         <li key={c.label}>
           <Link
             href={`/changes${filtersToQuery(c.without)}`}
-            className="inline-flex items-center gap-1 border border-rule-strong bg-surface px-2 py-0.5 text-[0.72rem] font-medium text-ink no-underline hover:bg-paper-raised"
+            className="inline-flex items-center gap-1 border border-rule-strong bg-surface px-2 py-0.5 text-xs font-medium text-ink no-underline hover:bg-paper-raised"
             aria-label={`Remove filter: ${c.label}`}
           >
             {c.label} <span aria-hidden="true">×</span>
@@ -156,7 +156,7 @@ function ActiveFilters({ filters, parkName }: { filters: ChangeFilters; parkName
         </li>
       ))}
       <li>
-        <Link href="/changes" className="text-[0.72rem] text-ink-muted hover:text-ink">
+        <Link href="/changes" className="text-xs text-ink-muted hover:text-ink">
           Clear
         </Link>
       </li>
@@ -165,7 +165,7 @@ function ActiveFilters({ filters, parkName }: { filters: ChangeFilters; parkName
 }
 
 function FilterForm({ filters, types, parks, parkName }: { filters: ChangeFilters; types: string[]; parks: ParkSummary[]; parkName?: string }) {
-  const labelCls = 'block font-mono text-[0.7rem] font-medium uppercase tracking-wide text-ink-muted'
+  const labelCls = 'block text-xs font-medium text-ink-muted'
   return (
     <form method="get" action="/changes" className="border-b border-rule pb-4">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.2fr_1.2fr_0.9fr_0.9fr]">
@@ -176,7 +176,7 @@ function FilterForm({ filters, types, parks, parkName }: { filters: ChangeFilter
             name="q"
             defaultValue={filters.q ?? ''}
             placeholder="Road, bear, fire…"
-            className="field-control mt-1 font-sans normal-case tracking-normal"
+            className="field-control mt-1 font-sans"
           />
         </label>
         <div className={labelCls}>
@@ -188,13 +188,13 @@ function FilterForm({ filters, types, parks, parkName }: { filters: ChangeFilter
               parks={parks.map((p) => ({ code: p.code, name: p.name }))}
               defaultValue={parkName ?? ''}
               placeholder="Any park"
-              inputClassName="field-control font-sans normal-case tracking-normal"
+              inputClassName="field-control font-sans"
             />
           </div>
         </div>
         <label className={labelCls}>
           Category
-          <select name="category" defaultValue={filters.category ?? ''} className="field-control field-select mt-1 font-sans normal-case tracking-normal">
+          <select name="category" defaultValue={filters.category ?? ''} className="field-control field-select mt-1 font-sans">
             <option value="">All categories</option>
             {Object.entries(CATEGORY_NAMES).map(([key, name]) => (
               <option key={key} value={key}>
@@ -205,7 +205,7 @@ function FilterForm({ filters, types, parks, parkName }: { filters: ChangeFilter
         </label>
         <label className={labelCls}>
           Park type
-          <select name="type" defaultValue={filters.type ?? ''} className="field-control field-select mt-1 font-sans normal-case tracking-normal">
+          <select name="type" defaultValue={filters.type ?? ''} className="field-control field-select mt-1 font-sans">
             <option value="">All types</option>
             {types.map((t) => (
               <option key={t} value={t}>
@@ -218,11 +218,11 @@ function FilterForm({ filters, types, parks, parkName }: { filters: ChangeFilter
       <div className="mt-3 grid gap-3 sm:grid-cols-3 lg:grid-cols-[1fr_1fr_auto] lg:items-end">
         <label className={labelCls}>
           From
-          <input type="date" name="from" defaultValue={filters.from ?? ''} className="field-control mt-1 font-sans normal-case tracking-normal" />
+          <input type="date" name="from" defaultValue={filters.from ?? ''} className="field-control mt-1 font-sans" />
         </label>
         <label className={labelCls}>
           To
-          <input type="date" name="to" defaultValue={filters.to ?? ''} className="field-control mt-1 font-sans normal-case tracking-normal" />
+          <input type="date" name="to" defaultValue={filters.to ?? ''} className="field-control mt-1 font-sans" />
         </label>
         <div className="flex items-center gap-2">
           <button type="submit" className="btn-primary w-full lg:w-auto">

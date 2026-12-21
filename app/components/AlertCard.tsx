@@ -35,11 +35,10 @@ export default function AlertCard({
   return (
     <article
       id={`alert-${alert.npsAlertId}`}
-      className="scroll-mt-6 py-5 pl-4"
-      style={{ borderLeft: `3px solid var(--cat-${style.key})` }}
+      className="scroll-mt-6 py-5"
     >
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-xs text-ink-muted tabular">
-        <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wide text-ink">
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-muted tabular">
+        <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
           <span
             aria-hidden="true"
             className="h-2 w-2 shrink-0 rounded-full"
@@ -47,13 +46,9 @@ export default function AlertCard({
           />
           {SHORT[style.key] ?? style.label}
         </span>
-        <span aria-hidden="true">·</span>
-        <span>first seen {formatInstantDay(alert.firstSeenAt)}</span>
+        <span>First seen {formatInstantDay(alert.firstSeenAt)}</span>
         {!alert.isActive && (
-          <>
-            <span aria-hidden="true">·</span>
-            <span>no longer posted</span>
-          </>
+          <span>No longer posted</span>
         )}
       </p>
       <Heading className="mt-1.5 max-w-3xl text-lg font-semibold leading-snug sm:text-xl">
@@ -62,17 +57,17 @@ export default function AlertCard({
         </Link>
       </Heading>
       {current.description && (
-        <p className="mt-2 max-w-3xl whitespace-pre-line font-serif text-[1.02rem] leading-relaxed text-ink">
+        <p className="mt-2 max-w-3xl whitespace-pre-line text-[1.02rem] leading-relaxed text-ink">
           {current.description}
         </p>
       )}
       <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
         <Link href={href} className="font-medium no-underline hover:underline">
-          Alert record →
+          Full record
         </Link>
         {sourceUrl && (
           <a href={sourceUrl} rel="noopener noreferrer" className="text-ink-muted no-underline hover:text-ink hover:underline">
-            Official NPS.gov notice ↗
+            Official NPS.gov notice
           </a>
         )}
       </p>

@@ -33,7 +33,7 @@ export default function ChangeRow({
 
   return (
     <li className="py-3.5 transition-colors">
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-xs text-ink-muted tabular">
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-muted tabular">
         <span className="inline-flex items-center gap-1.5 text-ink">
           <span
             aria-hidden="true"
@@ -43,9 +43,7 @@ export default function ChangeRow({
           {SHORT[style.key] ?? style.label}
         </span>
         {showPark && (
-          <>
-            <span aria-hidden="true">·</span>
-            <span className="flex flex-wrap items-center gap-x-1 font-sans">
+            <span className="flex flex-wrap items-center gap-x-1">
               <Link href={`/parks/${c.park.code}`} className="font-medium text-ink-muted no-underline hover:text-ink hover:underline">
                 {c.park.name}
               </Link>
@@ -58,9 +56,7 @@ export default function ChangeRow({
                 </span>
               ))}
             </span>
-          </>
         )}
-        <span aria-hidden="true">·</span>
         <time dateTime={new Date(c.row.fetched_at).toISOString()}>{formatClock(c.row.fetched_at)}</time>
       </p>
       <Link href={alertPath(c.park.code, c.row.nps_alert_id, c.row.title)} className="mt-1 block text-base font-semibold leading-snug no-underline hover:underline">
@@ -72,11 +68,11 @@ export default function ChangeRow({
         </p>
       )}
       {edit && stats && (stats.added > 0 || stats.removed > 0) ? (
-        <p className="mt-1.5 max-w-3xl font-serif text-[0.975rem] leading-relaxed text-ink">
+        <p className="mt-1.5 max-w-3xl text-[0.975rem] leading-relaxed text-ink">
           <DiffText segments={diffExcerpt(edit)} />
         </p>
       ) : (
-        c.row.description && <p className="mt-1.5 line-clamp-3 max-w-3xl font-serif text-[0.975rem] leading-relaxed text-ink">{c.row.description}</p>
+        c.row.description && <p className="mt-1.5 line-clamp-3 max-w-3xl text-[0.975rem] leading-relaxed text-ink">{c.row.description}</p>
       )}
     </li>
   )

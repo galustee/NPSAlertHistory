@@ -2,13 +2,15 @@
 
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
-import type { HazardAtlasData, HazardAtlasRow } from '@/app/components/HazardAtlas'
+import type { MappedHazardAtlas } from '@/lib/insights-data'
 import { useTrendsFilter } from '@/app/components/TrendsFilterContext'
+import { SEASON_TOPICS } from '@/lib/findings'
 import { parkPath } from '@/lib/paths'
+
+type HazardAtlasRow = MappedHazardAtlas['rows'][number]
 
 const W = 975
 const H = 610
-const CORE_TOPICS = ['Snow', 'Ice', 'Flooding', 'Fire', 'Smoke', 'Heat']
 const fmt = (n: number) => n.toLocaleString('en-US')
 
 const SEASONS = [
@@ -63,7 +65,7 @@ export default function SeasonalMapAtlas({
   allParkCoords = [],
   partialMonthNote,
 }: {
-  atlas: HazardAtlasData
+  atlas: MappedHazardAtlas
   allParkCoords?: { code: string; x: number; y: number }[]
   partialMonthNote?: string
 }) {
@@ -77,7 +79,7 @@ export default function SeasonalMapAtlas({
 
   const coreRows = useMemo(() => {
     const byLabel = new Map(atlas.rows.map((r) => [r.label, r]))
-    const picked = CORE_TOPICS.map((name) => byLabel.get(name)).filter(
+    const picked = SEASON_TOPICS.map((name) => byLabel.get(name)).filter(
       (r): r is HazardAtlasRow => r !== undefined && r.totalAlerts > 0
     )
     if (picked.length >= 3) return picked
@@ -103,7 +105,7 @@ export default function SeasonalMapAtlas({
     const circles = allParkCoords
       .map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="5"/>`)
       .join('')
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}"><g fill="#5c584f" fill-opacity="0.24">${circles}</g></svg>`
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}"><g fill="#6b716c" fill-opacity="0.24">${circles}</g></svg>`
     return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
   }, [allParkCoords])
 
@@ -221,9 +223,7 @@ export default function SeasonalMapAtlas({
                 className="cursor-pointer transition-opacity"
                 onMouseEnter={() => setHovered({ topic, slice: sliceLabel, park: p })}
               >
-                <title>
-                  {topic} · {sliceLabel} · {p.name}: {p.count} {p.count === 1 ? 'alert' : 'alerts'}
-                </title>
+                <title>{`${topic}, ${sliceLabel}. ${p.name}: ${p.count} ${p.count === 1 ? 'alert' : 'alerts'}`}</title>
               </circle>
             </Link>
           )
@@ -235,16 +235,14 @@ export default function SeasonalMapAtlas({
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="min-h-5 font-mono text-xs tabular" aria-live="polite">
+        <div className="min-h-5 text-xs tabular" aria-live="polite">
           {hovered ? (
             <span className="flex flex-wrap items-center gap-x-2 text-ink">
               <strong className="font-sans font-semibold">{hovered.park.name}</strong>
               {hovered.park.states && <span className="text-ink-muted">{hovered.park.states}</span>}
-              <span aria-hidden="true" className="text-ink-muted">·</span>
               <span>
                 {hovered.topic}, {hovered.slice}
               </span>
-              <span aria-hidden="true" className="text-ink-muted">·</span>
               <span>
                 {hovered.park.count} {hovered.park.count === 1 ? 'alert' : 'alerts'}
               </span>
@@ -252,8 +250,8 @@ export default function SeasonalMapAtlas({
           ) : (
             <span className="text-ink-muted">
               {view === 'seasons'
-                ? 'One row per topic, scaled to its own seasonal peak'
-                : `${activeMonthRow?.label ?? ''} by month, scaled to peak month`}
+                ? 'Point at a dot for the park'
+                : `${activeMonthRow?.label ?? ''} by month`}
             </span>
           )}
         </div>
@@ -306,7 +304,7 @@ export default function SeasonalMapAtlas({
           <div className="hidden gap-x-4 pb-2 md:grid md:grid-cols-[136px_repeat(4,minmax(0,1fr))]">
             <div />
             {SEASONS.map((s) => (
-              <div key={s.key} className="flex items-baseline gap-1.5 font-mono text-[0.68rem] text-ink-muted">
+              <div key={s.key} className="flex items-baseline gap-1.5 text-xs text-ink-muted">
                 <span className="font-sans text-xs font-semibold text-ink">{s.label}</span>
                 <span>{s.sub}</span>
               </div>
@@ -339,8 +337,8 @@ export default function SeasonalMapAtlas({
                       />
                       <span>{row.label}</span>
                     </button>
-                    <p className="font-mono text-[0.68rem] text-ink-muted tabular md:mt-0.5 md:pl-4">
-                      {fmt(row.totalAlerts)} {row.totalAlerts === 1 ? 'alert' : 'alerts'} · {fmt(row.totalParks)}{' '}
+                    <p className="text-xs text-ink-muted tabular md:mt-0.5 md:pl-4">
+                      {fmt(row.totalAlerts)} {row.totalAlerts === 1 ? 'alert' : 'alerts'}, {fmt(row.totalParks)}{' '}
                       {row.totalParks === 1 ? 'park' : 'parks'}
                     </p>
                   </div>
@@ -348,7 +346,7 @@ export default function SeasonalMapAtlas({
                   <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4 md:contents">
                     {slices.map(({ season, totalAlerts, totalParks, plotted }) => (
                       <div key={season.key} className="min-w-0">
-                        <div className="mb-0.5 flex items-baseline gap-1.5 font-mono text-[0.62rem] text-ink-muted md:hidden">
+                        <div className="mb-0.5 flex items-baseline gap-1.5 text-xs text-ink-muted md:hidden">
                           <span className="font-sans font-semibold text-ink">{season.label}</span>
                           <span>{season.sub}</span>
                         </div>
@@ -360,10 +358,10 @@ export default function SeasonalMapAtlas({
                           color,
                           ariaLabel: `${row.label} in ${season.label}: ${totalAlerts} alerts across ${totalParks} parks.`,
                         })}
-                        <div className="mt-0.5 font-mono text-[0.64rem] text-ink-muted tabular">
+                        <div className="mt-0.5 text-xs text-ink-muted tabular">
                           {totalParks > 0
-                            ? `${totalAlerts} ${totalAlerts === 1 ? 'alert' : 'alerts'} · ${totalParks} ${totalParks === 1 ? 'park' : 'parks'}`
-                            : '—'}
+                            ? `${totalAlerts} ${totalAlerts === 1 ? 'alert' : 'alerts'}, ${totalParks} ${totalParks === 1 ? 'park' : 'parks'}`
+                            : 'None'}
                         </div>
                       </div>
                     ))}
@@ -413,7 +411,7 @@ export default function SeasonalMapAtlas({
                     <button
                       type="button"
                       onClick={() => setShowAll(true)}
-                      className="cursor-pointer font-mono text-[0.7rem] text-ink-muted hover:text-ink"
+                      className="cursor-pointer text-xs text-ink-muted hover:text-ink"
                     >
                       +{allActiveRows.length - coreRows.length} more
                     </button>
@@ -421,7 +419,7 @@ export default function SeasonalMapAtlas({
                 </div>
                 <Link
                   href={`/search?q=${encodeURIComponent(activeMonthRow.search)}`}
-                  className="shrink-0 font-mono text-[0.7rem] text-ink-muted no-underline hover:text-ink hover:underline"
+                  className="shrink-0 text-xs text-ink-muted no-underline hover:text-ink hover:underline"
                 >
                   Search
                 </Link>
@@ -430,10 +428,10 @@ export default function SeasonalMapAtlas({
               <div className="grid grid-cols-2 gap-x-3.5 gap-y-4 sm:grid-cols-3 lg:grid-cols-4">
                 {slices.map(({ ym, label, totalAlerts, totalParks, plotted }) => (
                   <div key={ym} className="min-w-0">
-                    <div className="mb-0.5 flex items-baseline justify-between font-mono text-[0.68rem] tabular">
+                    <div className="mb-0.5 flex items-baseline justify-between text-xs tabular">
                       <span className="font-sans text-xs font-semibold text-ink">{label}</span>
                       <span className="text-ink-muted">
-                        {totalAlerts > 0 ? `${totalAlerts} · ${totalParks} ${totalParks === 1 ? 'park' : 'parks'}` : '—'}
+                        {totalAlerts > 0 ? `${totalAlerts}, ${totalParks} ${totalParks === 1 ? 'park' : 'parks'}` : 'None'}
                       </span>
                     </div>
                     {renderMiniMap({
@@ -452,12 +450,11 @@ export default function SeasonalMapAtlas({
         })()
       )}
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 font-mono text-[0.68rem] text-ink-muted">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
         <span className="inline-flex items-center gap-1.5">
           <span className="inline-block h-1.5 w-1.5 rounded-full bg-ink-muted/40" aria-hidden="true" />
-          All {fmt(allParkCoords.length)} mapped parks underneath · dot area = alerts{partialMonthNote ? ` · ${partialMonthNote}` : ''}
+          Small grey dots are all {fmt(allParkCoords.length)} mapped parks.{partialMonthNote ? ` ${partialMonthNote}.` : ''}
         </span>
-        <span>Overlapping dots darken where parks cluster</span>
       </div>
     </div>
   )

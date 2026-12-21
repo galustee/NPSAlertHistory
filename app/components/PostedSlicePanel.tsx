@@ -151,11 +151,11 @@ export default function PostedSlicePanel({
     <div className="mt-4 border-t border-rule pt-4">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-          <p className="font-mono text-xs tabular text-ink">
+          <p className="text-xs tabular text-ink">
             <strong>{fmt(result.total)}</strong> {result.total === 1 ? 'alert' : 'alerts'} across{' '}
             <strong>{fmt(result.parkCount)}</strong> {result.parkCount === 1 ? 'park' : 'parks'}
             {sliceParts.length > 0 && (
-              <span className="text-ink-muted"> · {sliceParts.join(' · ')}</span>
+              <span className="text-ink-muted">, {sliceParts.join(', ')}</span>
             )}
           </p>
         </div>
@@ -164,7 +164,7 @@ export default function PostedSlicePanel({
           <button
             type="button"
             onClick={onCopyLink}
-            className="cursor-pointer font-mono text-[0.72rem] text-ink-muted underline decoration-rule underline-offset-2 hover:text-ink"
+            className="cursor-pointer text-xs text-ink-muted underline decoration-rule underline-offset-2 hover:text-ink"
           >
             {copied ? 'Link copied' : 'Copy link'}
           </button>
@@ -172,7 +172,7 @@ export default function PostedSlicePanel({
             <button
               type="button"
               onClick={onClear}
-              className="cursor-pointer font-mono text-[0.72rem] text-ink-muted underline decoration-rule underline-offset-2 hover:text-ink"
+              className="cursor-pointer text-xs text-ink-muted underline decoration-rule underline-offset-2 hover:text-ink"
             >
               Clear
             </button>
@@ -266,19 +266,19 @@ export default function PostedSlicePanel({
                 }}
               >
                 <span className="font-semibold">{hovered.name}</span>
-                {hovered.states && <span className="ml-1.5 font-mono text-[0.7rem] text-ink-muted">{hovered.states}</span>}{' '}
-                <span className="font-mono text-ink-muted tabular">· {hovered.count}</span>
+                {hovered.states && <span className="ml-1.5 text-xs text-ink-muted">{hovered.states}</span>}{' '}
+                <span className="text-ink-muted tabular">{hovered.count}</span>
               </div>
             )}
           </div>
           {plotted.length > 0 && (
-            <div className="mt-1.5 flex items-center justify-between font-mono text-[0.68rem] text-ink-muted">
+            <div className="mt-1.5 flex items-center justify-between text-xs text-ink-muted">
               <span>
                 {fmt(plotted.length)} mapped {plotted.length === 1 ? 'park' : 'parks'}
               </span>
               {pinnedPark ? (
                 <Link href={parkPath(pinnedPark)} className="no-underline hover:underline">
-                  Open {pinnedParkName ?? pinnedPark.toUpperCase()} →
+                  Open {pinnedParkName ?? pinnedPark.toUpperCase()}
                 </Link>
               ) : (
                 <span>Top: {shortParkLabel(plotted[0].name)} ({plotted[0].count})</span>
@@ -289,8 +289,8 @@ export default function PostedSlicePanel({
 
         <div>
           <div className="mb-2 flex items-center justify-between gap-2">
-            <span className="font-mono text-[0.7rem] text-ink-muted">Matching alerts</span>
-            <div role="group" aria-label="Sort matching alerts" className="inline-flex border border-rule bg-paper text-[0.7rem]">
+            <span className="text-xs text-ink-muted">Matching alerts</span>
+            <div role="group" aria-label="Sort matching alerts" className="inline-flex border border-rule bg-paper text-xs">
               {(
                 [
                   ['newest', 'Newest'],
@@ -336,7 +336,7 @@ export default function PostedSlicePanel({
                       >
                         {a.title}
                       </Link>
-                      <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 font-mono text-[0.68rem] text-ink-muted tabular">
+                      <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-ink-muted tabular">
                         <button
                           type="button"
                           onClick={() => onSelectPark(pinnedPark === a.parkCode ? null : a.parkCode)}
@@ -344,7 +344,6 @@ export default function PostedSlicePanel({
                         >
                           {a.parkName}
                         </button>
-                        <span aria-hidden="true">·</span>
                         <span>{shortDay(a.day)}</span>
                       </p>
                     </div>
@@ -358,7 +357,7 @@ export default function PostedSlicePanel({
             <button
               type="button"
               onClick={() => setLimit((prev) => prev + 15)}
-              className="mt-2 cursor-pointer font-mono text-[0.72rem] text-ink-muted underline decoration-rule underline-offset-2 hover:text-ink"
+              className="mt-2 cursor-pointer text-xs text-ink-muted underline decoration-rule underline-offset-2 hover:text-ink"
             >
               Show {Math.min(15, remaining)} more ({fmt(remaining)} left)
             </button>

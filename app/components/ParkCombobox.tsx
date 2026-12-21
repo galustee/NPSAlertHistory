@@ -158,7 +158,7 @@ export default function ParkCombobox({
                 }`}
               >
                 <span className="truncate font-medium">{p.name}</span>
-                <span className="shrink-0 font-mono text-[0.7rem] uppercase text-ink-muted">
+                <span className="shrink-0 text-xs text-ink-muted">
                   {p.code}
                 </span>
               </li>

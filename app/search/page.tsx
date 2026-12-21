@@ -144,7 +144,7 @@ export default async function SearchPage({ searchParams }: Props) {
     <>
       <TitleBand title="Search" />
 
-      <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8">
+      <main id="main" className="mx-auto max-w-6xl px-5 py-6 sm:px-8">
         <form action="/search" role="search" className="flex flex-col gap-2 sm:flex-row">
           <label htmlFor="q" className="sr-only">
             Words or phrase
@@ -168,7 +168,7 @@ export default async function SearchPage({ searchParams }: Props) {
         </form>
 
         <p className="mt-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-ink-muted">
-          <span className="font-mono text-[0.68rem] uppercase tracking-wide">Try</span>
+          <span className="text-xs">Try</span>
           {EXAMPLES.map((ex) => (
             <Link
               key={ex}
@@ -188,18 +188,18 @@ export default async function SearchPage({ searchParams }: Props) {
                   ? hasFacet && hits.length > 0
                     ? `No matching alerts under these filters (${hits.length.toLocaleString('en-US')} total for “${q}”)`
                     : `No alerts mention “${q}”`
-                  : `${ordered.length.toLocaleString('en-US')} ${ordered.length === 1 ? 'alert' : 'alerts'} for “${q}”${month ? ` · ${monthLabel(month)}` : ''}`}
+                  : `${ordered.length.toLocaleString('en-US')} ${ordered.length === 1 ? 'alert' : 'alerts'} for “${q}”${month ? ` in ${monthLabel(month)}` : ''}`}
                 {ordered.length > shown.length && <span className="font-normal text-ink-muted"> (first {shown.length})</span>}
               </h2>
               {hasFacet && (
-                <Link href={`/search?q=${encodeURIComponent(q)}`} className="font-mono text-xs text-ink-muted hover:text-ink">
+                <Link href={`/search?q=${encodeURIComponent(q)}`} className="text-xs text-ink-muted hover:text-ink">
                   Clear filters
                 </Link>
               )}
             </div>
 
             {hits.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-rule py-3 font-mono text-xs tabular">
+              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-rule py-3 text-xs tabular">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                   <Link href={buildSearchHref({ q, status: 'all', category, month })} className={tabCls(status === 'all')}>
                     All <span className="text-ink-muted">{hits.length}</span>
@@ -244,7 +244,7 @@ export default async function SearchPage({ searchParams }: Props) {
                   {month && (
                     <Link
                       href={buildSearchHref({ q, status, category, month: null })}
-                      className="inline-flex items-center gap-1 border border-band bg-band px-1.5 py-0.5 text-[0.7rem] font-medium text-band-ink no-underline"
+                      className="inline-flex items-center gap-1 border border-band bg-band px-1.5 py-0.5 text-xs font-medium text-band-ink no-underline"
                     >
                       <span>{monthLabel(month)}</span>
                       <span aria-hidden="true">×</span>
@@ -288,7 +288,7 @@ function Result({ hit, q }: { hit: SearchHit; q: string }) {
   const style = categoryStyle(alert.current.category)
   return (
     <li className="py-4 transition-colors">
-      <p className="mb-1 flex flex-wrap items-center gap-x-2 font-mono text-xs text-ink-muted tabular">
+      <p className="mb-1 flex flex-wrap items-center gap-x-2 text-xs text-ink-muted tabular">
         <span className="inline-flex items-center gap-1.5 text-ink">
           <span
             aria-hidden="true"
@@ -297,20 +297,17 @@ function Result({ hit, q }: { hit: SearchHit; q: string }) {
           />
           {SHORT[style.key] ?? style.label}
         </span>
-        <span aria-hidden="true">·</span>
         <Link href={parkPath(hit.parkCode)} className="font-sans font-medium text-ink-muted no-underline hover:text-ink hover:underline">
           {hit.parkName}
         </Link>
-        <span aria-hidden="true">·</span>
         <span>{alert.isActive ? 'Active' : 'Removed'}</span>
-        <span aria-hidden="true">·</span>
         <span>{formatInstantDay(alert.firstSeenAt)}</span>
       </p>
       <Link href={alertPath(hit.parkCode, alert.npsAlertId, alert.current.title)} className="text-base font-semibold leading-snug no-underline hover:underline">
         {alert.current.title}
       </Link>
       {parts && (
-        <p className="mt-1.5 max-w-3xl font-serif text-[0.975rem] leading-relaxed text-ink">
+        <p className="mt-1.5 max-w-3xl text-[0.975rem] leading-relaxed text-ink">
           {parts.map((p, i) => (p.match ? <mark key={i} className="bg-[var(--mark)] px-0.5 text-ink">{p.text}</mark> : <span key={i}>{p.text}</span>))}
         </p>
       )}

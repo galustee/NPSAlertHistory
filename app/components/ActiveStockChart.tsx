@@ -379,14 +379,13 @@ export default function ActiveStockChart({
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="min-h-5 font-mono text-xs tabular" aria-live="polite">
+        <div className="min-h-5 text-xs tabular" aria-live="polite">
           {hovered ? (
             <span className="flex flex-wrap items-center gap-x-2 text-ink">
               <strong className="font-semibold">
                 {granularity === 'month' ? `${hovered.label} 2026` : hovered.label}
                 {hovered.isPartial ? ' (so far)' : ''}
               </strong>
-              <span aria-hidden="true" className="text-ink-muted">·</span>
               <span>{fmt(hovered.total)} new</span>
               <span className="text-ink-muted">
                 ({hovered.closure} closure, {hovered.danger} danger, {hovered.caution} caution, {hovered.info} info)
@@ -394,7 +393,6 @@ export default function ActiveStockChart({
             </span>
           ) : (
             <span className="text-ink-muted">
-              {fmt(posted.totalPosted)} new alerts across {fmt(posted.parksHit)} parks ·{' '}
               {fmt(posted.byCategory.closure)} closures, {fmt(posted.byCategory.danger)} danger,{' '}
               {fmt(posted.byCategory.caution)} caution, {fmt(posted.byCategory.info)} info
             </span>
@@ -451,7 +449,7 @@ export default function ActiveStockChart({
         <svg
           ref={svgRef}
           viewBox={`0 0 ${W} ${H}`}
-          className="block h-auto w-full min-w-[600px] select-none"
+          className="block h-auto w-full min-w-[720px] select-none"
           role="img"
           aria-label={`Stacked bar chart of new NPS alerts posted per ${granularity} from ${posted.startDay} to ${posted.endDay}.`}
           onMouseLeave={() => {
@@ -472,14 +470,14 @@ export default function ActiveStockChart({
                   strokeWidth={v === 0 ? 1 : 0.75}
                   strokeOpacity={v === 0 ? 1 : 0.55}
                 />
-                <text x={PAD_L - 7} y={y + 3.5} textAnchor="end" fontSize={10} fill="var(--ink-muted)">
+                <text x={PAD_L - 7} y={y + 3.5} textAnchor="end" fontSize={11.5} fill="var(--ink-muted)">
                   {v}
                 </text>
               </g>
             )
           })}
 
-          <text x={PAD_L} y={BAR_TOP - 13} fontSize={10} fontWeight={600} fill="var(--ink-muted)">
+          <text x={PAD_L} y={BAR_TOP - 13} fontSize={11.5} fontWeight={600} fill="var(--ink-muted)">
             New alerts posted per {granularity}
           </text>
 
@@ -566,10 +564,10 @@ export default function ActiveStockChart({
                     x={xCenter(i)}
                     y={yCursor - 5}
                     textAnchor="middle"
-                    fontSize={9.5}
+                    fontSize={11}
                     fill="var(--ink-muted)"
                     fillOpacity={inRange ? 1 : 0.4}
-                    className="font-mono"
+                    className="tabular"
                   >
                     {b.total}
                     {b.isPartial ? '*' : ''}
@@ -609,7 +607,7 @@ export default function ActiveStockChart({
                   x={a.x + dx}
                   y={labelY + 3}
                   textAnchor={a.align}
-                  fontSize={10}
+                  fontSize={11.5}
                   fontWeight={600}
                   fill="var(--ink)"
                   style={{ paintOrder: 'stroke', stroke: 'var(--paper)', strokeWidth: 3 }}
@@ -622,7 +620,7 @@ export default function ActiveStockChart({
 
           {/* Shared X-axis labels */}
           {xLabels.map((t) => (
-            <text key={t.i} x={xCenter(t.i)} y={BAR_TOP + BAR_H + 16} textAnchor="middle" fontSize={10} fill="var(--ink-muted)">
+            <text key={t.i} x={xCenter(t.i)} y={BAR_TOP + BAR_H + 16} textAnchor="middle" fontSize={11.5} fill="var(--ink-muted)">
               {t.label}
             </text>
           ))}
@@ -648,7 +646,7 @@ export default function ActiveStockChart({
         </svg>
       </div>
 
-      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[0.7rem] text-ink-muted">
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
         <div role="group" aria-label="Filter by category" className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {STACK_KEYS.map((k) => {
             const isSel = activeCat === k
@@ -690,7 +688,7 @@ export default function ActiveStockChart({
       )}
 
       <details className="mt-3 border-t border-rule pt-2 text-xs text-ink-muted">
-        <summary className="font-mono text-[0.72rem] hover:text-ink">Notes</summary>
+        <summary className="text-xs hover:text-ink">Notes</summary>
         <p className="mt-1.5 max-w-2xl leading-relaxed">
           Dated by NPS last-indexed day (or first capture if later), starting{' '}
           {formatDayKey(posted.startDay).replace(/^\w+, /, '')}. {fmt(posted.preRecordCount)} alerts already live before

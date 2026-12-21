@@ -38,12 +38,12 @@ export default async function ParksPage({ searchParams }: { searchParams: Promis
       <TitleBand
         title="Parks"
         aside={
-          <span className="font-mono text-xs text-ink-muted tabular">
-            {activeUnits.toLocaleString('en-US')} active · {parks.length.toLocaleString('en-US')} units
+          <span className="text-xs text-ink-muted tabular">
+            {activeUnits.toLocaleString('en-US')} with alerts posted, of {parks.length.toLocaleString('en-US')} units
           </span>
         }
       />
-      <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8">
+      <main id="main" className="mx-auto max-w-6xl px-5 py-6 sm:px-8">
         <ParkDirectory parks={parks} statesByCode={statesByCode} initialQuery={typeof q === 'string' ? q.slice(0, 80) : ''} />
       </main>
     </>

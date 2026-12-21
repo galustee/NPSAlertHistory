@@ -51,12 +51,12 @@ export default function DateLookupForm({ parkCode, from = '', to = '' }: { parkC
   return (
     <div>
       <form method="get" action={`/parks/${parkCode}/on`} className="flex flex-wrap items-end gap-3">
-        <label className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+        <label className="text-xs font-semibold text-ink-muted">
           From
           <input type="date" name="from" required defaultValue={from} min={RECORD_START_DAY} max={today} className="field-control mt-1 !w-auto" />
         </label>
-        <label className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
-          To <span className="font-normal normal-case tracking-normal text-ink-muted">(optional)</span>
+        <label className="text-xs font-semibold text-ink-muted">
+          To <span className="font-normal text-ink-muted">(optional)</span>
           <input type="date" name="to" defaultValue={to} min={RECORD_START_DAY} max={today} className="field-control mt-1 !w-auto" />
         </label>
         <button type="submit" className="btn-primary">
@@ -65,7 +65,7 @@ export default function DateLookupForm({ parkCode, from = '', to = '' }: { parkC
       </form>
       {presets.length > 0 && (
         <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
-          <span className="font-mono text-[0.68rem] uppercase tracking-wide text-ink-muted">Jump to</span>
+          <span className="text-xs text-ink-muted">Jump to</span>
           {presets.map((p) => (
             <Link key={p.day} href={`/parks/${parkCode}/on/${p.day}`} className="text-ink-muted no-underline hover:text-ink hover:underline">
               {p.label}

@@ -229,7 +229,7 @@ export default function AlertHistoryViewer({
                       setActiveVersion(scrubN)
                     }
                   }}
-                  className={`cursor-pointer px-3 py-1.5 text-xs font-semibold uppercase tracking-wide transition-colors ${
+                  className={`cursor-pointer px-3 py-1.5 text-xs font-semibold transition-colors ${
                     idx > 0 ? 'border-l border-rule' : ''
                   } ${mode === m ? 'bg-band text-band-ink' : 'text-ink-muted hover:text-ink'}`}
                 >
@@ -304,15 +304,15 @@ export default function AlertHistoryViewer({
                 }}
                 disabled={scrubN <= 1}
                 aria-label="Previous version"
-                className="btn-secondary !min-h-8 px-2.5 py-1 font-mono text-xs disabled:cursor-default disabled:opacity-40"
+                className="btn-secondary !min-h-8 px-2.5 py-1 text-xs disabled:cursor-default disabled:opacity-40"
               >
-                ← Prev
+                Prev
               </button>
               <button
                 type="button"
                 onClick={handleTogglePlay}
                 aria-pressed={playing}
-                className={`cursor-pointer border px-3 py-1 font-mono text-xs font-medium transition-colors min-h-8 ${
+                className={`cursor-pointer border px-3 py-1 text-xs font-medium transition-colors min-h-8 ${
                   playing
                     ? 'border-band bg-band text-band-ink'
                     : 'border-rule-strong bg-paper text-ink hover:bg-paper-raised'
@@ -328,14 +328,14 @@ export default function AlertHistoryViewer({
                 }}
                 disabled={scrubN >= total}
                 aria-label="Next version"
-                className="btn-secondary !min-h-8 px-2.5 py-1 font-mono text-xs disabled:cursor-default disabled:opacity-40"
+                className="btn-secondary !min-h-8 px-2.5 py-1 text-xs disabled:cursor-default disabled:opacity-40"
               >
-                Next →
+                Next
               </button>
 
-              <span className="ml-auto font-mono text-xs tabular text-ink">
+              <span className="ml-auto text-xs tabular text-ink">
                 <strong>v{scrubN}</strong> of {total}
-                <span className="mx-1.5 text-ink-muted">·</span>
+                {', '}
                 <time dateTime={new Date(scrubData.current.seenAt).toISOString()} className="text-ink-muted">
                   {formatInstant(scrubData.current.seenAt)}
                 </time>
@@ -355,7 +355,7 @@ export default function AlertHistoryViewer({
                         setPlaying(false)
                         setScrubRevision(t.n)
                       }}
-                      title={`v${t.n} · ${formatInstantDay(t.seenAt)}`}
+                      title={`v${t.n}, ${formatInstantDay(t.seenAt)}`}
                       className="absolute bottom-0 flex h-5 w-2.5 -translate-x-1/2 cursor-pointer flex-col items-center justify-end"
                       style={{ left: `${t.pct.toFixed(2)}%` }}
                     >
@@ -386,9 +386,9 @@ export default function AlertHistoryViewer({
                 }}
                 className="w-full cursor-pointer accent-[var(--band-accent)]"
               />
-              <div className="mt-0.5 flex justify-between font-mono text-[0.68rem] text-ink-muted tabular">
-                <span>v1 · {formatInstantDay(oldestFirst[0].seenAt)}</span>
-                <span>v{total} · {formatInstantDay(oldestFirst[total - 1].seenAt)}</span>
+              <div className="mt-0.5 flex justify-between text-xs text-ink-muted tabular">
+                <span>v1, {formatInstantDay(oldestFirst[0].seenAt)}</span>
+                <span>v{total}, {formatInstantDay(oldestFirst[total - 1].seenAt)}</span>
               </div>
             </div>
           </div>
@@ -404,18 +404,16 @@ export default function AlertHistoryViewer({
               )}
               {scrubData.current.npsDate && (
                 <>
-                  <span aria-hidden="true">·</span>
                   <Timestamp kind="nps" value={scrubData.current.npsDate} />
                 </>
               )}
-              <span aria-hidden="true">·</span>
               {scrubData.base && scrubData.stats ? (
-                <span className="font-mono text-ink">
+                <span className="text-ink">
                   vs v{scrubData.baseN}: +{scrubData.stats.added} −{scrubData.stats.removed} words
                   {scrubData.titleDiff ? ', title changed' : ''}
                 </span>
               ) : (
-                <span className="font-mono">
+                <span className="tabular">
                   {scrubDiffBase === 'none' ? 'Published text' : 'First recorded version'}
                 </span>
               )}
@@ -429,7 +427,7 @@ export default function AlertHistoryViewer({
               <p className="mb-2 text-base font-semibold leading-snug">{scrubData.current.title}</p>
             )}
 
-            <p className="whitespace-pre-line font-serif text-base leading-relaxed text-ink">
+            <p className="whitespace-pre-line text-base leading-relaxed text-ink">
               {scrubData.bodyDiff ? <DiffText segments={scrubData.bodyDiff} /> : scrubData.current.description}
             </p>
           </div>
@@ -437,7 +435,7 @@ export default function AlertHistoryViewer({
       ) : mode === 'compare' && compareData ? (
         <div className="border border-rule bg-surface p-4 sm:p-5">
           <div className="grid gap-3 border-b border-rule pb-4 sm:grid-cols-2">
-            <label className="block text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            <label className="block text-xs font-semibold text-ink-muted">
               From version
               <select
                 value={fromN}
@@ -448,13 +446,13 @@ export default function AlertHistoryViewer({
                   const n = total - i
                   return (
                     <option key={v.id} value={n}>
-                      Version {n} — {formatInstantDay(v.seenAt)}
+                      Version {n}, {formatInstantDay(v.seenAt)}
                     </option>
                   )
                 })}
               </select>
             </label>
-            <label className="block text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            <label className="block text-xs font-semibold text-ink-muted">
               To version
               <select
                 value={toN}
@@ -465,7 +463,7 @@ export default function AlertHistoryViewer({
                   const n = total - i
                   return (
                     <option key={v.id} value={n}>
-                      Version {n} — {formatInstantDay(v.seenAt)}
+                      Version {n}, {formatInstantDay(v.seenAt)}
                     </option>
                   )
                 })}
@@ -481,18 +479,16 @@ export default function AlertHistoryViewer({
             <div className="pt-4">
               <p className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-muted tabular">
                 <span className="font-semibold text-ink">
-                  Version {fromN} → Version {toN}
+                  Version {fromN} to version {toN}
                 </span>
-                <span aria-hidden="true">·</span>
                 <span>
                   +{compareData.stats.added} −{compareData.stats.removed} words
                   {compareData.titleDiff ? ', title changed' : ''}
                 </span>
                 {compareData.older.category !== compareData.newer.category && (
                   <>
-                    <span aria-hidden="true">·</span>
                     <span>
-                      Category: <CategoryBadge category={compareData.older.category} /> →{' '}
+                      Category: <CategoryBadge category={compareData.older.category} /> to{' '}
                       <CategoryBadge category={compareData.newer.category} />
                     </span>
                   </>
@@ -505,7 +501,7 @@ export default function AlertHistoryViewer({
               ) : (
                 <p className="mb-2 font-semibold">{compareData.newer.title}</p>
               )}
-              <p className="whitespace-pre-line font-serif leading-relaxed">
+              <p className="whitespace-pre-line leading-relaxed">
                 <DiffText segments={compareData.bodyDiff} />
               </p>
             </div>
@@ -547,13 +543,11 @@ export default function AlertHistoryViewer({
                       {v.npsDate && <Timestamp kind="nps" value={v.npsDate} />}
                       {prev && v.category !== prev.category && (
                         <>
-                          {v.npsDate && <span aria-hidden="true">·</span>}
                           <span>
                             Category now <CategoryBadge category={v.category} />
                           </span>
                         </>
                       )}
-                      {(v.npsDate || (prev && v.category !== prev.category)) && <span aria-hidden="true">·</span>}
                       <a
                         href={`#v${n}`}
                         onClick={() => setActiveVersion(n)}
@@ -567,7 +561,7 @@ export default function AlertHistoryViewer({
                         <DiffText segments={titleDiff} />
                       </p>
                     )}
-                    <p className="whitespace-pre-line font-serif leading-relaxed">
+                    <p className="whitespace-pre-line leading-relaxed">
                       {bodyDiff ? <DiffText segments={bodyDiff} /> : v.description}
                     </p>
                     {bodyDiff && (
@@ -576,7 +570,7 @@ export default function AlertHistoryViewer({
                           Text of version {n} as published
                         </summary>
                         <p className="mt-2 font-semibold">{v.title}</p>
-                        <p className="mt-1 whitespace-pre-line font-serif text-base leading-relaxed">{v.description}</p>
+                        <p className="mt-1 whitespace-pre-line text-base leading-relaxed">{v.description}</p>
                       </details>
                     )}
                   </div>

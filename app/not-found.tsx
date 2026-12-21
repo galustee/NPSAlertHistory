@@ -5,9 +5,9 @@ export default function NotFound() {
   return (
     <>
       <TitleBand title="Not found" />
-      <main id="main" className="mx-auto max-w-5xl px-5 py-10 sm:px-8">
+      <main id="main" className="mx-auto max-w-6xl px-5 py-10 sm:px-8">
         <p>
-          <Link href="/parks">Parks</Link> · <Link href="/changes">Changes</Link>
+          <Link href="/parks">Parks</Link> or <Link href="/changes">Alerts</Link>
         </p>
       </main>
     </>

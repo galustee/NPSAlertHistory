@@ -22,7 +22,7 @@ export default function PastAlertTable({ records, parkCode, now }: { records: Al
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-left text-sm">
         <thead>
-          <tr className="border-b border-rule-strong font-mono text-[0.7rem] font-medium uppercase tracking-wide text-ink-muted">
+          <tr className="border-b border-rule-strong text-xs font-medium text-ink-muted">
             <th scope="col" className="py-2 pr-4 font-medium">
               Type
             </th>
@@ -43,7 +43,7 @@ export default function PastAlertTable({ records, parkCode, now }: { records: Al
             const style = categoryStyle(alert.current.category)
             return (
               <tr key={alert.npsAlertId} className="border-b border-rule align-baseline transition-colors hover:bg-paper-raised/45">
-                <td className="w-px whitespace-nowrap py-2.5 pr-4 font-mono text-xs text-ink-muted">
+                <td className="w-px whitespace-nowrap py-2.5 pr-4 text-xs text-ink-muted">
                   <span className="inline-flex items-center gap-1.5">
                     <span
                       aria-hidden="true"
@@ -57,9 +57,9 @@ export default function PastAlertTable({ records, parkCode, now }: { records: Al
                   <Link href={alertPath(parkCode, alert.npsAlertId, alert.current.title)} className="font-medium no-underline hover:underline">
                     {alert.current.title}
                   </Link>
-                  <span className="tabular mt-0.5 block font-mono text-xs text-ink-muted sm:hidden">{seen}</span>
+                  <span className="tabular mt-0.5 block text-xs text-ink-muted sm:hidden">{seen}</span>
                 </td>
-                <td className="tabular hidden whitespace-nowrap py-2.5 text-right font-mono text-xs text-ink-muted sm:table-cell">{seen}</td>
+                <td className="tabular hidden whitespace-nowrap py-2.5 text-right text-xs text-ink-muted sm:table-cell">{seen}</td>
               </tr>
             )
           })}

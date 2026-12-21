@@ -41,8 +41,8 @@ export default function ParkSeasonality({
   return (
     <div className="grid gap-6 md:grid-cols-[1.4fr_1fr] md:items-start">
       <div>
-        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2 font-mono text-[0.7rem] text-ink-muted">
-          <span className="uppercase tracking-wide">Posted by month</span>
+        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2 text-xs text-ink-muted">
+          <span>New alerts, by month posted</span>
           <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-0.5">
             {STACK_CATS.map((c) => (
               <span key={c.key} className="inline-flex items-center gap-1">
@@ -100,7 +100,7 @@ export default function ParkSeasonality({
               })}
             </div>
             <div
-              className="mt-1 grid font-mono text-[0.65rem] text-ink-muted"
+              className="mt-1 grid text-xs text-ink-muted"
               style={{ gridTemplateColumns: `repeat(${dossier.months.length}, minmax(0, 1fr))` }}
             >
               {dossier.months.map((m) => (
@@ -115,26 +115,16 @@ export default function ParkSeasonality({
         )}
       </div>
 
-      <div className="flex flex-col gap-4 border-t border-rule pt-4 md:border-l md:border-t-0 md:pl-6 md:pt-0">
-        <dl className="grid grid-cols-3 gap-3 font-mono tabular">
-          <div>
-            <dt className="text-[0.68rem] uppercase text-ink-muted">Archived</dt>
-            <dd className="mt-0.5 text-base font-semibold text-ink">{fmt(totalAlerts)}</dd>
-          </div>
-          <div>
-            <dt className="text-[0.68rem] uppercase text-ink-muted">Closures</dt>
-            <dd className="mt-0.5 text-base font-semibold text-ink">{fmt(dossier.categoryTotals.closure)}</dd>
-          </div>
-          <div>
-            <dt className="text-[0.68rem] uppercase text-ink-muted">Closure / Danger</dt>
-            <dd className="mt-0.5 text-base font-semibold text-ink">{dossier.severeShare}%</dd>
-          </div>
-        </dl>
+      <div className="flex flex-col gap-4 md:pl-6">
+        <p className="text-sm">
+          {fmt(totalAlerts)} {totalAlerts === 1 ? 'alert' : 'alerts'} recorded, {fmt(dossier.categoryTotals.closure)} of
+          them closures. Closures and danger warnings together make up {dossier.severeShare}%.
+        </p>
 
         {dossier.topHazards.length > 0 && (
-          <div className="border-t border-rule pt-3">
-            <p className="mb-1.5 font-mono text-[0.68rem] uppercase tracking-wide text-ink-muted">
-              Topics
+          <div>
+            <p className="mb-1.5 text-xs text-ink-muted">
+              Topics mentioned
             </p>
             <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1 text-xs">
               {dossier.topHazards.map((h) => (
@@ -144,7 +134,7 @@ export default function ParkSeasonality({
                   className="inline-flex items-baseline gap-1 text-ink no-underline hover:underline"
                 >
                   <span className="font-medium">{h.label}</span>
-                  <span className="font-mono text-[0.7rem] text-ink-muted tabular">{h.count}</span>
+                  <span className="text-xs text-ink-muted tabular">{h.count}</span>
                 </Link>
               ))}
             </div>

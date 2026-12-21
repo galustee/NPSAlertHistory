@@ -32,7 +32,7 @@ export interface HistoricalMapParkItem {
 
 const W = 975
 const H = 610
-const MAX_R = 13.5
+const MAX_R = 16
 const MID = { x: 785, y: 195, w: 105, h: 110 }
 const fmt = (n: number) => n.toLocaleString('en-US')
 
@@ -46,8 +46,8 @@ const NAMES: Record<CategoryKey, string> = {
 
 const WINDOW_LABELS: Record<MapWindowKey, string> = {
   now: 'Now',
-  d30: '30d',
-  m6: '6m',
+  d30: '30 days',
+  m6: '6 months',
   yr1: 'Archive',
 }
 
@@ -216,7 +216,7 @@ export default function HistoricalParkMap({
     const circles = allParkCoords
       .map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.2"/>`)
       .join('')
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}"><g fill="#5c584f" fill-opacity="0.30">${circles}</g></svg>`
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}"><g fill="#6b716c" fill-opacity="0.30">${circles}</g></svg>`
     return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
   }, [allParkCoords])
 
@@ -267,7 +267,7 @@ export default function HistoricalParkMap({
     () => (monthIdx !== null ? globalMonthMax : Math.max(1, ...plotted.map((p) => p.displayCount))),
     [monthIdx, globalMonthMax, plotted]
   )
-  const radius = (v: number) => (v <= 0 ? 0 : Math.max(2.3, Math.sqrt(v / max) * MAX_R))
+  const radius = (v: number) => (v <= 0 ? 0 : Math.max(4.5, Math.sqrt(v / max) * MAX_R))
 
   // Draw largest circles underneath and smaller / Danger dots on top so nothing hides.
   const ordered = useMemo(
@@ -288,7 +288,7 @@ export default function HistoricalParkMap({
       .sort((a, b) => b.displayCount - a.displayCount || a.name.localeCompare(b.name))
     const boxes: { x0: number; x1: number; y0: number; y1: number }[] = []
     const out: { code: string; text: string; x: number; y: number; anchor: 'start' | 'end' }[] = []
-    const fontSize = isZoomed ? 3.5 : 14
+    const fontSize = isZoomed ? 3.5 : 20
     const charW = fontSize * 0.58
     for (const p of labelSrc) {
       if (out.length >= 5) break
@@ -338,13 +338,13 @@ export default function HistoricalParkMap({
   const alertWord = totalAlertsVisible === 1 ? 'alert' : 'alerts'
   const catPhrase =
     category === 'all'
-      ? ''
+      ? `${alertWord} `
       : category === 'severe'
-        ? 'closure/danger '
-        : `${NAMES[category].toLowerCase()} `
+        ? 'closure and danger alerts '
+        : `${NAMES[category].toLowerCase()} alerts `
   const sliceSummary = activeMonthStr
-    ? `${fmt(totalAlertsVisible)} ${catPhrase || `${alertWord} `}in ${monthShort(activeMonthStr)} · ${visible.length} ${parkWord}`
-    : `${fmt(totalAlertsVisible)} ${catPhrase}${windowProse(windowKey)} · ${visible.length} ${parkWord}`
+    ? `${fmt(totalAlertsVisible)} ${catPhrase}in ${monthShort(activeMonthStr)}, ${visible.length} ${parkWord}`
+    : `${fmt(totalAlertsVisible)} ${catPhrase}${windowProse(windowKey)}, ${visible.length} ${parkWord}`
 
   const matchesCategory = (c: CategoryKey) =>
     category === 'all' || (category === 'severe' ? c === 'closure' || c === 'danger' : c === category)
@@ -394,7 +394,7 @@ export default function HistoricalParkMap({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <span className="font-mono text-xs text-ink-muted tabular">{sliceSummary}</span>
+          <span className="text-xs text-ink-muted tabular">{sliceSummary}</span>
           {(isZoomed || midAtlanticCount >= 2) && (
             <button
               type="button"
@@ -404,11 +404,11 @@ export default function HistoricalParkMap({
               }}
               className={
                 isZoomed
-                  ? 'cursor-pointer border border-band bg-band px-2 py-0.5 font-mono text-[0.7rem] font-medium text-band-ink'
-                  : 'cursor-pointer border border-dashed border-band-accent bg-transparent px-2 py-0.5 font-mono text-[0.7rem] text-ink hover:bg-paper-raised/60'
+                  ? 'cursor-pointer border border-band bg-band px-2 py-0.5 text-xs font-medium text-band-ink'
+                  : 'cursor-pointer border border-rule bg-transparent px-2 py-0.5 text-xs text-ink hover:bg-paper-raised/60'
               }
             >
-              {isZoomed ? '← Full US' : `Mid-Atlantic (${midAtlanticCount})`}
+              {isZoomed ? 'Full US' : `Mid-Atlantic (${midAtlanticCount})`}
             </button>
           )}
         </div>
@@ -429,7 +429,7 @@ export default function HistoricalParkMap({
           <image href="/maps/us-albers.svg" x={0} y={0} width={W} height={H} />
           {!isZoomed && refDotsUri && <image href={refDotsUri} x={0} y={0} width={W} height={H} />}
           {isZoomed && zoomedRefDots.length > 0 && (
-            <g fill="#5c584f" fillOpacity={0.32} pointerEvents="none">
+            <g fill="#6b716c" fillOpacity={0.32} pointerEvents="none">
               {zoomedRefDots.map((p) => (
                 <circle key={`ref-${p.code}`} cx={p.x} cy={p.y} r={2.2 * markerScale} />
               ))}
@@ -509,13 +509,14 @@ export default function HistoricalParkMap({
               x={l.x}
               y={l.y}
               textAnchor={l.anchor}
-              fontSize={isZoomed ? 3.5 : 14}
+              fontSize={isZoomed ? 3.5 : 20}
+              className="max-sm:hidden"
               fontWeight={600}
               fill="var(--ink)"
               style={{
                 paintOrder: 'stroke',
-                stroke: 'var(--paper-raised)',
-                strokeWidth: isZoomed ? 0.9 : 3.5,
+                stroke: 'var(--paper)',
+                strokeWidth: isZoomed ? 0.9 : 5,
                 strokeLinejoin: 'round',
               }}
               pointerEvents="none"
@@ -536,24 +537,24 @@ export default function HistoricalParkMap({
             }}
           >
             <span className="font-semibold">{hovered.name}</span>
-            {hovered.states && <span className="ml-1.5 font-mono text-[0.7rem] text-ink-muted">{hovered.states}</span>}{' '}
-            <span className="font-mono text-ink-muted tabular">
-              · {hovered.displayCount} {activeMonthStr ? `in ${monthShort(activeMonthStr)}` : ''}
+            {hovered.states && <span className="ml-1.5 text-xs text-ink-muted">{hovered.states}</span>}{' '}
+            <span className="text-ink-muted tabular">
+              {hovered.displayCount} {hovered.displayCount === 1 ? 'alert' : 'alerts'} {activeMonthStr ? `in ${monthShort(activeMonthStr)}` : ''}
             </span>
           </div>
         )}
       </div>
 
       {/* Compact size + reference legend (above the fold on 1280×850) */}
-      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 font-mono text-[0.68rem] text-ink-muted">
-        <span className="inline-flex items-center gap-1.5">
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-ink-muted">
+        <span className="inline-flex flex-wrap items-center gap-x-1.5">
           {allParkCoords.length > 0 && (
             <>
               <span className="inline-block h-1.5 w-1.5 rounded-full bg-ink-muted/45" aria-hidden="true" />
-              <span>{refUnitsLabel ?? `${fmt(allParkCoords.length)} NPS units`}</span>
+              <span className="mr-2.5">{refUnitsLabel ?? `${fmt(allParkCoords.length)} NPS units`}</span>
             </>
           )}
-          {(category === 'all' || category === 'severe') && <span className="opacity-80">· color = most severe</span>}
+          {(category === 'all' || category === 'severe') && <span>Color shows the most severe alert.</span>}
         </span>
         <span className="flex items-center gap-2" aria-hidden="true">
           {sizes.map((v) => {
@@ -574,8 +575,8 @@ export default function HistoricalParkMap({
       {/* Frameless 12-Month Scrubber */}
       {months.length > 1 && (
         <div className="mt-3 border-t border-rule pt-2.5">
-          <div className="mb-1.5 flex items-baseline justify-between font-mono text-[0.68rem] text-ink-muted">
-            <span className="uppercase tracking-wide">Posted by month</span>
+          <div className="mb-1.5 flex items-baseline justify-between text-xs text-ink-muted">
+            <span className="">Posted by month</span>
             <span className="tabular">
               {activeMonthStr
                 ? `${monthShort(activeMonthStr)}: ${fmt(monthlyTotals[monthIdx!] ?? 0)}`
@@ -587,7 +588,7 @@ export default function HistoricalParkMap({
               type="button"
               onClick={handleTogglePlay}
               aria-label={isPlaying ? 'Pause monthly playback' : 'Play alerts month by month'}
-              className={`inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 border px-2.5 font-mono text-[0.7rem] font-medium transition-colors ${
+              className={`inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 border px-2.5 text-xs font-medium transition-colors ${
                 isPlaying
                   ? 'border-band bg-band text-band-ink'
                   : 'border-rule bg-paper text-ink hover:border-rule-strong hover:bg-paper-raised'
@@ -634,7 +635,7 @@ export default function HistoricalParkMap({
                 })}
               </div>
               <div
-                className="mt-1 grid font-mono text-[0.62rem] text-ink-muted"
+                className="mt-1 grid text-xs text-ink-muted"
                 style={{ gridTemplateColumns: `repeat(${months.length}, minmax(0, 1fr))` }}
               >
                 {months.map((m, i) => (
@@ -665,23 +666,23 @@ export default function HistoricalParkMap({
                   {selected.name}
                 </Link>
                 {selected.states && (
-                  <span className="font-mono text-xs text-ink-muted">{selected.states.replaceAll(',', ', ')}</span>
+                  <span className="text-xs text-ink-muted">{selected.states.replaceAll(',', ', ')}</span>
                 )}
               </p>
-              <p className="mt-0.5 font-mono text-xs text-ink-muted tabular">
+              <p className="mt-0.5 text-xs text-ink-muted tabular">
                 {selected.displayCount} {selected.displayCount === 1 ? 'alert' : 'alerts'}{' '}
                 {activeMonthStr ? `in ${monthShort(activeMonthStr)}` : windowProse(windowKey)}
               </p>
             </div>
             <div className="flex items-center gap-3 text-xs">
               <Link href={selectedChangesHref} className="font-medium no-underline hover:underline">
-                {activeMonthStr ? `${monthShort(activeMonthStr)} log →` : 'Open park →'}
+                {activeMonthStr ? `${monthShort(activeMonthStr)} log` : 'Open park'}
               </Link>
               <button
                 type="button"
                 onClick={() => setSelectedCode(null)}
                 aria-label="Close park preview"
-                className="cursor-pointer font-mono text-sm text-ink-muted hover:text-ink"
+                className="cursor-pointer text-sm text-ink-muted hover:text-ink"
               >
                 ×
               </button>
@@ -701,7 +702,7 @@ export default function HistoricalParkMap({
                   <Link href={alertPath(selected.code, a.id, a.title)} className="min-w-0 flex-1 truncate font-medium no-underline hover:underline">
                     {a.title}
                   </Link>
-                  {a.day && <span className="shrink-0 font-mono text-[0.7rem] text-ink-muted tabular">{a.day.slice(5)}</span>}
+                  {a.day && <span className="shrink-0 text-xs text-ink-muted tabular">{a.day.slice(5)}</span>}
                 </li>
               ))}
             </ul>
@@ -714,7 +715,7 @@ export default function HistoricalParkMap({
         <div className="mt-3 space-y-1 border-t border-rule pt-2.5 text-xs text-ink-muted">
           {territories.length > 0 && (
             <p className="leading-relaxed">
-              <span className="font-mono text-[0.68rem] uppercase tracking-wide">Territories: </span>
+              <span className="text-xs">Territories: </span>
               {territories.map((p, i) => (
                 <span key={p.code}>
                   {i > 0 ? ', ' : ''}
@@ -727,21 +728,21 @@ export default function HistoricalParkMap({
                   >
                     {shortParkLabel(p.name)}
                   </button>{' '}
-                  <span className="font-mono text-[0.68rem] tabular">({p.displayCount})</span>
+                  <span className="text-xs tabular">({p.displayCount})</span>
                 </span>
               ))}
             </p>
           )}
           {systemWide.length > 0 && (
             <p className="leading-relaxed">
-              <span className="font-mono text-[0.68rem] uppercase tracking-wide">System-wide: </span>
+              <span className="text-xs">System-wide: </span>
               {systemWide.map((p, i) => (
                 <span key={p.code}>
                   {i > 0 ? ', ' : ''}
                   <Link href={parkPath(p.code)} className="text-ink-muted no-underline hover:text-ink hover:underline">
                     {p.name}
                   </Link>{' '}
-                  <span className="font-mono text-[0.68rem] tabular">({p.displayCount})</span>
+                  <span className="text-xs tabular">({p.displayCount})</span>
                 </span>
               ))}
             </p>

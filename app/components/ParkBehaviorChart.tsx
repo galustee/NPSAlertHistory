@@ -82,7 +82,8 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
   const xPos = (alerts: number) => {
     const lx = Math.log10(Math.max(1, alerts))
     const frac = (lx - minX) / Math.max(0.1, maxX - minX)
-    return PAD.left + Math.min(1, Math.max(0, frac)) * innerW
+    // Rounded so the server and the browser agree: Math.log10 can differ in the last digit.
+    return Math.round((PAD.left + Math.min(1, Math.max(0, frac)) * innerW) * 100) / 100
   }
 
   const yPos = (val: number) => PAD.top + (1 - Math.min(1, Math.max(0, val))) * (innerH - 4)
@@ -159,7 +160,7 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
       const cx = pt ? pt.cx : xPos(p.alerts)
       const cy = pt ? pt.cy : yPos(p.severeShare)
       const text = shortParkName(p.name)
-      const w = text.length * 5.6 + 10
+      const w = text.length * 6.4 + 10
       const alignRight = cx > W - PAD.right - w - 10
       const tx = alignRight ? cx - 7 : cx + 7
       const ty = cy > H - PAD.bottom - 18 ? cy - 5 : cy + 3.5
@@ -195,16 +196,15 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="min-h-5 font-mono text-xs tabular" aria-live="polite">
+        <div className="min-h-5 text-xs tabular" aria-live="polite">
           {hovered ? (
             <span className="flex flex-wrap items-center gap-x-2 text-ink">
               <strong className="font-sans font-semibold">{hovered.name}</strong>
-              <span aria-hidden="true" className="text-ink-muted">·</span>
               <span>{formatMetric(hovered)}</span>
             </span>
           ) : (
             <span className="text-ink-muted">
-              {`${fmt(points.length)} parks · avg ${Math.round(funnel.meanShare * 100)}% closure/danger · ${aboveCount} higher than typical`}
+              {`${fmt(aboveCount)} of ${fmt(points.length)} parks are above the typical range`}
             </span>
           )}
         </div>
@@ -230,7 +230,7 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
                   scope === 'np' ? 'bg-band text-band-ink' : 'text-ink-muted hover:text-ink'
                 }`}
               >
-                NPs ({npCount})
+                National parks ({npCount})
               </button>
             </div>
           )}
@@ -259,22 +259,21 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
       </div>
 
       {pinnedPoint && (
-        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-y border-rule py-1.5 font-mono text-xs tabular">
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-y border-rule py-1.5 text-xs tabular">
           <span className="flex flex-wrap items-center gap-x-2 text-ink">
             <span className="inline-block h-2.5 w-2.5 rounded-full border-2 border-band-accent" aria-hidden="true" />
             <strong className="font-sans font-semibold">{pinnedPoint.name}</strong>
-            <span className="text-ink-muted">·</span>
             <span>{formatMetric(pinnedPoint)}</span>
             <span className="text-ink-muted">(avg {Math.round(funnel.meanShare * 100)}%)</span>
           </span>
           <span className="flex items-center gap-3">
             <Link href={parkPath(pinnedPoint.code)} className="font-sans text-xs no-underline hover:underline">
-              Open park →
+              Open park
             </Link>
             <button
               type="button"
               onClick={() => setPinnedCode(null)}
-              className="cursor-pointer text-[0.72rem] text-ink-muted underline decoration-rule underline-offset-2 hover:text-ink"
+              className="cursor-pointer text-xs text-ink-muted underline decoration-rule underline-offset-2 hover:text-ink"
             >
               Clear
             </button>
@@ -290,8 +289,8 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
         onMouseLeave={() => setHovered(null)}
       >
         {/* Horizontal Y-axis title at top-left (no rotated text) */}
-        <text x={PAD.left} y={PAD.top - 12} fontSize={10} fontWeight={600} fill="var(--ink-muted)">
-          Share that are Closures or Danger
+        <text x={PAD.left} y={PAD.top - 12} fontSize={11.5} fontWeight={600} fill="var(--ink-muted)">
+          Share that are closures or danger
         </text>
 
         {Y_TICKS.map((t) => {
@@ -299,7 +298,7 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
           return (
             <g key={t}>
               <line x1={PAD.left} x2={W - PAD.right} y1={y} y2={y} stroke="var(--rule)" strokeWidth={0.75} strokeOpacity={0.5} />
-              <text x={PAD.left - 8} y={y + 3.5} textAnchor="end" fontSize={10} fill="var(--ink-muted)">
+              <text x={PAD.left - 8} y={y + 3.5} textAnchor="end" fontSize={11.5} fill="var(--ink-muted)">
                 {`${Math.round(t * 100)}%`}
               </text>
             </g>
@@ -311,7 +310,7 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
           return (
             <g key={t}>
               <line x1={x} x2={x} y1={PAD.top} y2={H - PAD.bottom} stroke="var(--rule)" strokeWidth={0.75} strokeOpacity={0.35} />
-              <text x={x} y={H - PAD.bottom + 15} textAnchor="middle" fontSize={10} fill="var(--ink-muted)">
+              <text x={x} y={H - PAD.bottom + 15} textAnchor="middle" fontSize={11.5} fill="var(--ink-muted)">
                 {t}
               </text>
             </g>
@@ -336,7 +335,7 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
               x={W - PAD.right - 4}
               y={yPos(funnel.meanShare) - 5}
               textAnchor="end"
-              fontSize={9.5}
+              fontSize={11}
               fill="var(--ink-muted)"
             >
               avg {Math.round(funnel.meanShare * 100)}%
@@ -345,8 +344,8 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
         )}
 
         <line x1={PAD.left} x2={W - PAD.right} y1={H - PAD.bottom} y2={H - PAD.bottom} stroke="var(--rule-strong)" strokeWidth={1} />
-        <text x={PAD.left + innerW / 2} y={H - 8} textAnchor="middle" fontSize={10} fill="var(--ink-muted)">
-          Total alerts recorded (log scale)
+        <text x={PAD.left + innerW / 2} y={H - 8} textAnchor="middle" fontSize={11.5} fill="var(--ink-muted)">
+          Alerts recorded (log scale)
         </text>
 
         {drawOrder.map((p) => {
@@ -365,7 +364,7 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
               : status === 'below'
                 ? 'var(--viz-down)'
                 : isNP
-                  ? 'var(--band-accent)'
+                  ? 'var(--ink)'
                   : 'var(--viz-neutral)'
           return (
             <g key={p.code}>
@@ -392,9 +391,7 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
                 onMouseEnter={() => setHovered(p)}
                 onClick={() => router.push(parkPath(p.code))}
               >
-                <title>
-                  {p.name}: {formatMetric(p)}
-                </title>
+                <title>{`${p.name}: ${formatMetric(p)}`}</title>
               </circle>
             </g>
           )
@@ -406,7 +403,7 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
             x={tx}
             y={ty}
             textAnchor={anchor}
-            fontSize={9.5}
+            fontSize={11}
             fontWeight={600}
             fill="var(--ink)"
             style={{ paintOrder: 'stroke', stroke: 'var(--paper)', strokeWidth: 3 }}
@@ -418,7 +415,7 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
       </svg>
 
       {/* Legend */}
-      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[0.7rem] text-ink-muted">
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: 'var(--viz-up)' }} />
@@ -429,7 +426,7 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
             Lower than typical
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2.5 w-2.5 rounded-full bg-band-accent" />
+            <span className="inline-block h-2.5 w-2.5 rounded-full bg-ink" />
             National Park
           </span>
           <span className="inline-flex items-center gap-1.5">
@@ -446,8 +443,8 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
 
       {standoutList.length > 0 && (
         <div className="mt-4 border-t border-rule pt-3">
-          <p className="mb-2 font-mono text-[0.7rem] text-ink-muted">
-            Higher Closure &amp; Danger share than typical
+          <p className="mb-2 text-xs text-ink-muted">
+            Parks most above the typical range
           </p>
           <ul className="grid gap-x-6 text-xs sm:grid-cols-2">
             {standoutList.map((p) => (
@@ -455,8 +452,8 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
                 <Link href={parkPath(p.code)} className="truncate font-medium no-underline hover:underline">
                   {p.name}
                 </Link>
-                <span className="shrink-0 font-mono text-[0.7rem] text-ink-muted tabular">
-                  {`${p.severeAlerts}/${p.alerts} (${Math.round(p.severeShare * 100)}%)`}
+                <span className="shrink-0 text-xs text-ink-muted tabular">
+                  {`${p.severeAlerts} of ${p.alerts} (${Math.round(p.severeShare * 100)}%)`}
                 </span>
               </li>
             ))}
@@ -465,7 +462,7 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
       )}
 
       <details className="mt-3 border-t border-rule pt-2 text-xs text-ink-muted">
-        <summary className="font-mono text-[0.72rem] hover:text-ink">Method</summary>
+        <summary className="text-xs hover:text-ink">Method</summary>
         <p className="mt-1.5 max-w-2xl leading-relaxed">
           Shaded band is the 95% binomial interval around the overall Closure and Danger share at each alert count.
           Small parks with 2 of 3 severe alerts sit inside it; large parks outside it differ beyond sampling noise.

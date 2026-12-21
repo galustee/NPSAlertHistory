@@ -1,11 +1,8 @@
 import { getSiteIndex } from '@/lib/queries'
-import { staleness } from '@/lib/insights'
 import { computeParkBehavior, computeSystemPulse } from '@/lib/analytics'
 import { categoryKey } from '@/lib/categories'
 import {
   computeActiveAgePoints,
-  computeExactSurvivalCurves,
-  computeLatSeasonalityFromHazardGeo,
   computePostedSeries,
   EXPLORER_CATS,
   type PostedAlertTuple,
@@ -43,7 +40,7 @@ export interface MappedHazardAtlas {
 
 export async function getTrendsData(now: string) {
   const [index, geo] = await Promise.all([getSiteIndex(), getParkGeo()])
-  const { alerts, parks, hazardGeo, transitions } = index
+  const { alerts, parks, hazardGeo } = index
 
   const hazardAtlas: MappedHazardAtlas = {
     months: hazardGeo.months,
@@ -70,12 +67,10 @@ export async function getTrendsData(now: string) {
     })),
   }
 
-  const latByCode = new Map<string, number>()
   const allParkCoords: { code: string; x: number; y: number }[] = []
   const seenCoords = new Set<string>()
   for (const [code, loc] of geo) {
     if (NON_GEOGRAPHIC_PARK_CODES.has(code)) continue
-    if (Number.isFinite(loc.lat)) latByCode.set(code, loc.lat)
     if (!seenCoords.has(code)) {
       const xy = projectPark(loc)
       if (xy) {
@@ -84,9 +79,6 @@ export async function getTrendsData(now: string) {
       }
     }
   }
-  const allGeoParkCodes = parks
-    .filter((p) => !NON_GEOGRAPHIC_PARK_CODES.has(p.code))
-    .map((p) => p.code)
 
   const endDay = dayKey(now)
 
@@ -122,19 +114,11 @@ export async function getTrendsData(now: string) {
   return {
     hazardAtlas,
     allParkCoords,
-    latSeasonality: computeLatSeasonalityFromHazardGeo(hazardGeo, allGeoParkCodes, latByCode),
     posted: computePostedSeries(alerts, now),
     postedExplorer,
-    survival: computeExactSurvivalCurves(alerts, now),
     ageSummary: computeActiveAgePoints(alerts, now),
     pulse: computeSystemPulse(alerts, now),
     behavior: computeParkBehavior(alerts, parks, now, NON_GEOGRAPHIC_PARK_CODES),
-    transitions,
-    stale: staleness(alerts, now),
     totalAlerts: alerts.length,
-    totalParks: parks.length,
-    activeParksThisYear: new Set(
-      alerts.filter((a) => !NON_GEOGRAPHIC_PARK_CODES.has(a.parkCode)).map((a) => a.parkCode)
-    ).size,
   }
 }
