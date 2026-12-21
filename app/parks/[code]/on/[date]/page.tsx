@@ -122,7 +122,7 @@ export default async function DatePage(props: Props) {
             {possible.length > 0 && (
               <Results
                 heading={`Possibly still posted (${possible.length})`}
-                note="Removal time unrecorded."
+                note="Posted before these dates and since taken down. Landlog began recording removals on Dec 14, 2026, so it can't say whether these were still up."
                 items={possible}
                 code={code}
               />

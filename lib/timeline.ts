@@ -51,6 +51,16 @@ export function alertSpan(a: AlertRecord, now: string): Span {
   return { start: a.firstSeenAt, end: a.current.seenAt, ongoing: false, endKnown: false, startCensored }
 }
 
+/**
+ * How long an alert was posted, for labels. With no observed removal the span
+ * only runs to the last recorded change, so it is a minimum: "12d+", or "?"
+ * when a single sighting is all there is.
+ */
+export function durationLabel(days: number, endKnown: boolean): string {
+  if (endKnown) return `${days}d`
+  return days > 0 ? `${days}d+` : '?'
+}
+
 /** The wording that stood at the end of `day` (US Eastern), or null if the alert was not seen yet. */
 export function wordingOn(a: AlertRecord, day: string): AlertVersion | null {
   // versions are newest first

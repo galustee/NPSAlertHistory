@@ -3,6 +3,19 @@
 
 import type { AlertRow } from '@/lib/alert-rows'
 
+/**
+ * Removal times are only observed from the era 2 cutover on. The backfill had
+ * to close every earlier alert, so it stamped them all with the last legacy
+ * poll (Dec 13-14, 2026). Those stamps say "gone by the cutover", not "taken
+ * down then", so anything before this instant is an unknown removal time.
+ */
+export const REMOVALS_TRACKED_SINCE = '2026-12-14T02:25:00.000Z'
+
+/** The observed removal time, or null when Landlog never saw the removal. */
+export function observedRemoval(removedAt: string | null | undefined): string | null {
+  return removedAt && Date.parse(removedAt) >= Date.parse(REMOVALS_TRACKED_SINCE) ? removedAt : null
+}
+
 export interface AlertVersion {
   id: string
   title: string
@@ -24,6 +37,7 @@ export interface AlertRecord {
   versions: AlertVersion[]
   firstSeenAt: string
   isActive: boolean
+  /** Observed removal time; null while posted, and for alerts removed before removals were tracked. */
   removedAt: string | null
 }
 
@@ -80,7 +94,7 @@ export function groupAlerts(rows: AlertRow[]): AlertRecord[] {
       versions,
       firstSeenAt: list[0].fetched_at,
       isActive: newest.is_active === true,
-      removedAt: newest.removed_at ?? null,
+      removedAt: observedRemoval(newest.removed_at),
     })
   }
   return records

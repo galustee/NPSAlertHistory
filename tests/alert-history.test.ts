@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { classifyChanges, groupAlerts } from '../lib/alert-history'
+import { classifyChanges, groupAlerts, observedRemoval } from '../lib/alert-history'
 import type { AlertRow } from '../lib/alert-rows'
 
 function row(id: string, alert: string, fetched: string, description: string, active = true): AlertRow {
@@ -43,4 +43,13 @@ test('classifyChanges labels posts and edits and skips identical rows', () => {
   const recent = [...rows].reverse()
   const kinds = classifyChanges(recent, rows).map((c) => `${c.row.id}:${c.kind}`)
   assert.deepEqual(kinds, ['4:posted', '3:edited', '1:posted'])
+})
+
+test('backfilled removal stamps are not observed removals', () => {
+  // The era 2 backfill closed every past alert at the last legacy poll.
+  assert.equal(observedRemoval('2026-12-13T23:45:00+00:00'), null)
+  assert.equal(observedRemoval('2026-12-18T12:00:00+00:00'), '2026-12-18T12:00:00+00:00')
+  assert.equal(observedRemoval(null), null)
+  const closed = { ...row('6', 'c', '2026-02-19T12:00:00Z', 'Closed until Saturday', false), removed_at: '2026-12-13T23:45:00+00:00' }
+  assert.equal(groupAlerts([closed])[0].removedAt, null)
 })
