@@ -129,7 +129,8 @@ export default function HomeDashboard({
                     <Link href={parkPath(a.parks[0].code)} className="text-ink-muted no-underline hover:text-ink hover:underline">
                       {a.parks[0].name}
                     </Link>
-                    {a.parks.length > 1 && ` and ${a.parks.length - 1} more`}, {shortDay(a.day)}
+                    {a.parks.length > 1 && ` and ${a.parks.length - 1} more`}, {a.updated ? 'updated ' : ''}
+                    {shortDay(a.day)}
                   </p>
                 </li>
               ))}

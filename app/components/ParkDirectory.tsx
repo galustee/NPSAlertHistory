@@ -136,12 +136,12 @@ export default function ParkDirectory({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Park name, code, or state"
-              className="field-control mt-1 font-sans"
+              className="field-control mt-1"
             />
           </label>
           <label className="block text-xs font-medium text-ink-muted">
             Type
-            <select value={group} onChange={(e) => setGroup(e.target.value)} className="field-control field-select mt-1 font-sans">
+            <select value={group} onChange={(e) => setGroup(e.target.value)} className="field-control field-select mt-1">
               <option value="all">All types ({parks.length})</option>
               {groups.map(([g, count]) => (
                 <option key={g} value={g}>
@@ -153,7 +153,7 @@ export default function ParkDirectory({
           {hasStates && (
             <label className="block text-xs font-medium text-ink-muted">
               State
-              <select value={stateFilter} onChange={(e) => setStateFilter(e.target.value)} className="field-control field-select mt-1 font-sans">
+              <select value={stateFilter} onChange={(e) => setStateFilter(e.target.value)} className="field-control field-select mt-1">
                 <option value="all">All states</option>
                 {states.map(([st, count]) => (
                   <option key={st} value={st}>
@@ -196,7 +196,7 @@ export default function ParkDirectory({
               ))}
             </span>
             <p className="tabular" aria-live="polite">
-              {visible.length.toLocaleString('en-US')} of {parks.length.toLocaleString('en-US')} units
+              {visible.length.toLocaleString('en-US')} of {parks.length.toLocaleString('en-US')} sites
             </p>
           </div>
         </div>
@@ -222,7 +222,7 @@ export default function ParkDirectory({
                 className="py-2.5 pr-4"
               />
               <SortHeader
-                label="Archived"
+                label="Recorded"
                 column="recorded"
                 active={sortKey}
                 dir={sortDir}
@@ -231,7 +231,7 @@ export default function ParkDirectory({
                 className="py-2.5 pr-4"
               />
               <SortHeader
-                label="Closure / Danger"
+                label="Closures and danger"
                 column="severe"
                 active={sortKey}
                 dir={sortDir}
@@ -296,7 +296,7 @@ export default function ParkDirectory({
                       '—'
                     )}
                   </td>
-                  <td className="hidden py-2.5 text-right text-xs text-ink-muted tabular sm:table-cell">
+                  <td className="hidden py-2.5 whitespace-nowrap text-right text-xs text-ink-muted tabular sm:table-cell">
                     {p.lastChangeAt ? formatInstantDay(p.lastChangeAt) : '—'}
                   </td>
                 </tr>

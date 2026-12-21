@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { currentSevereAlerts, isHolidayTitle } from '../lib/home-list'
 import type { AlertSummary } from '../lib/queries'
 
-function a(id: string, park: string, day: string, title: string, opts: { category?: string; active?: boolean } = {}): AlertSummary {
+function a(id: string, park: string, day: string, title: string, opts: { category?: string; active?: boolean; changed?: string } = {}): AlertSummary {
   return {
     parkCode: park,
     parkName: park.toUpperCase(),
@@ -12,8 +12,8 @@ function a(id: string, park: string, day: string, title: string, opts: { categor
     category: opts.category ?? 'Park Closure',
     isActive: opts.active ?? true,
     firstSeenAt: `${day}T15:00:00Z`,
-    latestSeenAt: `${day}T15:00:00Z`,
-    versionCount: 1,
+    latestSeenAt: `${opts.changed ?? day}T15:00:00Z`,
+    versionCount: opts.changed ? 2 : 1,
     firstNpsDate: day,
     editSeenAt: [],
   }
@@ -30,6 +30,17 @@ test('lists only closures and danger alerts that are still posted, newest first'
     new Set(['yose'])
   )
   assert.deepEqual(list.map((x) => x.title), ['Rockfall', 'Tioga Road closed'])
+})
+
+test('an alert reworded for a new closure moves up and is marked as updated', () => {
+  const list = currentSevereAlerts(
+    [a('1', 'sagu', '2026-12-17', 'Loop drive'), a('2', 'olym', '2026-12-06', 'Ridge road', { changed: '2026-12-20' })],
+    new Set()
+  )
+  assert.deepEqual(list.map((x) => [x.title, x.day, x.updated]), [
+    ['Ridge road', '2026-12-20', true],
+    ['Loop drive', '2026-12-17', false],
+  ])
 })
 
 test('merges the same wording posted by several parks on one day, but not across the national park line', () => {

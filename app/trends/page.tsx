@@ -10,6 +10,7 @@ import type { ShockwaveEvent } from '@/lib/analytics'
 import { computeWilsonFunnel } from '@/lib/data-science'
 import { activeAgeFinding, busiestDayFinding, longDate, parkShareFinding, seasonFinding } from '@/lib/findings'
 import { getTrendsData } from '@/lib/insights-data'
+import { dayKey } from '@/lib/time'
 import { RECORD_START_DAY } from '@/lib/timeline'
 
 // Rendered per request; data comes from the five-minute cache in lib/queries.ts.
@@ -32,21 +33,12 @@ function nowIso() {
 
 const fmt = (n: number) => n.toLocaleString('en-US')
 
-function monthShort(m: string) {
-  return new Date(m + '-15T12:00:00Z').toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })
-}
-
 export default async function TrendsPage() {
   const now = nowIso()
   const { hazardAtlas, allParkCoords, posted, postedExplorer, ageSummary, pulse, behavior, totalAlerts } =
     await getTrendsData(now)
 
   const since = longDate(RECORD_START_DAY)
-  const thisMonth = now.slice(0, 7)
-  const partialMonthNote =
-    thisMonth === hazardAtlas.months[hazardAtlas.months.length - 1]
-      ? `${monthShort(thisMonth)} runs through day ${Number(now.slice(8, 10))}`
-      : undefined
   const funnel = computeWilsonFunnel(behavior.points)
 
   return (
@@ -86,7 +78,7 @@ export default async function TrendsPage() {
             finding={seasonFinding(hazardAtlas.months, hazardAtlas.rows) ?? 'Weather alerts by season'}
             detail="Parks with alerts that mention each topic. A bigger dot is more alerts, scaled within each row."
           >
-            <SeasonalMapAtlas atlas={hazardAtlas} allParkCoords={allParkCoords} partialMonthNote={partialMonthNote} />
+            <SeasonalMapAtlas atlas={hazardAtlas} allParkCoords={allParkCoords} through={longDate(dayKey(now))} />
           </Section>
 
           <Section
@@ -147,7 +139,7 @@ function Section({
 }) {
   return (
     <section id={id} aria-labelledby={`${id}-heading`} className="mt-10 scroll-mt-6 first:mt-8 sm:mt-20 sm:first:mt-10">
-      <h2 id={`${id}-heading`} className="max-w-3xl text-xl font-semibold leading-snug sm:text-2xl">
+      <h2 id={`${id}-heading`} className="text-xl font-semibold leading-snug sm:text-2xl">
         {finding}
       </h2>
       <p className="mb-5 mt-1.5 max-w-3xl text-sm text-ink-muted">{detail}</p>

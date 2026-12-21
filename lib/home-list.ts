@@ -3,6 +3,7 @@
 import { categoryKey } from '@/lib/categories'
 import { alertPath } from '@/lib/paths'
 import type { AlertSummary } from '@/lib/queries'
+import { dayKey } from '@/lib/time'
 import { postedDay } from '@/lib/timeline'
 
 export interface CurrentSevereAlert {
@@ -10,10 +11,12 @@ export interface CurrentSevereAlert {
   href: string
   title: string
   category: 'closure' | 'danger'
-  /** Every park that posted the same wording on the same day; the first one leads. */
+  /** Every park that posted the same title on the same day; the first one leads. */
   parks: { code: string; name: string }[]
-  /** Day it was posted, YYYY-MM-DD. */
+  /** Day it was posted or last reworded, YYYY-MM-DD. Parks often reuse one alert for each new closure. */
   day: string
+  /** True when `day` is a later rewording and not the day it was posted. */
+  updated: boolean
   isNationalPark: boolean
   /** Titled as a holiday closure. In December these outnumber everything else. */
   holiday: boolean
@@ -31,7 +34,10 @@ export function currentSevereAlerts(alerts: AlertSummary[], nationalParkCodes: R
     if (!a.isActive) continue
     const category = categoryKey(a.category)
     if (category !== 'closure' && category !== 'danger') continue
-    const day = postedDay(a.firstSeenAt, a.firstNpsDate)
+    const posted = postedDay(a.firstSeenAt, a.firstNpsDate)
+    const changed = dayKey(a.latestSeenAt)
+    const updated = a.versionCount > 1 && changed > posted
+    const day = updated ? changed : posted
     const isNationalPark = nationalParkCodes.has(a.parkCode)
     // National parks group apart from other sites so the scope toggle never hides one behind the other.
     const key = `${day}|${category}|${isNationalPark}|${a.title}`
@@ -47,9 +53,10 @@ export function currentSevereAlerts(alerts: AlertSummary[], nationalParkCodes: R
       category,
       parks: [{ code: a.parkCode, name: a.parkName }],
       day,
+      updated,
       isNationalPark,
       holiday: isHolidayTitle(a.title),
-      seenAt: a.firstSeenAt,
+      seenAt: a.latestSeenAt,
     })
   }
   return [...groups.values()]
@@ -61,6 +68,7 @@ export function currentSevereAlerts(alerts: AlertSummary[], nationalParkCodes: R
       category: group.category,
       parks: group.parks,
       day: group.day,
+      updated: group.updated,
       isNationalPark: group.isNationalPark,
       holiday: group.holiday,
     }))

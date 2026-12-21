@@ -340,7 +340,7 @@ export default function PostedSlicePanel({
                         <button
                           type="button"
                           onClick={() => onSelectPark(pinnedPark === a.parkCode ? null : a.parkCode)}
-                          className="cursor-pointer font-sans text-ink-muted hover:text-ink hover:underline"
+                          className="cursor-pointer text-ink-muted hover:text-ink hover:underline"
                         >
                           {a.parkName}
                         </button>

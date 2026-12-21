@@ -297,7 +297,7 @@ function Result({ hit, q }: { hit: SearchHit; q: string }) {
           />
           {SHORT[style.key] ?? style.label}
         </span>
-        <Link href={parkPath(hit.parkCode)} className="font-sans font-medium text-ink-muted no-underline hover:text-ink hover:underline">
+        <Link href={parkPath(hit.parkCode)} className="font-medium text-ink-muted no-underline hover:text-ink hover:underline">
           {hit.parkName}
         </Link>
         <span>{alert.isActive ? 'Active' : 'Removed'}</span>

@@ -39,7 +39,7 @@ export default async function ParksPage({ searchParams }: { searchParams: Promis
         title="Parks"
         aside={
           <span className="text-xs text-ink-muted tabular">
-            {activeUnits.toLocaleString('en-US')} with alerts posted, of {parks.length.toLocaleString('en-US')} units
+            {activeUnits.toLocaleString('en-US')} of {parks.length.toLocaleString('en-US')} sites have alerts posted
           </span>
         }
       />

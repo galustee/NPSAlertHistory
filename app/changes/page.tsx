@@ -176,7 +176,7 @@ function FilterForm({ filters, types, parks, parkName }: { filters: ChangeFilter
             name="q"
             defaultValue={filters.q ?? ''}
             placeholder="Road, bear, fire…"
-            className="field-control mt-1 font-sans"
+            className="field-control mt-1"
           />
         </label>
         <div className={labelCls}>
@@ -188,13 +188,13 @@ function FilterForm({ filters, types, parks, parkName }: { filters: ChangeFilter
               parks={parks.map((p) => ({ code: p.code, name: p.name }))}
               defaultValue={parkName ?? ''}
               placeholder="Any park"
-              inputClassName="field-control font-sans"
+              inputClassName="field-control"
             />
           </div>
         </div>
         <label className={labelCls}>
           Category
-          <select name="category" defaultValue={filters.category ?? ''} className="field-control field-select mt-1 font-sans">
+          <select name="category" defaultValue={filters.category ?? ''} className="field-control field-select mt-1">
             <option value="">All categories</option>
             {Object.entries(CATEGORY_NAMES).map(([key, name]) => (
               <option key={key} value={key}>
@@ -205,7 +205,7 @@ function FilterForm({ filters, types, parks, parkName }: { filters: ChangeFilter
         </label>
         <label className={labelCls}>
           Park type
-          <select name="type" defaultValue={filters.type ?? ''} className="field-control field-select mt-1 font-sans">
+          <select name="type" defaultValue={filters.type ?? ''} className="field-control field-select mt-1">
             <option value="">All types</option>
             {types.map((t) => (
               <option key={t} value={t}>
@@ -218,11 +218,11 @@ function FilterForm({ filters, types, parks, parkName }: { filters: ChangeFilter
       <div className="mt-3 grid gap-3 sm:grid-cols-3 lg:grid-cols-[1fr_1fr_auto] lg:items-end">
         <label className={labelCls}>
           From
-          <input type="date" name="from" defaultValue={filters.from ?? ''} className="field-control mt-1 font-sans" />
+          <input type="date" name="from" defaultValue={filters.from ?? ''} className="field-control mt-1" />
         </label>
         <label className={labelCls}>
           To
-          <input type="date" name="to" defaultValue={filters.to ?? ''} className="field-control mt-1 font-sans" />
+          <input type="date" name="to" defaultValue={filters.to ?? ''} className="field-control mt-1" />
         </label>
         <div className="flex items-center gap-2">
           <button type="submit" className="btn-primary w-full lg:w-auto">

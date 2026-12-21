@@ -32,6 +32,8 @@ export interface HistoricalMapParkItem {
 
 const W = 975
 const H = 610
+// Room under the map so Dry Tortugas and its label are not cut off.
+const VIEW_H = H + 24
 const MAX_R = 16
 const MID = { x: 785, y: 195, w: 105, h: 110 }
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -279,7 +281,7 @@ export default function HistoricalParkMap({
     [plotted]
   )
 
-  const vb = isZoomed ? MID : { x: 0, y: 0, w: W, h: H }
+  const vb = isZoomed ? MID : { x: 0, y: 0, w: W, h: VIEW_H }
   const markerScale = isZoomed ? 0.24 : 1
 
   const mapLabels = useMemo(() => {
@@ -307,6 +309,13 @@ export default function HistoricalParkMap({
         if (x0 < vb.x + pad || x1 > vb.x + vb.w - pad) continue
         const y0 = c.y - h
         const y1 = c.y + h * 0.2
+        // Never print a name across another park's circle.
+        const overDot = plotted.some((q) => {
+          if (q.code === p.code) return false
+          const qr = radius(q.displayCount) * markerScale
+          return q.x + qr > x0 && q.x - qr < x1 && q.y + qr > y0 && q.y - qr < y1
+        })
+        if (overDot) continue
         if (boxes.some((b) => !(x1 < b.x0 || x0 > b.x1 || y1 < b.y0 || y0 > b.y1))) continue
         boxes.push({ x0, x1, y0, y1 })
         out.push({ code: p.code, text, ...c })
@@ -417,7 +426,7 @@ export default function HistoricalParkMap({
       {/* Frameless Albers USA Map floating directly on paper */}
       <div
         className="relative w-full"
-        style={{ aspectRatio: isZoomed ? `${MID.w} / ${MID.h}` : `${W} / ${H}`, maxHeight: isZoomed ? '420px' : undefined }}
+        style={{ aspectRatio: isZoomed ? `${MID.w} / ${MID.h}` : `${W} / ${VIEW_H}`, maxHeight: isZoomed ? '420px' : undefined }}
       >
         <svg
           viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}

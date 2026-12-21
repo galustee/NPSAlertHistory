@@ -162,7 +162,7 @@ export default function ActiveAgeBeeswarm({
                   isSel
                     ? 'font-semibold text-ink underline decoration-2 underline-offset-4'
                     : isDim
-                      ? 'opacity-45 hover:opacity-100'
+                      ? 'text-ink-muted'
                       : 'text-ink'
                 }`}
               >
@@ -287,7 +287,7 @@ function StackedRow({
           const cnt = counts[b.key]
           if (cnt === 0) return null
           const pct = (cnt / denom) * 100
-          const dim = selectedBucket !== null && selectedBucket !== b.key
+          const isSelected = selectedBucket === b.key
           return (
             <button
               key={b.key}
@@ -295,8 +295,8 @@ function StackedRow({
               onClick={() => onSelectBucket(b.key)}
               title={`${label}, ${b.label}: ${fmt(cnt)} (${Math.round(pct)}%)`}
               style={{ width: `${pct}%`, background: b.bg, color: b.ink }}
-              className={`flex h-full cursor-pointer items-center justify-center overflow-hidden border-r border-paper/70 text-xs font-medium tabular transition-opacity last:border-r-0 ${
-                dim ? 'opacity-55 hover:opacity-85' : 'opacity-100'
+              className={`flex h-full cursor-pointer items-center justify-center overflow-hidden border-r border-paper text-xs tabular last:border-r-0 ${
+                isSelected ? 'font-bold' : 'font-medium'
               }`}
             >
               {pct >= 10 && <span>{Math.round(pct)}%</span>}

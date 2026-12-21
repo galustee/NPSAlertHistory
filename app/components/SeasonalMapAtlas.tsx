@@ -63,11 +63,12 @@ interface HoveredInfo {
 export default function SeasonalMapAtlas({
   atlas,
   allParkCoords = [],
-  partialMonthNote,
+  through,
 }: {
   atlas: MappedHazardAtlas
   allParkCoords?: { code: string; x: number; y: number }[]
-  partialMonthNote?: string
+  /** Last day counted, e.g. "December 21, 2026". */
+  through: string
 }) {
   const filter = useTrendsFilter()
   const pinnedPark = filter?.park ?? null
@@ -238,7 +239,7 @@ export default function SeasonalMapAtlas({
         <div className="min-h-5 text-xs tabular" aria-live="polite">
           {hovered ? (
             <span className="flex flex-wrap items-center gap-x-2 text-ink">
-              <strong className="font-sans font-semibold">{hovered.park.name}</strong>
+              <strong className="font-semibold">{hovered.park.name}</strong>
               {hovered.park.states && <span className="text-ink-muted">{hovered.park.states}</span>}
               <span>
                 {hovered.topic}, {hovered.slice}
@@ -305,7 +306,7 @@ export default function SeasonalMapAtlas({
             <div />
             {SEASONS.map((s) => (
               <div key={s.key} className="flex items-baseline gap-1.5 text-xs text-ink-muted">
-                <span className="font-sans text-xs font-semibold text-ink">{s.label}</span>
+                <span className="text-xs font-semibold text-ink">{s.label}</span>
                 <span>{s.sub}</span>
               </div>
             ))}
@@ -347,7 +348,7 @@ export default function SeasonalMapAtlas({
                     {slices.map(({ season, totalAlerts, totalParks, plotted }) => (
                       <div key={season.key} className="min-w-0">
                         <div className="mb-0.5 flex items-baseline gap-1.5 text-xs text-ink-muted md:hidden">
-                          <span className="font-sans font-semibold text-ink">{season.label}</span>
+                          <span className="font-semibold text-ink">{season.label}</span>
                           <span>{season.sub}</span>
                         </div>
                         {renderMiniMap({
@@ -429,7 +430,7 @@ export default function SeasonalMapAtlas({
                 {slices.map(({ ym, label, totalAlerts, totalParks, plotted }) => (
                   <div key={ym} className="min-w-0">
                     <div className="mb-0.5 flex items-baseline justify-between text-xs tabular">
-                      <span className="font-sans text-xs font-semibold text-ink">{label}</span>
+                      <span className="text-xs font-semibold text-ink">{label}</span>
                       <span className="text-ink-muted">
                         {totalAlerts > 0 ? `${totalAlerts}, ${totalParks} ${totalParks === 1 ? 'park' : 'parks'}` : 'None'}
                       </span>
@@ -453,7 +454,7 @@ export default function SeasonalMapAtlas({
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
         <span className="inline-flex items-center gap-1.5">
           <span className="inline-block h-1.5 w-1.5 rounded-full bg-ink-muted/40" aria-hidden="true" />
-          Small grey dots are all {fmt(allParkCoords.length)} mapped parks.{partialMonthNote ? ` ${partialMonthNote}.` : ''}
+          Small grey dots are all {fmt(allParkCoords.length)} mapped parks. Counts run through {through}.
         </span>
       </div>
     </div>

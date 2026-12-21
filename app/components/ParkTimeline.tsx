@@ -159,7 +159,7 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
           <div className="min-h-6 flex-1 text-xs tabular" aria-live="polite">
             {inspected ? (
               <span className="flex flex-wrap items-center gap-x-2 text-ink">
-                <strong className="font-sans font-semibold">{inspected.stem}</strong>
+                <strong className="font-semibold">{inspected.stem}</strong>
                 <span className="text-ink-muted">
                   {durationLabel(inspected.durationDays, inspected.durationKnown)}
                   {inspected.catShifts > 0 ? `, ${inspected.catShifts} severity ${inspected.catShifts === 1 ? 'change' : 'changes'}` : ''}
@@ -167,7 +167,7 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
                   {formatInstantDay(firstStart(inspected))}
                   {inspected.latest.isActive ? ', still posted' : ''}
                 </span>
-                <Link href={alertPath(parkCode, inspected.latest.npsAlertId, inspected.latest.current.title)} className="font-sans font-medium no-underline hover:underline">
+                <Link href={alertPath(parkCode, inspected.latest.npsAlertId, inspected.latest.current.title)} className="font-medium no-underline hover:underline">
                   Open
                 </Link>
               </span>

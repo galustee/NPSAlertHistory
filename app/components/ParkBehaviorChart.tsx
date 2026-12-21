@@ -23,7 +23,7 @@ function isNationalPark(p: ParkBehaviorPoint): boolean {
 /** Short human-readable label (never bare 4-letter codes on a public chart). */
 function shortParkName(name: string): string {
   return name
-    .replace(/\s+National\s+Park\s+and\s+Preserve$/i, '')
+    .replace(/\s+National\s+Park\s+(?:and|&)\s+Preserve$/i, '')
     .replace(/\s+National\s+Park$/i, '')
     .replace(/\s+National\s+Monument$/i, ' NM')
     .replace(/\s+National\s+Seashore$/i, ' NS')
@@ -168,7 +168,10 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
       const x1 = x0 + w
       const y0 = ty - 11
       const y1 = ty + 3
-      const collides = boxes.some((b) => !(x1 < b.x0 || x0 > b.x1 || y1 < b.y0 || y0 > b.y1))
+      const overDot = [...pointCoords].some(
+        ([code, q]) => code !== p.code && q.cx > x0 - 3 && q.cx < x1 + 3 && q.cy > y0 - 3 && q.cy < y1 + 3
+      )
+      const collides = overDot || boxes.some((b) => !(x1 < b.x0 || x0 > b.x1 || y1 < b.y0 || y0 > b.y1))
       if (!collides || p.code === pinnedCode) {
         boxes.push({ x0, x1, y0, y1 })
         chosen.push({ p, cx, cy, tx, ty, anchor: alignRight ? 'end' : 'start', text })
@@ -199,7 +202,7 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
         <div className="min-h-5 text-xs tabular" aria-live="polite">
           {hovered ? (
             <span className="flex flex-wrap items-center gap-x-2 text-ink">
-              <strong className="font-sans font-semibold">{hovered.name}</strong>
+              <strong className="font-semibold">{hovered.name}</strong>
               <span>{formatMetric(hovered)}</span>
             </span>
           ) : (
@@ -262,12 +265,12 @@ export default function ParkBehaviorChart({ behavior }: { behavior: ParkBehavior
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-y border-rule py-1.5 text-xs tabular">
           <span className="flex flex-wrap items-center gap-x-2 text-ink">
             <span className="inline-block h-2.5 w-2.5 rounded-full border-2 border-band-accent" aria-hidden="true" />
-            <strong className="font-sans font-semibold">{pinnedPoint.name}</strong>
+            <strong className="font-semibold">{pinnedPoint.name}</strong>
             <span>{formatMetric(pinnedPoint)}</span>
             <span className="text-ink-muted">(avg {Math.round(funnel.meanShare * 100)}%)</span>
           </span>
           <span className="flex items-center gap-3">
-            <Link href={parkPath(pinnedPoint.code)} className="font-sans text-xs no-underline hover:underline">
+            <Link href={parkPath(pinnedPoint.code)} className="text-xs no-underline hover:underline">
               Open park
             </Link>
             <button
