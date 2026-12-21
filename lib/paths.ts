@@ -11,7 +11,14 @@ export function canonicalParkCode(raw: string | null | undefined): string {
 export const NON_GEOGRAPHIC_PARK_CODES = new Set(['opot'])
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const SHORT_HEX_ID_RE = /^[0-9a-f]{8}$/i
 const SHORT_HEX_SUFFIX_RE = /(?:^|-)([0-9a-f]{8})$/i
+
+/** Shorten standard NPS UUIDs to their 8-char hex prefix; keep non-UUID IDs verbatim. */
+export function compactAlertId(npsAlertId: string): string {
+  const id = npsAlertId.trim()
+  return UUID_RE.test(id) ? id.slice(0, 8).toLowerCase() : id
+}
 
 /** Turn an alert title into a short, readable lowercase URL slug. */
 export function slugifyAlertTitle(title: string | null | undefined, maxLen = 48): string {
@@ -31,13 +38,13 @@ export function slugifyAlertTitle(title: string | null | undefined, maxLen = 48)
 
 /**
  * Compact URL segment for an alert.
- * For standard NPS UUIDs, produces `<title-slug>-<8-char-hex-prefix>`, e.g.
- * `tioga-road-closed-66925b3a` (or `66925b3a` when no title is provided).
- * Non-UUID IDs (such as local test fixtures) keep their raw id.
+ * For standard NPS UUIDs (or pre-compacted 8-char hex prefixes), produces
+ * `<title-slug>-<8-char-hex-prefix>`, e.g. `tioga-road-closed-66925b3a` (or
+ * `66925b3a` when no title is provided). Non-UUID IDs keep their raw id.
  */
 export function alertSlug(npsAlertId: string, title?: string | null): string {
   const id = npsAlertId.trim()
-  if (!UUID_RE.test(id)) return id
+  if (!UUID_RE.test(id) && !SHORT_HEX_ID_RE.test(id)) return id
   const shortId = id.slice(0, 8).toLowerCase()
   const slug = slugifyAlertTitle(title)
   return slug ? `${slug}-${shortId}` : shortId

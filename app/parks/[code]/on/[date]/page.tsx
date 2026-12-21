@@ -2,9 +2,9 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import TitleBand from '@/app/components/TitleBand'
-import CategoryBadge from '@/app/components/CategoryBadge'
 import Timestamp from '@/app/components/Timestamp'
 import DateLookupForm from '@/app/components/DateLookupForm'
+import { categoryStyle } from '@/lib/categories'
 import { getPark } from '@/lib/queries'
 import { alertPath, parkPath } from '@/lib/paths'
 import { formatDayKey } from '@/lib/time'
@@ -15,6 +15,14 @@ import { parkCodeSchema } from '@/lib/validation'
 export const dynamic = 'force-dynamic'
 
 const MAX_RANGE_DAYS = 366
+
+const SHORT: Record<string, string> = {
+  closure: 'Closure',
+  danger: 'Danger',
+  caution: 'Caution',
+  info: 'Info',
+  other: 'Other',
+}
 
 type Props = {
   params: Promise<{ code: string; date: string }>
@@ -45,7 +53,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const title = `${data.park.name} alerts on ${label(data.from, data.to)}`
   return {
     title,
-    description: `Every National Park Service alert posted at ${data.park.name} on ${label(data.from, data.to)}, with the wording as it stood then.`,
+    description: `Every National Park Service alert posted at ${data.park.name} on ${label(data.from, data.to)}.`,
     alternates: { canonical: `/parks/${data.park.park_code}/on/${data.from}${data.to !== data.from ? `?until=${data.to}` : ''}` },
     robots: { index: false, follow: true },
   }
@@ -83,33 +91,31 @@ export default async function DatePage(props: Props) {
         }
       />
 
-      <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8 *:max-w-3xl">
-        <nav aria-label="Other dates" className="mb-5 flex flex-wrap gap-2 text-sm">
-          {lastYear.to >= RECORD_START_DAY && (
-            <Link href={href(lastYear.from, lastYear.to)} className="btn-secondary">
-              Same dates in {lastYear.from.slice(0, 4)}
-            </Link>
-          )}
-          {nextYear.from <= today && (
-            <Link href={href(nextYear.from, nextYear.to)} className="btn-secondary">
-              Same dates in {nextYear.from.slice(0, 4)}
-            </Link>
-          )}
-          <Link href={parkPath(code)} className="btn-secondary">
-            ← Back to {park.name}
-          </Link>
-        </nav>
-
-        <div className="mb-8 border border-rule bg-surface p-4 sm:p-5">
+      <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8">
+        <div className="mb-8 border-b border-rule pb-5">
           <DateLookupForm parkCode={code} from={from} to={range ? to : ''} />
+          {(lastYear.to >= RECORD_START_DAY || nextYear.from <= today) && (
+            <nav aria-label="Other dates" className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+              {lastYear.to >= RECORD_START_DAY && (
+                <Link href={href(lastYear.from, lastYear.to)} className="text-ink-muted no-underline hover:text-ink hover:underline">
+                  Same dates in {lastYear.from.slice(0, 4)} →
+                </Link>
+              )}
+              {nextYear.from <= today && (
+                <Link href={href(nextYear.from, nextYear.to)} className="text-ink-muted no-underline hover:text-ink hover:underline">
+                  Same dates in {nextYear.from.slice(0, 4)} →
+                </Link>
+              )}
+            </nav>
+          )}
         </div>
 
         {beforeRecord ? (
-          <p className="max-w-3xl border border-rule bg-surface px-5 py-4 text-sm">
+          <p className="py-4 text-sm text-ink-muted">
             Record begins {short(RECORD_START_DAY)}.
           </p>
         ) : from > today ? (
-          <p className="border border-rule bg-surface px-5 py-4 text-sm">These dates are in the future.</p>
+          <p className="py-4 text-sm text-ink-muted">These dates are in the future.</p>
         ) : (
           <>
             <Results heading={`Posted (${certain.length})`} items={certain} code={code} empty="None recorded." />
@@ -133,28 +139,37 @@ function Results({ heading, note, items, code, empty }: { heading: string; note?
     <section className="mb-10">
       <h2 className="mb-1 border-b border-rule-strong pb-2 text-lg font-semibold">{heading}</h2>
       {note && <p className="mb-3 mt-2 max-w-3xl font-mono text-xs text-ink-muted">{note}</p>}
-      {items.length === 0 && empty && <p className="mt-4 border border-rule bg-surface px-5 py-6 text-ink-muted">{empty}</p>}
+      {items.length === 0 && empty && <p className="py-6 text-sm text-ink-muted">{empty}</p>}
       {items.length > 0 && (
-        <ol className="mt-4 divide-y divide-rule border border-rule bg-surface">
+        <ol className="divide-y divide-rule border-b border-rule">
           {items.map(({ alert, wording }) => {
-            const n = alert.versions.length - alert.versions.indexOf(wording)
+            const style = categoryStyle(wording.category)
             return (
-              <li key={alert.npsAlertId} className="px-5 py-5">
-                <h3 className="text-lg font-semibold leading-snug">
-                  <Link href={`${alertPath(code, alert.npsAlertId, alert.current.title)}#v${n}`} className="no-underline hover:underline">
+              <li
+                key={alert.npsAlertId}
+                className="py-5 pl-4"
+                style={{ borderLeft: `3px solid var(--cat-${style.key})` }}
+              >
+                <p className="flex flex-wrap items-center gap-x-2 font-mono text-xs text-ink-muted tabular">
+                  <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wide text-ink">
+                    <span
+                      aria-hidden="true"
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{ background: `var(--cat-${style.key})` }}
+                    />
+                    {SHORT[style.key] ?? style.label}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <Timestamp kind="seen" value={wording.seenAt} label="Seen" />
+                  <span aria-hidden="true">·</span>
+                  <span>{alert.isActive ? 'still posted' : 'no longer posted'}</span>
+                </p>
+                <h3 className="mt-1.5 max-w-3xl text-lg font-semibold leading-snug">
+                  <Link href={alertPath(code, alert.npsAlertId, alert.current.title)} className="no-underline hover:underline">
                     {wording.title}
                   </Link>
                 </h3>
-                <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-ink-muted">
-                  <CategoryBadge category={wording.category} />
-                  <span aria-hidden="true">·</span>
-                  <Timestamp kind="seen" value={wording.seenAt} label="Version seen" />
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    Version {n} of {alert.versions.length}, {alert.isActive ? 'still posted' : 'no longer posted'}
-                  </span>
-                </p>
-                <p className="mt-2.5 max-w-3xl whitespace-pre-line font-serif leading-relaxed">{wording.description}</p>
+                <p className="mt-2 max-w-3xl whitespace-pre-line font-serif leading-relaxed">{wording.description}</p>
               </li>
             )
           })}

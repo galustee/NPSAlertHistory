@@ -1,31 +1,31 @@
 import type { Metadata } from 'next'
 import TitleBand from '@/app/components/TitleBand'
-import HomeDashboard, { type DispatchItem } from '@/app/components/HomeDashboard'
-import { getRecentChanges, getSiteIndex, type ChangeWithPark } from '@/lib/queries'
+import HomeDashboard, { type DispatchItem, type HomeTopicItem } from '@/app/components/HomeDashboard'
+import type { HomeTimelineAlert, HomeTimelinePark } from '@/app/components/HomeTimelinePreview'
+import { getChanges, getSiteIndex, type ChangeWithPark } from '@/lib/queries'
 import { categoryKey } from '@/lib/categories'
 import { getParkGeo } from '@/lib/park-locations'
-import { historicalParkMapData } from '@/lib/park-map'
-import { alertPath } from '@/lib/paths'
+import { historicalParkMapData, projectPark } from '@/lib/park-map'
+import { alertPath, compactAlertId, NON_GEOGRAPHIC_PARK_CODES } from '@/lib/paths'
 import { dayKey, formatClock, formatInstantDay } from '@/lib/time'
-import { monthsBetween, RECORD_START_DAY } from '@/lib/timeline'
-import { diffExcerpt, diffStats, wordDiff } from '@/lib/word-diff'
+import { monthsBetween, postedBeforeRecord, RECORD_START_DAY } from '@/lib/timeline'
 
 // Rendered per request; data comes from the five-minute cache in lib/queries.ts.
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = { alternates: { canonical: '/' } }
 
-const DAY_MS = 24 * 60 * 60 * 1000
 const fmt = (n: number) => n.toLocaleString('en-US')
 
-function groupRecentChanges(changes: ChangeWithPark[]): DispatchItem[] {
+function groupRecentAlerts(changes: ChangeWithPark[]): DispatchItem[] {
   const seen = new Map<string, { primary: ChangeWithPark; parks: { code: string; name: string }[] }>()
   const order: string[] = []
 
   for (const c of changes) {
+    if (c.kind !== 'posted') continue
     // Collapse simultaneous identical cross-park alerts within the same hour bucket
     const hourKey = c.row.fetched_at.slice(0, 13)
-    const key = `${hourKey}|${c.kind}|${c.row.category ?? ''}|${c.row.title}|${c.row.description ?? ''}`
+    const key = `${hourKey}|${c.row.category ?? ''}|${c.row.title}|${c.row.description ?? ''}`
     const existing = seen.get(key)
     if (existing) {
       if (!existing.parks.some((p) => p.code === c.park.code)) {
@@ -41,24 +41,11 @@ function groupRecentChanges(changes: ChangeWithPark[]): DispatchItem[] {
 
   return order.map((key) => {
     const { primary: c, parks } = seen.get(key)!
-    const prev = c.previous
-    const bodyDiff = prev ? wordDiff(prev.description ?? '', c.row.description ?? '') : null
-    const stats = bodyDiff ? diffStats(bodyDiff) : null
-    const diffSegments = bodyDiff ? diffExcerpt(bodyDiff, 18) : null
     const desc = (c.row.description ?? '').trim()
-    const excerptText = !diffSegments && desc ? (desc.length > 160 ? desc.slice(0, 159).trimEnd() + '…' : desc) : null
+    const excerptText = desc ? (desc.length > 140 ? desc.slice(0, 139).trimEnd() + '…' : desc) : null
 
     const itemDay = dayKey(c.row.fetched_at)
     const timeLabel = itemDay === nowDay ? formatClock(c.row.fetched_at) : formatInstantDay(c.row.fetched_at)
-
-    const statsLabel =
-      stats && (stats.added > 0 || stats.removed > 0)
-        ? `Edited · +${stats.added} −${stats.removed}w`
-        : prev && prev.title !== c.row.title
-          ? 'Title edited'
-          : prev && prev.category !== c.row.category
-            ? 'Category changed'
-            : null
 
     return {
       id: c.row.id,
@@ -67,32 +54,90 @@ function groupRecentChanges(changes: ChangeWithPark[]): DispatchItem[] {
       title: c.row.title,
       category: c.row.category,
       categoryKey: categoryKey(c.row.category),
-      kind: c.kind,
       seenAt: new Date(c.row.fetched_at).toISOString(),
       timeLabel,
-      statsLabel,
       excerptText,
-      diffSegments,
     }
   })
 }
 
 export default async function Home() {
-  const [index, changes, geo] = await Promise.all([getSiteIndex(), getRecentChanges(60), getParkGeo()])
-  const { parks, alerts, activeByCategory } = index
+  const [index, { changes }, geo] = await Promise.all([
+    getSiteIndex(),
+    getChanges({ kind: 'posted' }, 80),
+    getParkGeo(),
+  ])
+  const { parks, alerts, hazardGeo } = index
   const now = new Date().toISOString()
   const months = monthsBetween(RECORD_START_DAY.slice(0, 7), dayKey(now).slice(0, 7))
   const postedNow = parks.reduce((n, p) => n + p.activeAlerts, 0)
 
-  const lastDay = changesSince(changes, DAY_MS)
-  const rawDispatch = lastDay.length >= 5 ? lastDay : changes.slice(0, 24)
-  const dispatch = groupRecentChanges(rawDispatch)
-  const dispatchHeading = lastDay.length >= 5 ? 'Last 24 hours' : 'Latest changes'
+  const dispatch = groupRecentAlerts(changes)
+
+  const topTopics: HomeTopicItem[] = [...hazardGeo.rows]
+    .filter((r) => r.totalAlerts > 0)
+    .sort((a, b) => b.totalAlerts - a.totalAlerts || a.label.localeCompare(b.label))
+    .slice(0, 6)
+    .map((r) => ({ label: r.label, search: r.search, alerts: r.totalAlerts, parks: r.totalParks }))
 
   const mapData =
     geo.size > 0
       ? historicalParkMapData(parks, alerts, geo, now, RECORD_START_DAY, months)
       : { months, parks: [] }
+
+  const npCodeSet = new Set(parks.filter((p) => p.group === 'National Park').map((p) => p.code))
+
+  const allParkCoords: { code: string; x: number; y: number }[] = []
+  const npParkCoords: { code: string; x: number; y: number }[] = []
+  const seenCoords = new Set<string>()
+  for (const [code, loc] of geo) {
+    if (NON_GEOGRAPHIC_PARK_CODES.has(code) || seenCoords.has(code)) continue
+    const xy = projectPark(loc)
+    if (xy) {
+      const pt = { code, x: xy[0], y: xy[1] }
+      allParkCoords.push(pt)
+      if (npCodeSet.has(code)) npParkCoords.push(pt)
+      seenCoords.add(code)
+    }
+  }
+
+  // Build compact timeline data for all flagship National Parks (zero extra DB queries).
+  const alertsByNp = new Map<string, HomeTimelineAlert[]>()
+  for (const a of alerts) {
+    if (!npCodeSet.has(a.parkCode)) continue
+    const list = alertsByNp.get(a.parkCode) ?? []
+    const end = a.isActive ? now : a.removedAt ?? a.latestSeenAt
+    const endKnown = a.isActive || Boolean(a.removedAt)
+    list.push({
+      id: compactAlertId(a.npsAlertId),
+      title: a.title,
+      category: categoryKey(a.category),
+      start: a.firstSeenAt,
+      end,
+      ongoing: a.isActive,
+      endKnown,
+      startCensored: postedBeforeRecord(a.firstSeenAt, a.firstNpsDate),
+    })
+    alertsByNp.set(a.parkCode, list)
+  }
+
+  const timelineParks: HomeTimelinePark[] = parks
+    .filter((p) => p.group === 'National Park' && (alertsByNp.get(p.code)?.length ?? 0) > 0)
+    .sort((a, b) => b.recordedAlerts - a.recordedAlerts || b.activeAlerts - a.activeAlerts || a.name.localeCompare(b.name))
+    .map((p) => {
+      const list = alertsByNp.get(p.code) ?? []
+      // Cap per-park payload at 40 most recent/ongoing alerts so SSR HTML stays lightweight.
+      list.sort((a, b) => Number(b.ongoing) - Number(a.ongoing) || b.end.localeCompare(a.end))
+      const loc = geo.get(p.code)
+      return {
+        code: p.code,
+        name: p.name,
+        ...(loc?.states ? { states: loc.states } : {}),
+        activeCount: p.activeAlerts,
+        totalCount: p.recordedAlerts,
+        alerts: list.slice(0, 40),
+      }
+    })
 
   return (
     <>
@@ -100,29 +145,24 @@ export default async function Home() {
         title="National Park alerts"
         aside={
           <span className="font-mono text-xs text-ink-muted tabular">
-            {fmt(alerts.length)} archived · {fmt(postedNow)} active now
+            {fmt(postedNow)} active · {fmt(alerts.length)} archived since Jan 2, 2026
           </span>
         }
-      >
-        <p>Historical archive and live feed of alerts from the National Park Service.</p>
-      </TitleBand>
+      />
 
       <main id="main" className="mx-auto max-w-5xl px-5 py-5 sm:px-8">
         <HomeDashboard
-          activeByCategory={activeByCategory}
           mapParks={mapData.parks}
+          allParkCoords={allParkCoords}
+          npParkCoords={npParkCoords}
           months={mapData.months}
           dispatch={dispatch}
-          dispatchHeading={dispatchHeading}
           parksForDatalist={parks.map((p) => ({ code: p.code, name: p.name }))}
+          timelineParks={timelineParks}
+          topTopics={topTopics}
+          now={now}
         />
       </main>
     </>
   )
-}
-
-/** Changes first seen within the last `ms` milliseconds. */
-function changesSince<T extends { row: { fetched_at: string } }>(changes: T[], ms: number): T[] {
-  const since = Date.now() - ms
-  return changes.filter((c) => new Date(c.row.fetched_at).getTime() >= since)
 }

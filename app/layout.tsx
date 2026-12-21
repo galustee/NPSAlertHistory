@@ -30,7 +30,7 @@ const sourceSerif = Source_Serif_4({
 });
 
 const description =
-  "National Park Service alert archive with version history and word-by-word diffs.";
+  "Live map and historical archive of National Park Service alerts since January 2026.";
 
 // Pages set their own title and canonical URL; this is the homepage default.
 export const metadata: Metadata = {

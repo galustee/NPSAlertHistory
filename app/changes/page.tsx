@@ -15,13 +15,20 @@ export const dynamic = 'force-dynamic'
 
 const PAGE_SIZE = 100
 
+const CAT_SHORT = [
+  { key: 'closure', label: 'Closure' },
+  { key: 'danger', label: 'Danger' },
+  { key: 'caution', label: 'Caution' },
+  { key: 'info', label: 'Info' },
+] as const
+
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> }
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const filters = parseChangeFilters(await searchParams)
   const filtered = Object.keys(filters).length > 0
-  const title = 'Changes to National Park alerts'
-  const description = 'National Park Service alerts posted or edited across every park.'
+  const title = 'National Park alert log'
+  const description = 'Chronological archive of National Park Service alerts posted across every park.'
   return {
     title,
     description,
@@ -45,31 +52,67 @@ export default async function ChangesPage({ searchParams }: Props) {
     redirect(`/changes${filtersToQuery({ ...filters, park: match?.code })}`)
   }
 
-  const { changes, nextBefore } = await getChanges(filters, PAGE_SIZE)
+  // Default to newly posted alerts unless ?kind=edited is explicitly requested.
+  const effectiveFilters: ChangeFilters = { ...filters, kind: filters.kind ?? 'posted' }
+  const { changes, nextBefore } = await getChanges(effectiveFilters, PAGE_SIZE)
   const types = [...new Set(parks.map((p) => p.group))].sort()
   const parkName = filters.park ? parks.find((p) => p.code === filters.park)?.name : undefined
 
+  const baseWithoutCat = { ...filters, before: undefined, category: undefined }
+
   return (
     <>
-      <TitleBand title={parkName ? `Changes at ${parkName}` : 'Changes'}>
-        <p>New alerts and word-by-word edits across {parkName ?? 'all parks'}.</p>
+      <TitleBand title={parkName ? `Alerts · ${parkName}` : 'Alerts'}>
+        <p>National Park Service alerts posted across {parkName ?? 'all parks'}.</p>
       </TitleBand>
 
       <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8">
         <Collapsible label={`Filters${activeCount(filters) ? ` (${activeCount(filters)})` : ''}`}>
           <FilterForm filters={filters} types={types} parks={parks} parkName={parkName} />
         </Collapsible>
-        <ActiveFilters filters={filters} parkName={parkName} />
 
-        <div className="mb-5 mt-3 flex flex-wrap items-center gap-1.5 text-sm">
-          <QuickPreset href="/changes?category=closure" active={filters.category === 'closure' && !filters.kind} label="Closures" />
-          <QuickPreset href="/changes?category=danger" active={filters.category === 'danger' && !filters.kind} label="Danger" />
-          <QuickPreset href="/changes?kind=edited" active={filters.kind === 'edited' && !filters.category} label="Edits only" />
-          <QuickPreset href="/changes?kind=posted" active={filters.kind === 'posted' && !filters.category} label="New alerts" />
+        {/* Category quick filter bar matching homepage */}
+        <div className="mb-6 mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-rule pb-3 font-mono text-xs">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+            <Link
+              href={`/changes${filtersToQuery(baseWithoutCat)}`}
+              className={`no-underline transition-colors ${
+                !filters.category
+                  ? 'font-semibold text-ink underline decoration-2 underline-offset-4'
+                  : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              All
+            </Link>
+            {CAT_SHORT.map(({ key, label }) => {
+              const active = filters.category === key
+              return (
+                <Link
+                  key={key}
+                  href={`/changes${filtersToQuery({ ...baseWithoutCat, category: active ? undefined : key })}`}
+                  className={`inline-flex items-center gap-1.5 no-underline transition-opacity hover:text-ink ${
+                    active
+                      ? 'font-semibold text-ink underline decoration-2 underline-offset-4'
+                      : filters.category
+                        ? 'text-ink-muted opacity-45 hover:opacity-100'
+                        : 'text-ink'
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
+                    style={{ background: `var(--cat-${key})` }}
+                  />
+                  <span>{label}</span>
+                </Link>
+              )
+            })}
+          </div>
+          <ActiveFilters filters={filters} parkName={parkName} />
         </div>
 
         {changes.length === 0 ? (
-          <p className="border border-rule bg-surface px-5 py-8 text-center text-ink-muted">No changes match these filters.</p>
+          <p className="py-10 text-center text-sm text-ink-muted">No alerts match these filters.</p>
         ) : (
           <ChangeList changes={changes} showPark={!filters.park} />
         )}
@@ -77,7 +120,7 @@ export default async function ChangesPage({ searchParams }: Props) {
         {nextBefore && (
           <p className="mt-6 text-right">
             <Link href={`/changes${filtersToQuery({ ...filters, before: nextBefore })}`} rel="nofollow" className="btn-secondary">
-              Older changes →
+              Older alerts →
             </Link>
           </p>
         )}
@@ -86,43 +129,26 @@ export default async function ChangesPage({ searchParams }: Props) {
   )
 }
 
-function QuickPreset({ href, active, label }: { href: string; active: boolean; label: string }) {
-  return (
-    <Link
-      href={href}
-      className={`inline-flex items-center border px-2.5 py-1 text-xs font-medium no-underline transition-colors ${
-        active
-          ? 'border-band bg-band text-band-ink'
-          : 'border-rule bg-surface text-ink-muted hover:border-rule-strong hover:text-ink'
-      }`}
-    >
-      {label}
-    </Link>
-  )
-}
-
 function activeCount(f: ChangeFilters) {
-  return Object.keys({ ...f, before: undefined }).filter((k) => f[k as keyof ChangeFilters]).length
+  return Object.keys({ ...f, before: undefined, kind: undefined }).filter((k) => f[k as keyof ChangeFilters]).length
 }
 
 function ActiveFilters({ filters, parkName }: { filters: ChangeFilters; parkName?: string }) {
   const chips: { label: string; without: ChangeFilters }[] = []
   const base = { ...filters, before: undefined }
   if (filters.q) chips.push({ label: `“${filters.q}”`, without: { ...base, q: undefined } })
-  if (filters.category) chips.push({ label: CATEGORY_NAMES[filters.category], without: { ...base, category: undefined } })
-  if (filters.kind) chips.push({ label: filters.kind === 'posted' ? 'New alerts' : 'Edits', without: { ...base, kind: undefined } })
   if (filters.type) chips.push({ label: filters.type, without: { ...base, type: undefined } })
   if (filters.park) chips.push({ label: parkName ?? filters.park, without: { ...base, park: undefined } })
   if (filters.from) chips.push({ label: `From ${formatDayKey(filters.from)}`, without: { ...base, from: undefined } })
   if (filters.to) chips.push({ label: `To ${formatDayKey(filters.to)}`, without: { ...base, to: undefined } })
   if (chips.length === 0) return null
   return (
-    <ul aria-label="Active filters" className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+    <ul aria-label="Active filters" className="flex flex-wrap items-center gap-2">
       {chips.map((c) => (
         <li key={c.label}>
           <Link
             href={`/changes${filtersToQuery(c.without)}`}
-            className="inline-flex min-h-8 items-center gap-1.5 border border-rule-strong bg-surface px-2.5 py-1 text-xs font-medium no-underline hover:bg-paper-raised"
+            className="inline-flex items-center gap-1 border border-rule-strong bg-surface px-2 py-0.5 text-[0.72rem] font-medium text-ink no-underline hover:bg-paper-raised"
             aria-label={`Remove filter: ${c.label}`}
           >
             {c.label} <span aria-hidden="true">×</span>
@@ -130,8 +156,8 @@ function ActiveFilters({ filters, parkName }: { filters: ChangeFilters; parkName
         </li>
       ))}
       <li>
-        <Link href="/changes" className="text-xs text-ink-muted hover:text-ink">
-          Clear all
+        <Link href="/changes" className="text-[0.72rem] text-ink-muted hover:text-ink">
+          Clear
         </Link>
       </li>
     </ul>
@@ -139,10 +165,10 @@ function ActiveFilters({ filters, parkName }: { filters: ChangeFilters; parkName
 }
 
 function FilterForm({ filters, types, parks, parkName }: { filters: ChangeFilters; types: string[]; parks: ParkSummary[]; parkName?: string }) {
-  const labelCls = 'block text-xs font-semibold uppercase tracking-[0.06em] text-ink-muted'
+  const labelCls = 'block font-mono text-[0.7rem] font-medium uppercase tracking-wide text-ink-muted'
   return (
-    <form method="get" action="/changes" className="border border-rule bg-surface p-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.2fr_1fr_0.9fr_1fr]">
+    <form method="get" action="/changes" className="border-b border-rule pb-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.2fr_1.2fr_0.9fr_0.9fr]">
         <label className={labelCls}>
           Keyword
           <input
@@ -150,7 +176,7 @@ function FilterForm({ filters, types, parks, parkName }: { filters: ChangeFilter
             name="q"
             defaultValue={filters.q ?? ''}
             placeholder="Road, bear, fire…"
-            className="field-control mt-1 font-normal normal-case tracking-normal"
+            className="field-control mt-1 font-sans normal-case tracking-normal"
           />
         </label>
         <div className={labelCls}>
@@ -162,34 +188,24 @@ function FilterForm({ filters, types, parks, parkName }: { filters: ChangeFilter
               parks={parks.map((p) => ({ code: p.code, name: p.name }))}
               defaultValue={parkName ?? ''}
               placeholder="Any park"
-              inputClassName="field-control font-normal normal-case tracking-normal"
+              inputClassName="field-control font-sans normal-case tracking-normal"
             />
           </div>
         </div>
         <label className={labelCls}>
           Category
-          <select name="category" defaultValue={filters.category ?? ''} className="field-control field-select mt-1 font-normal normal-case tracking-normal">
+          <select name="category" defaultValue={filters.category ?? ''} className="field-control field-select mt-1 font-sans normal-case tracking-normal">
             <option value="">All categories</option>
             {Object.entries(CATEGORY_NAMES).map(([key, name]) => (
               <option key={key} value={key}>
-                {name}
+                {name === 'Park Closure' ? 'Closure' : name === 'Information' ? 'Info' : name}
               </option>
             ))}
           </select>
         </label>
         <label className={labelCls}>
-          Change type
-          <select name="kind" defaultValue={filters.kind ?? ''} className="field-control field-select mt-1 font-normal normal-case tracking-normal">
-            <option value="">New or edited</option>
-            <option value="posted">New alerts</option>
-            <option value="edited">Edits</option>
-          </select>
-        </label>
-      </div>
-      <div className="mt-3 grid gap-3 sm:grid-cols-3 lg:grid-cols-[1.2fr_1fr_1fr_auto] lg:items-end">
-        <label className={labelCls}>
           Park type
-          <select name="type" defaultValue={filters.type ?? ''} className="field-control field-select mt-1 font-normal normal-case tracking-normal">
+          <select name="type" defaultValue={filters.type ?? ''} className="field-control field-select mt-1 font-sans normal-case tracking-normal">
             <option value="">All types</option>
             {types.map((t) => (
               <option key={t} value={t}>
@@ -198,13 +214,15 @@ function FilterForm({ filters, types, parks, parkName }: { filters: ChangeFilter
             ))}
           </select>
         </label>
+      </div>
+      <div className="mt-3 grid gap-3 sm:grid-cols-3 lg:grid-cols-[1fr_1fr_auto] lg:items-end">
         <label className={labelCls}>
           From
-          <input type="date" name="from" defaultValue={filters.from ?? ''} className="field-control mt-1 font-normal normal-case tracking-normal" />
+          <input type="date" name="from" defaultValue={filters.from ?? ''} className="field-control mt-1 font-sans normal-case tracking-normal" />
         </label>
         <label className={labelCls}>
           To
-          <input type="date" name="to" defaultValue={filters.to ?? ''} className="field-control mt-1 font-normal normal-case tracking-normal" />
+          <input type="date" name="to" defaultValue={filters.to ?? ''} className="field-control mt-1 font-sans normal-case tracking-normal" />
         </label>
         <div className="flex items-center gap-2">
           <button type="submit" className="btn-primary w-full lg:w-auto">

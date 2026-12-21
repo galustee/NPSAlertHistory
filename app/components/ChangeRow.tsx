@@ -1,13 +1,21 @@
 import Link from 'next/link'
-import CategoryBadge from '@/app/components/CategoryBadge'
 import DiffText from '@/app/components/DiffText'
+import { categoryStyle } from '@/lib/categories'
 import { alertPath } from '@/lib/paths'
 import type { ChangeWithPark } from '@/lib/queries'
+import { formatClock } from '@/lib/time'
 import { diffExcerpt, diffStats, wordDiff } from '@/lib/word-diff'
 
+const SHORT: Record<string, string> = {
+  closure: 'Closure',
+  danger: 'Danger',
+  caution: 'Caution',
+  info: 'Info',
+  other: 'Other',
+}
+
 /**
- * One change as a row: a meta line (kind, category, park), the title, then
- * the NPS text for a new alert, or what changed for an edit.
+ * One alert log row: category dot, park name(s), timestamp, title, and NPS text.
  */
 export default function ChangeRow({
   change: c,
@@ -21,37 +29,41 @@ export default function ChangeRow({
   const edit = c.kind === 'edited' && c.previous ? wordDiff(c.previous.description ?? '', c.row.description ?? '') : null
   const stats = edit ? diffStats(edit) : null
   const titleChanged = c.kind === 'edited' && c.previous && c.previous.title !== c.row.title
+  const style = categoryStyle(c.row.category)
+
   return (
-    <li className="border-b border-rule/80 px-4 py-3.5 last:border-b-0 hover:bg-paper-raised/40 transition-colors">
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-muted">
-        <CategoryBadge category={c.row.category} />
+    <li className="py-3.5 transition-colors">
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-xs text-ink-muted tabular">
+        <span className="inline-flex items-center gap-1.5 text-ink">
+          <span
+            aria-hidden="true"
+            className="h-2 w-2 shrink-0 rounded-full"
+            style={{ background: `var(--cat-${style.key})` }}
+          />
+          {SHORT[style.key] ?? style.label}
+        </span>
         {showPark && (
-          <span className="flex flex-wrap items-center gap-x-1">
-            <Link href={`/parks/${c.park.code}`} className="font-medium text-ink no-underline hover:underline">
-              {c.park.name}
-            </Link>
-            {extraParks.map((ep) => (
-              <span key={ep.code}>
-                <span aria-hidden="true">,&nbsp;</span>
-                <Link href={`/parks/${ep.code}`} className="font-medium text-ink no-underline hover:underline">
-                  {ep.name}
-                </Link>
-              </span>
-            ))}
-          </span>
-        )}
-        {showPark && <span aria-hidden="true">·</span>}
-        <span className="capitalize">{c.kind === 'posted' ? 'new' : 'edited'}</span>
-        {stats && (stats.added > 0 || stats.removed > 0) && (
           <>
             <span aria-hidden="true">·</span>
-            <span className="font-mono text-xs tabular">
-              +{stats.added} −{stats.removed}w
+            <span className="flex flex-wrap items-center gap-x-1 font-sans">
+              <Link href={`/parks/${c.park.code}`} className="font-medium text-ink-muted no-underline hover:text-ink hover:underline">
+                {c.park.name}
+              </Link>
+              {extraParks.map((ep) => (
+                <span key={ep.code}>
+                  <span aria-hidden="true">,&nbsp;</span>
+                  <Link href={`/parks/${ep.code}`} className="font-medium text-ink-muted no-underline hover:text-ink hover:underline">
+                    {ep.name}
+                  </Link>
+                </span>
+              ))}
             </span>
           </>
         )}
+        <span aria-hidden="true">·</span>
+        <time dateTime={new Date(c.row.fetched_at).toISOString()}>{formatClock(c.row.fetched_at)}</time>
       </p>
-      <Link href={alertPath(c.park.code, c.row.nps_alert_id, c.row.title)} className="mt-1.5 block text-base font-semibold leading-snug no-underline hover:underline">
+      <Link href={alertPath(c.park.code, c.row.nps_alert_id, c.row.title)} className="mt-1 block text-base font-semibold leading-snug no-underline hover:underline">
         {c.row.title}
       </Link>
       {titleChanged && c.previous && (

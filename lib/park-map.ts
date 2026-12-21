@@ -128,6 +128,7 @@ export interface HistoricalMapPark {
   y: number | null
   states?: string
   systemWide?: boolean
+  isNationalPark?: boolean
   windows: Record<MapWindowKey, CatQuad>
   /** Aligned with HistoricalParkMapDataset.months (YYYY-MM). */
   byMonth: CatQuad[]
@@ -247,6 +248,7 @@ export function historicalParkMapData(
       y: xy ? xy[1] : null,
       ...(states ? { states } : {}),
       ...(systemWide ? { systemWide: true } : {}),
+      ...(p.group === 'National Park' ? { isNationalPark: true } : {}),
       windows: b.windows,
       byMonth: b.byMonth,
       nowAlerts: b.nowAlerts.slice(0, 4).map(({ id, title, category }) => ({ id, title, category })),

@@ -1,4 +1,5 @@
 import type { AlertVersion } from '@/lib/alert-history'
+import { categoryKey, type CategoryKey } from '@/lib/categories'
 import { diffStats, wordDiff } from '@/lib/word-diff'
 
 export interface LaneTick {
@@ -10,6 +11,8 @@ export interface LaneTick {
   removed: number
   /** True when the alert's category changed on this version. */
   catChanged: boolean
+  /** Alert category at this version. */
+  category: CategoryKey
   /** Full title of this version for hover readout. */
   title: string
 }
@@ -45,7 +48,15 @@ export function versionLanes(versions: AlertVersion[], max = 6): Lane[] {
       catChanged = (prev.category ?? '') !== (v.category ?? '')
     }
     const list = byTitle.get(v.title) ?? []
-    list.push({ n: total - i, at: v.seenAt, added, removed, catChanged, title: v.title })
+    list.push({
+      n: total - i,
+      at: v.seenAt,
+      added,
+      removed,
+      catChanged,
+      category: categoryKey(v.category),
+      title: v.title,
+    })
     byTitle.set(v.title, list)
   })
   const ranked = [...byTitle.entries()].sort((a, b) => b[1].length - a[1].length)

@@ -127,7 +127,7 @@ export default function ParkDirectory({
         Park units
       </h2>
 
-      <div className="mb-5 border border-rule bg-surface p-4">
+      <div className="mb-6 border-b border-rule pb-4">
         <div className={`grid gap-3 ${hasStates ? 'sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_0.75fr]' : 'sm:grid-cols-[1.4fr_1fr]'}`}>
           <label className="block font-mono text-[0.7rem] font-medium uppercase tracking-wide text-ink-muted">
             Search
@@ -165,7 +165,7 @@ export default function ParkDirectory({
           )}
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-3">
+        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
           <div className="flex flex-wrap items-center gap-4">
             <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
               <input
@@ -177,22 +177,36 @@ export default function ParkDirectory({
               Active alerts only
             </label>
             {hasActiveFilters && (
-              <button type="button" onClick={resetFilters} className="btn-secondary !min-h-0 px-2.5 py-1 text-xs">
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="cursor-pointer font-mono text-xs text-ink-muted underline decoration-rule underline-offset-2 hover:text-ink"
+              >
                 Reset
               </button>
             )}
           </div>
-          <p className="font-mono text-xs text-ink-muted tabular" aria-live="polite">
-            {visible.length.toLocaleString('en-US')} of {parks.length.toLocaleString('en-US')} units
-          </p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[0.7rem] text-ink-muted">
+            <span className="hidden items-center gap-3 sm:inline-flex">
+              {SEGMENTS.map((s) => (
+                <span key={s.key} className="inline-flex items-center gap-1 capitalize">
+                  <span className="h-2 w-2 rounded-full" style={{ background: s.color }} aria-hidden="true" />
+                  {s.label}
+                </span>
+              ))}
+            </span>
+            <p className="tabular" aria-live="polite">
+              {visible.length.toLocaleString('en-US')} of {parks.length.toLocaleString('en-US')} units
+            </p>
+          </div>
         </div>
       </div>
 
-      <div className="overflow-x-auto border border-rule bg-surface">
+      <div className="overflow-x-auto">
         <table className="w-full border-collapse text-left">
           <thead>
-            <tr className="border-b border-rule-strong bg-paper-raised/50 font-mono text-[0.7rem] font-medium uppercase tracking-wide text-ink-muted">
-              <SortHeader label="Park" column="name" active={sortKey} dir={sortDir} onToggle={toggleSort} className="py-2.5 pl-4 pr-3" />
+            <tr className="border-b border-rule-strong font-mono text-[0.7rem] font-medium uppercase tracking-wide text-ink-muted">
+              <SortHeader label="Park" column="name" active={sortKey} dir={sortDir} onToggle={toggleSort} className="py-2.5 pr-3" />
               {hasStates && (
                 <th scope="col" className="hidden py-2.5 pr-4 font-medium lg:table-cell">
                   State
@@ -208,7 +222,7 @@ export default function ParkDirectory({
                 className="py-2.5 pr-4"
               />
               <SortHeader
-                label="1-yr alerts"
+                label="Archived"
                 column="recorded"
                 active={sortKey}
                 dir={sortDir}
@@ -217,7 +231,7 @@ export default function ParkDirectory({
                 className="py-2.5 pr-4"
               />
               <SortHeader
-                label="Severe"
+                label="Closure / Danger"
                 column="severe"
                 active={sortKey}
                 dir={sortDir}
@@ -226,13 +240,13 @@ export default function ParkDirectory({
                 className="hidden py-2.5 pr-4 md:table-cell"
               />
               <SortHeader
-                label="Last change"
+                label="Latest alert"
                 column="lastChange"
                 active={sortKey}
                 dir={sortDir}
                 onToggle={toggleSort}
                 align="right"
-                className="hidden py-2.5 pr-4 sm:table-cell"
+                className="hidden py-2.5 sm:table-cell"
               />
             </tr>
           </thead>
@@ -241,8 +255,8 @@ export default function ParkDirectory({
               const st = statesByCode[p.code]
               const severePct = p.recordedAlerts > 0 ? Math.round((p.severeAlerts / p.recordedAlerts) * 100) : 0
               return (
-                <tr key={p.code} className="border-b border-rule transition-colors last:border-b-0 hover:bg-paper-raised/45">
-                  <td className="py-2.5 pl-4 pr-3">
+                <tr key={p.code} className="border-b border-rule transition-colors hover:bg-paper-raised/45">
+                  <td className="py-2.5 pr-3">
                     <Link href={`/parks/${p.code}`} className="block font-medium no-underline hover:underline">
                       {p.name}
                     </Link>
@@ -282,7 +296,7 @@ export default function ParkDirectory({
                       '—'
                     )}
                   </td>
-                  <td className="hidden py-2.5 pr-4 text-right font-mono text-xs text-ink-muted tabular sm:table-cell">
+                  <td className="hidden py-2.5 text-right font-mono text-xs text-ink-muted tabular sm:table-cell">
                     {p.lastChangeAt ? formatInstantDay(p.lastChangeAt) : '—'}
                   </td>
                 </tr>

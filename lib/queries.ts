@@ -13,6 +13,7 @@ import {
   fetchParksByCode,
   fetchParkRowsForIds,
   fetchParks,
+  fetchPollRuns,
   fetchRowsBefore,
   searchRows,
   fetchRowsForAlerts,
@@ -22,6 +23,7 @@ import {
   type RowCursor,
 } from '@/lib/alert-rows'
 import { classifyChanges, groupAlerts, type AlertRecord, type Change } from '@/lib/alert-history'
+import { aggregatePollRunsByDay } from '@/lib/coverage'
 import { categoryKey, type CategoryKey } from '@/lib/categories'
 import { designationGroup } from '@/lib/designation'
 import { CATEGORY_NAMES, formatCursor, parseCursor, type ChangeFilters } from '@/lib/filters'
@@ -35,12 +37,19 @@ import {
   type CategoryTransitionSummary,
   type HazardGeography,
 } from '@/lib/analytics'
+import { extractVolatileAlerts, type VolatileAlertItem } from '@/lib/data-science'
 
 const REVALIDATE_SECONDS = 300
 
 function cached<A extends unknown[], R>(fn: (...args: A) => Promise<R>, key: string) {
   return cache(unstable_cache(fn, [key], { revalidate: REVALIDATE_SECONDS, tags: ['alerts'] }))
 }
+
+/** Daily completed poll counts from Supabase `poll_runs` (Eastern day keys). */
+export const getPollRunCoverage = cached(async (): Promise<Record<string, { ok: number; fail: number; era: 'github' | 'era2' }>> => {
+  const rows = await fetchPollRuns()
+  return aggregatePollRunsByDay(rows, (iso) => dayKey(iso))
+}, 'poll-run-coverage')
 
 export interface AlertSummary {
   parkCode: string
@@ -51,6 +60,7 @@ export interface AlertSummary {
   isActive: boolean
   firstSeenAt: string
   latestSeenAt: string
+  removedAt?: string | null
   versionCount: number
   /** NPS date of the earliest recorded version (YYYY-MM-DD), if NPS gave one. */
   firstNpsDate: string | null
@@ -91,6 +101,8 @@ export interface SiteIndex {
   hazardGeo: HazardGeography
   /** Version-to-version category escalations and downgrades across the archive. */
   transitions: CategoryTransitionSummary
+  /** Top most-edited alerts with lightweight version ticks for Trends seismograph gallery. */
+  volatileAlerts: VolatileAlertItem[]
 }
 
 /** One pass over every row: per-park and per-alert summaries for the directory and home page. */
@@ -124,6 +136,7 @@ export const getSiteIndex = cached(async (): Promise<SiteIndex> => {
       isActive: r.isActive,
       firstSeenAt: r.firstSeenAt,
       latestSeenAt: r.current.seenAt,
+      removedAt: r.removedAt,
       versionCount: r.versions.length,
       firstNpsDate: firstNpsDay(r),
       editSeenAt: r.versions.slice(0, -1).map((v) => v.seenAt).reverse(),
@@ -153,6 +166,7 @@ export const getSiteIndex = cached(async (): Promise<SiteIndex> => {
   const hazards = hazardCalendar(records, months)
   const hazardGeo = computeHazardGeography(records, parkLookupById, months)
   const transitions = computeCategoryTransitions(records, parkLookupById)
+  const volatileAlerts = extractVolatileAlerts(records, parkLookupById, 8)
 
   // Collapse locale-prefixed park rows (e.g. "es-es/cham") into their canonical code.
   const canonicalParks = new Map<string, ParkRow>()
@@ -169,6 +183,7 @@ export const getSiteIndex = cached(async (): Promise<SiteIndex> => {
     hazards,
     hazardGeo,
     transitions,
+    volatileAlerts,
     parks: [...canonicalParks.values()]
       .map((p) => {
         const stat = perCode.get(p.park_code)

@@ -1,10 +1,14 @@
 import type { Metadata } from 'next'
 import TitleBand from '@/app/components/TitleBand'
+import ActiveStockChart from '@/app/components/ActiveStockChart'
 import HazardAtlas from '@/app/components/HazardAtlas'
+import SeasonalMapAtlas from '@/app/components/SeasonalMapAtlas'
 import SystemPulseCalendar from '@/app/components/SystemPulseCalendar'
-import ParkBehaviorChart from '@/app/components/ParkBehaviorChart'
+import ActiveAgeBeeswarm from '@/app/components/ActiveAgeBeeswarm'
+import SurvivalCurveChart from '@/app/components/SurvivalCurveChart'
 import CategoryTransitionMatrix from '@/app/components/CategoryTransitionMatrix'
-import AlertAgeChart from '@/app/components/AlertAgeChart'
+import ParkBehaviorChart from '@/app/components/ParkBehaviorChart'
+import { TrendsFilterProvider } from '@/app/components/TrendsFilterContext'
 import { getTrendsData } from '@/lib/insights-data'
 
 // Rendered per request; data comes from the five-minute cache in lib/queries.ts.
@@ -12,7 +16,7 @@ export const dynamic = 'force-dynamic'
 
 const title = 'Trends'
 const description =
-  'One-year historical patterns across National Park Service alerts: hazard geography, multi-park spikes, severity escalations, park severity profiles, and alert longevity.'
+  'National Park Service alerts recorded since January 2026: volume, topics by park and season, active alert age, category changes, and park comparisons.'
 
 export const metadata: Metadata = {
   title: 'National Park alert trends',
@@ -33,8 +37,18 @@ function monthShort(m: string) {
 
 export default async function TrendsPage() {
   const now = nowIso()
-  const { hazardAtlas, pulse, behavior, transitions, stale, ageBuckets, totalAlerts } =
-    await getTrendsData(now)
+  const {
+    hazardAtlas,
+    allParkCoords,
+    posted,
+    postedExplorer,
+    survival,
+    ageSummary,
+    pulse,
+    behavior,
+    transitions,
+    totalAlerts,
+  } = await getTrendsData(now)
 
   const thisMonth = now.slice(0, 7)
   const dayOfMonth = Number(now.slice(8, 10))
@@ -53,34 +67,54 @@ export default async function TrendsPage() {
           </span>
         }
       >
-        <p>Seasonal hazard geography, multi-park spikes, severity escalations, and alert longevity.</p>
+        <p>National Park Service alerts recorded since Jan 2, 2026.</p>
       </TitleBand>
 
-      <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8">
-        <Section id="hazards" heading="Hazards across the U.S." flush>
-          <HazardAtlas atlas={hazardAtlas} partialMonthNote={partialMonthNote} />
+      <TrendsFilterProvider>
+        <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8">
+          <Section id="posted" heading="Alerts posted" meta={`${fmt(posted.totalPosted)} in 2026`} flush>
+            <ActiveStockChart
+              posted={posted}
+              shockwaves={pulse.shockwaves}
+              postedExplorer={postedExplorer}
+              allParkCoords={allParkCoords}
+            />
+          </Section>
+
+          <Section id="topics" heading="Alert topics">
+            <HazardAtlas atlas={hazardAtlas} allParkCoords={allParkCoords} partialMonthNote={partialMonthNote} />
+          </Section>
+
+          <Section id="season" heading="By season" meta={`${fmt(allParkCoords.length)} parks`}>
+            <SeasonalMapAtlas
+              atlas={hazardAtlas}
+              allParkCoords={allParkCoords}
+              partialMonthNote={partialMonthNote}
+            />
+          </Section>
+
+        <Section id="daily" heading="Daily count" meta={`${fmt(pulse.totalPosted)} posted`}>
+          <SystemPulseCalendar pulse={pulse} />
         </Section>
 
-        <Section id="pulse" heading="Daily system pulse" meta={`${fmt(pulse.totalPosted)} posted`}>
-          <SystemPulseCalendar pulse={pulse} />
+        <Section id="age" heading="Age of active alerts" meta={`${fmt(ageSummary.points.length)} active`}>
+          <ActiveAgeBeeswarm summary={ageSummary} exactRemovedCount={survival.exactRemovedCount} />
+          {survival.exactRemovedCount >= 30 && <SurvivalCurveChart summary={survival} />}
         </Section>
 
         <Section
           id="transitions"
-          heading="Severity changes"
-          meta={`${fmt(transitions.totalTransitions)} changes`}
+          heading="Category changes"
+          meta={`${fmt(transitions.totalTransitions)} ${transitions.totalTransitions === 1 ? 'change' : 'changes'}`}
         >
           <CategoryTransitionMatrix transitions={transitions} />
         </Section>
 
-        <Section id="parks" heading="Alert volume vs. severity" meta={`${fmt(behavior.points.length)} parks`}>
+        <Section id="parks" heading="By park" meta={`${fmt(behavior.points.length)} parks`}>
           <ParkBehaviorChart behavior={behavior} />
         </Section>
-
-        <Section id="staleness" heading="Active alert age" meta={`${fmt(stale.postedNow)} active`}>
-          <AlertAgeChart buckets={ageBuckets} totalActive={stale.postedNow} />
-        </Section>
-      </main>
+        </main>
+      </TrendsFilterProvider>
     </>
   )
 }
@@ -99,8 +133,8 @@ function Section({
   children: React.ReactNode
 }) {
   return (
-    <section id={id} aria-labelledby={`${id}-heading`} className={`scroll-mt-6 ${flush ? '' : 'mt-12'}`}>
-      <div className="mb-3 flex items-baseline justify-between gap-4 border-b border-rule-strong pb-2">
+    <section id={id} aria-labelledby={`${id}-heading`} className={`scroll-mt-6 ${flush ? '' : 'mt-14'}`}>
+      <div className="mb-4 flex items-baseline justify-between gap-4 border-b border-rule-strong pb-2">
         <h2 id={`${id}-heading`} className="text-lg font-semibold">
           {heading}
         </h2>

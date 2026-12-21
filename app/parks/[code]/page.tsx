@@ -67,7 +67,7 @@ export default async function ParkPage({ params }: Params) {
           </span>
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
             <Link href={`/changes?park=${park.park_code}`} className="text-ink-muted hover:text-ink">
-              Changes
+              Alert log
             </Link>
             <a href="#lookup-heading" className="text-ink-muted hover:text-ink">
               Date lookup
@@ -83,15 +83,15 @@ export default async function ParkPage({ params }: Params) {
         </div>
       </TitleBand>
 
-      <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8 *:max-w-4xl">
+      <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8">
         <section aria-labelledby="current-heading">
           <h2 id="current-heading" className="border-b border-rule-strong pb-2 text-lg font-semibold">
             Posted now
           </h2>
           {current.length === 0 ? (
-            <p className="mt-4 border border-rule bg-surface px-5 py-6 text-sm text-ink-muted">No alerts posted right now.</p>
+            <p className="py-6 text-sm text-ink-muted">No alerts posted right now.</p>
           ) : (
-            <div>
+            <div className="divide-y divide-rule border-b border-rule">
               {current.map((alert) => (
                 <AlertCard key={alert.npsAlertId} alert={alert} parkCode={park.park_code} />
               ))}
@@ -100,37 +100,35 @@ export default async function ParkPage({ params }: Params) {
         </section>
 
         {allRecords.length > 0 && (
-          <section aria-labelledby="profile-heading" className="mt-10">
-            <h2 id="profile-heading" className="mb-3 border-b border-rule-strong pb-2 text-lg font-semibold">
-              1-year profile
+          <section aria-labelledby="profile-heading" className="mt-12">
+            <h2 id="profile-heading" className="mb-4 border-b border-rule-strong pb-2 text-lg font-semibold">
+              By month &amp; topic
             </h2>
             <ParkSeasonality dossier={dossier} parkCode={park.park_code} totalAlerts={allRecords.length} />
           </section>
         )}
 
-        <section aria-labelledby="year-heading" className="mt-10">
-          <h2 id="year-heading" className="mb-3 border-b border-rule-strong pb-2 text-lg font-semibold">
+        <section aria-labelledby="year-heading" className="mt-12">
+          <h2 id="year-heading" className="mb-4 border-b border-rule-strong pb-2 text-lg font-semibold">
             Alert timeline
           </h2>
           <ParkTimeline records={allRecords} parkCode={park.park_code} now={now} />
         </section>
 
         {past.length > 0 && (
-          <section aria-labelledby="past-heading" className="mt-10">
-            <h2 id="past-heading" className="mb-3 border-b border-rule-strong pb-2 text-lg font-semibold">
+          <section aria-labelledby="past-heading" className="mt-12">
+            <h2 id="past-heading" className="mb-4 border-b border-rule-strong pb-2 text-lg font-semibold">
               No longer posted
             </h2>
             <PastAlertTable records={past} parkCode={park.park_code} now={now} />
           </section>
         )}
 
-        <section aria-labelledby="lookup-heading" className="mt-10 scroll-mt-6">
-          <h2 id="lookup-heading" className="mb-3 border-b border-rule-strong pb-2 text-lg font-semibold">
+        <section aria-labelledby="lookup-heading" className="mt-12 scroll-mt-6">
+          <h2 id="lookup-heading" className="mb-4 border-b border-rule-strong pb-2 text-lg font-semibold">
             Posted on a date
           </h2>
-          <div className="border border-rule bg-surface p-4 sm:p-5">
-            <DateLookupForm parkCode={park.park_code} />
-          </div>
+          <DateLookupForm parkCode={park.park_code} />
         </section>
       </main>
     </>
