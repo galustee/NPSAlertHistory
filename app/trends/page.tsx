@@ -11,7 +11,7 @@ import ParkBehaviorChart from '@/app/components/ParkBehaviorChart'
 import { TrendsFilterProvider } from '@/app/components/TrendsFilterContext'
 import { getTrendsData } from '@/lib/insights-data'
 
-// Rendered per request; data comes from the five-minute cache in lib/queries.ts.
+// Rendered per request; data comes from the shared copy in lib/archive.ts.
 export const dynamic = 'force-dynamic'
 
 const title = 'Trends'

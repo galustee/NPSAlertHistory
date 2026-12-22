@@ -11,7 +11,7 @@ import { formatDayKey } from '@/lib/time'
 import { inEffectDuring, isValidDay, RECORD_START_DAY, shiftYears, type InEffect } from '@/lib/timeline'
 import { parkCodeSchema } from '@/lib/validation'
 
-// Rendered per request; data comes from the five-minute cache in lib/queries.ts.
+// Rendered per request; data comes from the shared copy in lib/archive.ts.
 export const dynamic = 'force-dynamic'
 
 const MAX_RANGE_DAYS = 366

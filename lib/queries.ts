@@ -1,15 +1,14 @@
 // Server-side data access for pages. Pages call these directly; they never
 // fetch the site's own API routes.
 //
-// Pages render per request (so builds never need the database) and results are
-// held in Next's data cache for five minutes under the 'alerts' tag. Rows come
-// through ALERT_ROWS, so everything here works before and after the era 2
-// cutover.
+// Pages render per request (so builds never need the database), but the rows
+// come from the shared in-memory copy in lib/archive.ts, which is at most a few
+// minutes old. Do not add per-page database reads: crawlers request thousands
+// of distinct pages a day, and each read counts against Supabase's egress quota.
 
 import { cache } from 'react'
 import { unstable_cache } from 'next/cache'
 import {
-  fetchEveryRow,
   fetchParksByCode,
   fetchParkRowsForIds,
   fetchParks,
@@ -18,6 +17,7 @@ import {
   searchRows,
   fetchRowsForAlerts,
   fetchParkRowsByAlertPrefix,
+  oncePerArchive,
   type AlertRow,
   type ParkRow,
   type RowCursor,
@@ -106,8 +106,7 @@ export interface SiteIndex {
 }
 
 /** One pass over every row: per-park and per-alert summaries for the directory and home page. */
-export const getSiteIndex = cached(async (): Promise<SiteIndex> => {
-  const [parks, rows] = await Promise.all([fetchParks(), fetchEveryRow()])
+export const getSiteIndex = oncePerArchive(({ parks, rows }): SiteIndex => {
   const parkById = new Map(parks.map((p) => [p.id, p]))
   const parkLookupById = new Map(
     parks
@@ -204,7 +203,7 @@ export const getSiteIndex = cached(async (): Promise<SiteIndex> => {
     alerts,
     activeByCategory,
   }
-}, 'site-index')
+}, () => dayKey(new Date()))
 
 export interface ParkStats {
   recorded: number
@@ -219,7 +218,7 @@ export interface ParkDetail {
   stats: ParkStats
 }
 
-export const getPark = cached(async (code: string): Promise<ParkDetail | null> => {
+export const getPark = cache(async (code: string): Promise<ParkDetail | null> => {
   const clean = canonicalParkCode(code)
   const matched = await fetchParksByCode(clean)
   if (matched.length === 0) return null
@@ -241,14 +240,14 @@ export const getPark = cached(async (code: string): Promise<ParkDetail | null> =
       mostEdited,
     },
   }
-}, 'park')
+})
 
 export interface AlertDetail {
   park: ParkRow
   alert: AlertRecord
 }
 
-export const getAlert = cached(async (code: string, rawAlertId: string): Promise<AlertDetail | null> => {
+export const getAlert = cache(async (code: string, rawAlertId: string): Promise<AlertDetail | null> => {
   const clean = canonicalParkCode(code)
   const matched = await fetchParksByCode(clean)
   if (matched.length === 0) return null
@@ -268,7 +267,7 @@ export const getAlert = cached(async (code: string, rawAlertId: string): Promise
   const rawLower = rawAlertId.trim().toLowerCase()
   const bySlug = alerts.find((a) => alertSlug(a.npsAlertId, a.current.title) === rawLower)
   return { park, alert: bySlug ?? alerts[0] }
-}, 'alert')
+})
 
 export interface ChangeWithPark extends Change {
   park: { code: string; name: string }
@@ -293,7 +292,7 @@ function shiftDay(day: string, days: number): string {
  * Real changes (new alerts and edits), newest first, matching the filters.
  * Re-indexed copies with identical wording are never counted.
  */
-export const getChanges = cached(async (filters: ChangeFilters, limit: number): Promise<ChangePage> => {
+export const getChanges = cache(async (filters: ChangeFilters, limit: number): Promise<ChangePage> => {
   const parks = await fetchParks()
   const parkById = new Map(parks.map((p) => [p.id, p]))
   const matchedParkIds = filters.park
@@ -367,7 +366,7 @@ export const getChanges = cached(async (filters: ChangeFilters, limit: number): 
   // Older than the lower date bound means nothing further can match.
   if (last && filters.from && dayKey(last.fetched_at) < filters.from) last = null
   return { changes: out, nextBefore: last ? formatCursor(last.fetched_at, last.id) : null }
-}, 'changes')
+})
 
 /** Recent real changes (new alerts and edits), newest first. */
 export async function getRecentChanges(limit: number): Promise<ChangeWithPark[]> {
@@ -383,7 +382,7 @@ export interface SearchHit {
 }
 
 /** Alerts with any wording that contains the phrase, grouped by alert, newest first. */
-export const searchAlerts = cached(async (phrase: string): Promise<SearchHit[]> => {
+export const searchAlerts = cache(async (phrase: string): Promise<SearchHit[]> => {
   const rows = await searchRows(phrase)
   if (rows.length === 0) return []
   const matchIds = new Set(rows.map((r) => r.id))
@@ -401,4 +400,4 @@ export const searchAlerts = cached(async (phrase: string): Promise<SearchHit[]> 
     })
     .filter((h) => h.parkCode)
     .sort((a, b) => Number(b.alert.isActive) - Number(a.alert.isActive) || b.alert.current.seenAt.localeCompare(a.alert.current.seenAt))
-}, 'search')
+})

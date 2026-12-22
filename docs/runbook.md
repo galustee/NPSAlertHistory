@@ -1,6 +1,6 @@
 # Operations runbook
 
-Four things can go wrong in production. Each section says how you find out,
+Five things can go wrong in production. Each section says how you find out,
 what to do, and how to confirm it is fixed.
 
 Monitoring in place:
@@ -106,3 +106,29 @@ psql "$TARGET_DATABASE_URL" -c "select count(*) from parks;" -c "select count(*)
 
 Restore into production only after pausing polling, and only from a dump you
 have restored somewhere else first.
+
+## 5. Supabase egress is climbing
+
+The free plan allows 5 GB a month. Over that, Supabase starts a grace period
+and then answers every request with HTTP 402.
+
+**Detect.** Supabase > organization > Usage > Egress per day. Normal is about
+20 MB a day for the live site plus the poller, and more on days when previews
+are being used, since each preview environment keeps its own cache.
+
+**Act.**
+1. Supabase > Observability > Query Performance, sorted by calls. Pages should
+   only cause the few queries in `lib/archive.ts`. Any other `alerts_compat`
+   query with a high call count is a page reading the database directly; move it
+   onto the shared copy.
+2. If the `fetched_at` range queries run far more than about a dozen times a
+   day, look in the Vercel logs for `items over 2MB can not be cached`. A month
+   has outgrown the cache limit and needs a smaller range in
+   `lib/archive-merge.ts`.
+3. Vercel > Firewall > Traffic shows which crawlers are responsible.
+
+After changing old rows by hand, pages keep the previous copy until the next
+day (01:00 UTC). Redeploying does not clear it; purge the data cache in Vercel
+to see the change sooner.
+
+**Confirm.** The next full day on the egress chart is back to normal.
