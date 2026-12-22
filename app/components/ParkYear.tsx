@@ -3,8 +3,8 @@ import CauseMark from '@/app/components/CauseMark'
 import type { AlertRecord } from '@/lib/alert-history'
 import { causeOf } from '@/lib/causes'
 import { alertPath } from '@/lib/paths'
-import { dayKey } from '@/lib/time'
-import { alertSpan, monthsBetween, RECORD_START_DAY } from '@/lib/timeline'
+import { dayKey, formatNpsDate } from '@/lib/time'
+import { alertSpan, firstNpsDay, monthsBetween, postedDay, RECORD_START_DAY } from '@/lib/timeline'
 
 const SHOWN = 40
 const DAY_MS = 86_400_000
@@ -20,11 +20,10 @@ interface Row {
   cause: ReturnType<typeof causeOf>
   left: number
   width: number
-  /** Up before the record began, so the real start is earlier than drawn. */
-  openStart: boolean
   /** Taken down some time after the bar stops. */
   openEnd: boolean
   dates: string
+  from: string
 }
 
 function rowsFor(records: AlertRecord[], parkCode: string, now: string): { rows: Row[]; first: string; today: string } {
@@ -33,14 +32,13 @@ function rowsFor(records: AlertRecord[], parkCode: string, now: string): { rows:
   const span = Math.max(1, at(today) + 1 - t0)
   const pct = (d: string) => ((Math.max(at(d), t0) - t0) / span) * 100
   const rows = [...records]
-    .sort((a, b) => b.firstSeenAt.localeCompare(a.firstSeenAt))
     .map((a) => {
       const s = alertSpan(a, now)
-      const from = dayKey(s.start)
+      const from = postedDay(a.firstSeenAt, firstNpsDay(a))
       const to = dayKey(s.end)
       const left = pct(from)
       const oldest = a.versions[a.versions.length - 1]
-      const start = s.startCensored ? 'Up before Jan 2' : short(from)
+      const start = s.startCensored ? `Since ${formatNpsDate(from)}` : short(from)
       const dates = s.ongoing
         ? `${start}, still posted`
         : from === to && !s.startCensored
@@ -53,11 +51,12 @@ function rowsFor(records: AlertRecord[], parkCode: string, now: string): { rows:
         cause: causeOf(oldest.title, oldest.description),
         left,
         width: ((at(to) + 1 - Math.max(at(from), t0)) / span) * 100,
-        openStart: s.startCensored,
         openEnd: !s.endKnown,
         dates,
+        from,
       }
     })
+    .sort((a, b) => b.from.localeCompare(a.from))
   return { rows, first: RECORD_START_DAY, today }
 }
 
