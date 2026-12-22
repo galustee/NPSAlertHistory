@@ -3,7 +3,7 @@ import Link from 'next/link'
 export default function SiteFooter() {
   return (
     <footer className="mt-16 border-t border-rule">
-      <div className="mx-auto flex max-w-5xl flex-col gap-2 px-5 py-6 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between sm:px-8">
+      <div className="mx-auto flex max-w-7xl flex-col gap-2 px-5 py-6 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between sm:px-8">
         <p>
           Data from the{' '}
           <a href="https://www.nps.gov/subjects/developer/index.htm" rel="noopener noreferrer">

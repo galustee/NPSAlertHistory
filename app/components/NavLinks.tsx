@@ -22,7 +22,7 @@ export default function NavLinks() {
             <Link
               href={item.href}
               aria-current={current ? 'page' : undefined}
-              className={`block px-2 py-2 text-sm no-underline transition-colors sm:py-1.5 ${
+              className={`block px-2 py-2 text-base no-underline transition-colors sm:py-1.5 ${
                 current
                   ? 'font-semibold text-ink underline decoration-[var(--chart)] decoration-2 underline-offset-[6px]'
                   : 'text-ink-muted hover:text-ink'

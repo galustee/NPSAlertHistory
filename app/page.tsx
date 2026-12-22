@@ -1,14 +1,18 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
+import DateLookup from '@/app/components/DateLookup'
+import HomeDashboard, { type DispatchItem } from '@/app/components/HomeDashboard'
+import HomeTimeline, { type HomeTimelinePark } from '@/app/components/HomeTimeline'
+import ParkFinder from '@/app/components/ParkFinder'
 import TitleBand from '@/app/components/TitleBand'
-import HomeDashboard, { type DispatchItem, type HomeTopicItem } from '@/app/components/HomeDashboard'
-import type { HomeTimelineAlert, HomeTimelinePark } from '@/app/components/HomeTimelinePreview'
 import { getChanges, getSiteIndex, type ChangeWithPark } from '@/lib/queries'
 import { categoryKey } from '@/lib/categories'
 import { getParkGeo } from '@/lib/park-locations'
 import { historicalParkMapData, projectPark } from '@/lib/park-map'
-import { alertPath, compactAlertId, NON_GEOGRAPHIC_PARK_CODES } from '@/lib/paths'
-import { dayKey, formatClock, formatInstantDay } from '@/lib/time'
-import { monthsBetween, postedBeforeRecord, RECORD_START_DAY } from '@/lib/timeline'
+import { alertPath, NON_GEOGRAPHIC_PARK_CODES } from '@/lib/paths'
+import { dayKey } from '@/lib/time'
+import { summaryToTimeline, type TimelineAlert } from '@/lib/timeline-rows'
+import { monthsBetween, RECORD_START_DAY } from '@/lib/timeline'
 
 // Rendered per request; data comes from the shared copy in lib/archive.ts.
 export const dynamic = 'force-dynamic'
@@ -17,48 +21,28 @@ export const metadata: Metadata = { alternates: { canonical: '/' } }
 
 const fmt = (n: number) => n.toLocaleString('en-US')
 
-function groupRecentAlerts(changes: ChangeWithPark[]): DispatchItem[] {
-  const seen = new Map<string, { primary: ChangeWithPark; parks: { code: string; name: string }[] }>()
-  const order: string[] = []
-
-  for (const c of changes) {
-    if (c.kind !== 'posted') continue
-    // Collapse simultaneous identical cross-park alerts within the same hour bucket
-    const hourKey = c.row.fetched_at.slice(0, 13)
-    const key = `${hourKey}|${c.row.category ?? ''}|${c.row.title}|${c.row.description ?? ''}`
+/** The newest alerts, with one entry for a notice several parks posted at once. */
+function newestAlerts(changes: ChangeWithPark[]): DispatchItem[] {
+  const seen = new Map<string, DispatchItem>()
+  for (const { row, park, day } of changes) {
+    const key = [day, row.category, row.title, row.description].join('|')
     const existing = seen.get(key)
     if (existing) {
-      if (!existing.parks.some((p) => p.code === c.park.code)) {
-        existing.parks.push({ code: c.park.code, name: c.park.name })
-      }
-    } else {
-      seen.set(key, { primary: c, parks: [{ code: c.park.code, name: c.park.name }] })
-      order.push(key)
+      if (!existing.parks.some((p) => p.code === park.code)) existing.parks.push(park)
+      continue
     }
+    const text = (row.description ?? '').trim()
+    seen.set(key, {
+      id: row.id,
+      href: alertPath(park.code, row.nps_alert_id, row.title),
+      parks: [park],
+      title: row.title,
+      categoryKey: categoryKey(row.category),
+      day,
+      text: text ? text.slice(0, 240) : null,
+    })
   }
-
-  const nowDay = dayKey(new Date())
-
-  return order.map((key) => {
-    const { primary: c, parks } = seen.get(key)!
-    const desc = (c.row.description ?? '').trim()
-    const excerptText = desc ? (desc.length > 140 ? desc.slice(0, 139).trimEnd() + '…' : desc) : null
-
-    const itemDay = dayKey(c.row.fetched_at)
-    const timeLabel = itemDay === nowDay ? formatClock(c.row.fetched_at) : formatInstantDay(c.row.fetched_at)
-
-    return {
-      id: c.row.id,
-      href: alertPath(c.park.code, c.row.nps_alert_id, c.row.title),
-      parks,
-      title: c.row.title,
-      category: c.row.category,
-      categoryKey: categoryKey(c.row.category),
-      seenAt: new Date(c.row.fetched_at).toISOString(),
-      timeLabel,
-      excerptText,
-    }
-  })
+  return [...seen.values()]
 }
 
 export default async function Home() {
@@ -72,13 +56,10 @@ export default async function Home() {
   const months = monthsBetween(RECORD_START_DAY.slice(0, 7), dayKey(now).slice(0, 7))
   const postedNow = parks.reduce((n, p) => n + p.activeAlerts, 0)
 
-  const dispatch = groupRecentAlerts(changes)
-
-  const topTopics: HomeTopicItem[] = [...hazardGeo.rows]
+  const topics = [...hazardGeo.rows]
     .filter((r) => r.totalAlerts > 0)
     .sort((a, b) => b.totalAlerts - a.totalAlerts || a.label.localeCompare(b.label))
     .slice(0, 6)
-    .map((r) => ({ label: r.label, search: r.search, alerts: r.totalAlerts, parks: r.totalParks }))
 
   const mapData =
     geo.size > 0
@@ -101,23 +82,11 @@ export default async function Home() {
     }
   }
 
-  // Build compact timeline data for all flagship National Parks (zero extra DB queries).
-  const alertsByNp = new Map<string, HomeTimelineAlert[]>()
+  const alertsByNp = new Map<string, TimelineAlert[]>()
   for (const a of alerts) {
     if (!npCodeSet.has(a.parkCode)) continue
     const list = alertsByNp.get(a.parkCode) ?? []
-    const end = a.isActive ? now : a.removedAt ?? a.latestSeenAt
-    const endKnown = a.isActive || Boolean(a.removedAt)
-    list.push({
-      id: compactAlertId(a.npsAlertId),
-      title: a.title,
-      category: categoryKey(a.category),
-      start: a.firstSeenAt,
-      end,
-      ongoing: a.isActive,
-      endKnown,
-      startCensored: postedBeforeRecord(a.firstSeenAt, a.firstNpsDate),
-    })
+    list.push(summaryToTimeline(a, now))
     alertsByNp.set(a.parkCode, list)
   }
 
@@ -128,40 +97,81 @@ export default async function Home() {
       const list = alertsByNp.get(p.code) ?? []
       // Cap per-park payload at 40 most recent/ongoing alerts so SSR HTML stays lightweight.
       list.sort((a, b) => Number(b.ongoing) - Number(a.ongoing) || b.end.localeCompare(a.end))
-      const loc = geo.get(p.code)
       return {
         code: p.code,
         name: p.name,
-        ...(loc?.states ? { states: loc.states } : {}),
         activeCount: p.activeAlerts,
         totalCount: p.recordedAlerts,
         alerts: list.slice(0, 40),
       }
     })
 
+  const parkOptions = parks.map((p) => ({ code: p.code, name: p.name }))
+  const today = dayKey(now)
+
   return (
     <>
       <TitleBand
         title="National Park alerts"
         aside={
-          <span className="font-mono text-xs text-ink-muted tabular">
-            {fmt(postedNow)} active · {fmt(alerts.length)} archived since Jan 2, 2026
-          </span>
+          <div className="w-full sm:w-96">
+            <ParkFinder parks={parkOptions} />
+          </div>
         }
-      />
+      >
+        <p>
+          {fmt(postedNow)} posted now. {fmt(alerts.length)} kept since January 2, 2026.
+        </p>
+      </TitleBand>
 
-      <main id="main" className="mx-auto max-w-5xl px-5 py-5 sm:px-8">
+      <main id="main" className="mx-auto max-w-7xl px-5 py-7 sm:px-8">
         <HomeDashboard
           mapParks={mapData.parks}
           allParkCoords={allParkCoords}
           npParkCoords={npParkCoords}
           months={mapData.months}
-          dispatch={dispatch}
-          parksForDatalist={parks.map((p) => ({ code: p.code, name: p.name }))}
-          timelineParks={timelineParks}
-          topTopics={topTopics}
-          now={now}
+          dispatch={newestAlerts(changes)}
         />
+
+        {timelineParks.length > 0 && <HomeTimeline parks={timelineParks} now={now} />}
+
+        <div className="mt-16 grid gap-x-12 gap-y-12 lg:grid-cols-2 lg:items-start">
+          <section aria-labelledby="lookup-heading">
+            <h2 id="lookup-heading" className="mb-4 border-b border-rule-strong pb-2 text-lg font-semibold leading-tight">
+              What was posted on a given day
+            </h2>
+            <DateLookup parks={parkOptions} today={today} defaultCode={timelineParks[0]?.code ?? parks[0]?.code ?? ''} />
+          </section>
+
+          {topics.length > 0 && (
+            <section aria-labelledby="topics-heading">
+              <div className="flex items-baseline justify-between gap-4 border-b border-rule-strong pb-2">
+                <h2 id="topics-heading" className="text-lg font-semibold leading-tight">
+                  What alerts mention
+                </h2>
+                <Link href="/trends" className="text-sm">
+                  Trends
+                </Link>
+              </div>
+              <ol className="divide-y divide-rule border-b border-rule text-sm">
+                {topics.map((t) => (
+                  <li key={t.label}>
+                    <Link
+                      href={`/search?q=${encodeURIComponent(t.search)}`}
+                      className="group grid grid-cols-[9rem_1fr_3rem] items-center gap-3 py-2 no-underline"
+                    >
+                      <span className="truncate font-medium group-hover:underline">{t.label}</span>
+                      <span aria-hidden="true" className="h-2.5">
+                        <span className="block h-full bg-chart" style={{ width: `${(t.totalAlerts / topics[0].totalAlerts) * 100}%` }} />
+                      </span>
+                      <span className="text-right">{fmt(t.totalAlerts)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+        </div>
       </main>
     </>
   )

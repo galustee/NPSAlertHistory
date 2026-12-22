@@ -2,6 +2,7 @@
 // the daily parts and the live part fit back together. No I/O.
 
 import type { AlertRow, ParkRow } from '@/lib/alert-rows'
+import { tidyParkName } from '@/lib/park-names'
 
 export type StoredRow = Omit<AlertRow, 'is_active'>
 
@@ -65,5 +66,6 @@ export function mergeArchive(
     removed_at: activeAlerts.has(r.nps_alert_id) ? null : removed.get(r.id) ?? r.removed_at ?? null,
   }))
   const known = new Set(dailyParks.map((p) => p.id))
-  return { rows, parks: [...dailyParks, ...live.parks.filter((p) => !known.has(p.id))] }
+  const parks = [...dailyParks, ...live.parks.filter((p) => !known.has(p.id))]
+  return { rows, parks: parks.map((p) => ({ ...p, name: tidyParkName(p.name) })) }
 }

@@ -2,27 +2,18 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import TitleBand from '@/app/components/TitleBand'
-import Timestamp from '@/app/components/Timestamp'
+import AlertCard from '@/app/components/AlertCard'
 import DateLookupForm from '@/app/components/DateLookupForm'
-import { categoryStyle } from '@/lib/categories'
 import { getPark } from '@/lib/queries'
 import { alertPath, parkPath } from '@/lib/paths'
-import { formatDayKey } from '@/lib/time'
-import { inEffectDuring, isValidDay, RECORD_START_DAY, shiftYears, type InEffect } from '@/lib/timeline'
+import { formatDayKey, formatShortDay } from '@/lib/time'
+import { firstNpsDay, inEffectDuring, isValidDay, postedDay, RECORD_START_DAY, shiftYears, type InEffect } from '@/lib/timeline'
 import { parkCodeSchema } from '@/lib/validation'
 
 // Rendered per request; data comes from the shared copy in lib/archive.ts.
 export const dynamic = 'force-dynamic'
 
 const MAX_RANGE_DAYS = 366
-
-const SHORT: Record<string, string> = {
-  closure: 'Closure',
-  danger: 'Danger',
-  caution: 'Caution',
-  info: 'Info',
-  other: 'Other',
-}
 
 type Props = {
   params: Promise<{ code: string; date: string }>
@@ -69,7 +60,7 @@ export default async function DatePage(props: Props) {
   const { park, current, past, from, to } = data
   const code = park.park_code
   const today = nowIso().slice(0, 10)
-  const results = inEffectDuring([...current, ...past], from, to, nowIso())
+  const results = inEffectDuring([...current, ...past], from, to, nowIso()).sort((a, b) => start(b.alert).localeCompare(start(a.alert)))
   const certain = results.filter((r) => r.certain)
   const possible = results.filter((r) => !r.certain)
   const beforeRecord = to < RECORD_START_DAY
@@ -82,28 +73,27 @@ export default async function DatePage(props: Props) {
   return (
     <>
       <TitleBand
-        size="md"
         title={label(from, to)}
         kicker={
-          <Link href={parkPath(code)} className="text-ink-muted no-underline hover:text-ink hover:underline">
-            ← {park.name}
+          <Link href={parkPath(code)} className="text-ink-muted hover:text-ink">
+            {park.name}
           </Link>
         }
       />
 
-      <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8">
+      <main id="main" className="mx-auto max-w-7xl px-5 py-6 sm:px-8">
         <div className="mb-8 border-b border-rule pb-5">
           <DateLookupForm parkCode={code} from={from} to={range ? to : ''} />
           {(lastYear.to >= RECORD_START_DAY || nextYear.from <= today) && (
             <nav aria-label="Other dates" className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
               {lastYear.to >= RECORD_START_DAY && (
                 <Link href={href(lastYear.from, lastYear.to)} className="text-ink-muted no-underline hover:text-ink hover:underline">
-                  Same dates in {lastYear.from.slice(0, 4)} →
+                  Same dates in {lastYear.from.slice(0, 4)}
                 </Link>
               )}
               {nextYear.from <= today && (
                 <Link href={href(nextYear.from, nextYear.to)} className="text-ink-muted no-underline hover:text-ink hover:underline">
-                  Same dates in {nextYear.from.slice(0, 4)} →
+                  Same dates in {nextYear.from.slice(0, 4)}
                 </Link>
               )}
             </nav>
@@ -117,64 +107,46 @@ export default async function DatePage(props: Props) {
         ) : from > today ? (
           <p className="py-4 text-sm text-ink-muted">These dates are in the future.</p>
         ) : (
-          <>
-            <Results heading={`Posted (${certain.length})`} items={certain} code={code} empty="None recorded." />
+          <div className={possible.length > 0 ? 'grid gap-x-14 gap-y-12 lg:grid-cols-[1.4fr_1fr] lg:items-start' : 'max-w-4xl'}>
+            <section aria-labelledby="posted-heading">
+              <h2 id="posted-heading" className="border-b border-rule-strong pb-2 text-lg font-semibold leading-tight">
+                {certain.length} {certain.length === 1 ? 'alert was' : 'alerts were'} posted
+              </h2>
+              {certain.map(({ alert, wording }) => (
+                <AlertCard key={alert.npsAlertId} wording={wording} npsAlertId={alert.npsAlertId} parkCode={code} when={`Posted ${posted(alert)}`} />
+              ))}
+            </section>
             {possible.length > 0 && (
-              <Results
-                heading={`Possibly still posted (${possible.length})`}
-                note="Posted before these dates and since taken down. Landlog began recording removals on Dec 14, 2026, so it can't say whether these were still up."
-                items={possible}
-                code={code}
-              />
+              <section aria-labelledby="possible-heading">
+                <h2 id="possible-heading" className="border-b border-rule-strong pb-2 text-lg font-semibold leading-tight">
+                  {possible.length} more may still have been up
+                </h2>
+                <p className="mt-3 text-sm text-ink-muted">
+                  They were posted earlier and have since come down. Landlog only started recording when alerts come down on December 14, 2026.
+                </p>
+                <ul className="mt-2 divide-y divide-rule border-b border-rule">
+                  {possible.map(({ alert, wording }) => (
+                    <li key={alert.npsAlertId} className="flex items-baseline justify-between gap-6 py-2">
+                      <Link href={alertPath(code, alert.npsAlertId, wording.title)} className="min-w-0 no-underline hover:underline">
+                        {wording.title}
+                      </Link>
+                      <span className="shrink-0 text-sm text-ink-muted">{posted(alert)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             )}
-          </>
+          </div>
         )}
       </main>
     </>
   )
 }
 
-function Results({ heading, note, items, code, empty }: { heading: string; note?: string; items: InEffect[]; code: string; empty?: string }) {
-  return (
-    <section className="mb-10">
-      <h2 className="mb-1 border-b border-rule-strong pb-2 text-lg font-semibold">{heading}</h2>
-      {note && <p className="mb-3 mt-2 max-w-3xl font-mono text-xs text-ink-muted">{note}</p>}
-      {items.length === 0 && empty && <p className="py-6 text-sm text-ink-muted">{empty}</p>}
-      {items.length > 0 && (
-        <ol className="divide-y divide-rule border-b border-rule">
-          {items.map(({ alert, wording }) => {
-            const style = categoryStyle(wording.category)
-            return (
-              <li
-                key={alert.npsAlertId}
-                className="py-5 pl-4"
-                style={{ borderLeft: `3px solid var(--cat-${style.key})` }}
-              >
-                <p className="flex flex-wrap items-center gap-x-2 font-mono text-xs text-ink-muted tabular">
-                  <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wide text-ink">
-                    <span
-                      aria-hidden="true"
-                      className="h-2 w-2 shrink-0 rounded-full"
-                      style={{ background: `var(--cat-${style.key})` }}
-                    />
-                    {SHORT[style.key] ?? style.label}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <Timestamp kind="seen" value={wording.seenAt} label="Seen" />
-                  <span aria-hidden="true">·</span>
-                  <span>{alert.isActive ? 'still posted' : 'no longer posted'}</span>
-                </p>
-                <h3 className="mt-1.5 max-w-3xl text-lg font-semibold leading-snug">
-                  <Link href={alertPath(code, alert.npsAlertId, alert.current.title)} className="no-underline hover:underline">
-                    {wording.title}
-                  </Link>
-                </h3>
-                <p className="mt-2 max-w-3xl whitespace-pre-line font-serif leading-relaxed">{wording.description}</p>
-              </li>
-            )
-          })}
-        </ol>
-      )}
-    </section>
-  )
+function start(a: InEffect['alert']) {
+  return postedDay(a.firstSeenAt, firstNpsDay(a))
+}
+
+function posted(a: InEffect['alert']) {
+  return formatShortDay(start(a) + 'T17:00:00Z')
 }

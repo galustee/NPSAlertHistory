@@ -8,6 +8,7 @@
 
 import type { Archive } from '@/lib/archive'
 import { ERA2 } from '@/lib/data-model'
+import { phrasePattern } from '@/lib/phrase'
 import { fetchAllRows } from '@/lib/supabase-paging'
 
 export interface ParkRow {
@@ -102,42 +103,10 @@ export async function fetchParkRowsByAlertPrefix(parkIds: string[], prefix: stri
   )
 }
 
-/** Position in the newest-first order (fetched_at desc, id asc). */
-export interface RowCursor {
-  at: string
-  id?: string
-}
-
-/** A page of version rows, newest first, strictly after `before` in that order. */
-export async function fetchRowsBefore(opts: {
-  before?: RowCursor
-  after?: string
-  category?: string
-  parkId?: string
-  limit: number
-}): Promise<AlertRow[]> {
-  // Cursors carry milliseconds while the database keeps microseconds, so
-  // compare whole milliseconds or rows from the cursor's own poll are skipped.
-  const before = opts.before ? Date.parse(opts.before.at) : Infinity
-  const beforeId = opts.before?.id
-  const after = opts.after ? Date.parse(opts.after) : -Infinity
-  return (await archive()).rows
-    .filter(
-      (r) => (!opts.category || r.category === opts.category) && (!opts.parkId || r.park_id === opts.parkId)
-    )
-    .map((row) => ({ row, at: Date.parse(row.fetched_at) }))
-    .filter(({ row, at }) => at >= after && (at < before || (!!beforeId && at === before && row.id > beforeId)))
-    .sort((a, b) => b.at - a.at || (a.row.id < b.row.id ? -1 : 1))
-    .slice(0, opts.limit)
-    .map(({ row }) => row)
-}
-
 /** Version rows whose title or description contains the phrase (case insensitive). */
 export async function searchRows(phrase: string): Promise<AlertRow[]> {
-  const needle = phrase.toLowerCase()
-  return (await archive()).rows.filter(
-    (r) => r.title.toLowerCase().includes(needle) || (r.description ?? '').toLowerCase().includes(needle)
-  )
+  const pattern = phrasePattern(phrase)
+  return (await archive()).rows.filter((r) => pattern.test(r.title) || pattern.test(r.description ?? ''))
 }
 
 /**

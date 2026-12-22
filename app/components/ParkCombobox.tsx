@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useId, useMemo, useRef, useState } from 'react'
+import { foldName } from '@/lib/park-names'
 import { parkPath } from '@/lib/paths'
 
 export interface ParkOption {
@@ -12,7 +13,7 @@ export interface ParkOption {
 const MAX_RESULTS = 8
 
 function rankMatches(parks: ParkOption[], rawQuery: string): ParkOption[] {
-  const q = rawQuery.trim().toLowerCase()
+  const q = foldName(rawQuery.trim())
   if (!q) return []
 
   const exactCode: ParkOption[] = []
@@ -21,7 +22,7 @@ function rankMatches(parks: ParkOption[], rawQuery: string): ParkOption[] {
   const contains: ParkOption[] = []
 
   for (const p of parks) {
-    const nameLower = p.name.toLowerCase()
+    const nameLower = foldName(p.name)
     if (p.code === q) {
       exactCode.push(p)
     } else if (nameLower.startsWith(q)) {
@@ -158,7 +159,7 @@ export default function ParkCombobox({
                 }`}
               >
                 <span className="truncate font-medium">{p.name}</span>
-                <span className="shrink-0 font-mono text-[0.7rem] uppercase text-ink-muted">
+                <span className="shrink-0 text-xs text-ink-muted">
                   {p.code}
                 </span>
               </li>

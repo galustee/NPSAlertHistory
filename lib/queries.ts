@@ -13,14 +13,11 @@ import {
   fetchParkRowsForIds,
   fetchParks,
   fetchPollRuns,
-  fetchRowsBefore,
   searchRows,
   fetchRowsForAlerts,
   fetchParkRowsByAlertPrefix,
   oncePerArchive,
-  type AlertRow,
   type ParkRow,
-  type RowCursor,
 } from '@/lib/alert-rows'
 import { classifyChanges, groupAlerts, type AlertRecord, type Change } from '@/lib/alert-history'
 import { aggregatePollRunsByDay } from '@/lib/coverage'
@@ -28,16 +25,10 @@ import { categoryKey, type CategoryKey } from '@/lib/categories'
 import { designationGroup } from '@/lib/designation'
 import { CATEGORY_NAMES, formatCursor, parseCursor, type ChangeFilters } from '@/lib/filters'
 import { alertSlug, canonicalParkCode, parseAlertParam } from '@/lib/paths'
-import { dayKey } from '@/lib/time'
-import { firstNpsDay, monthsBetween, RECORD_START_DAY } from '@/lib/timeline'
-import { hazardCalendar, type HazardCalendar } from '@/lib/hazards'
-import {
-  computeCategoryTransitions,
-  computeHazardGeography,
-  type CategoryTransitionSummary,
-  type HazardGeography,
-} from '@/lib/analytics'
-import { extractVolatileAlerts, type VolatileAlertItem } from '@/lib/data-science'
+import { phrasePattern } from '@/lib/phrase'
+import { dayKey, npsDateIso } from '@/lib/time'
+import { firstNpsDay, monthsBetween, postedDay, RECORD_START_DAY } from '@/lib/timeline'
+import { computeHazardGeography, type HazardGeography } from '@/lib/analytics'
 
 const REVALIDATE_SECONDS = 300
 
@@ -95,14 +86,8 @@ export interface SiteIndex {
   parks: ParkSummary[]
   alerts: AlertSummary[]
   activeByCategory: Record<CategoryKey, number>
-  /** New alerts per month mentioning each hazard. */
-  hazards: HazardCalendar
   /** Hazard mentions mapped by park and month across the full archive. */
   hazardGeo: HazardGeography
-  /** Version-to-version category escalations and downgrades across the archive. */
-  transitions: CategoryTransitionSummary
-  /** Top most-edited alerts with lightweight version ticks for Trends seismograph gallery. */
-  volatileAlerts: VolatileAlertItem[]
 }
 
 /** One pass over every row: per-park and per-alert summaries for the directory and home page. */
@@ -162,10 +147,7 @@ export const getSiteIndex = oncePerArchive(({ parks, rows }): SiteIndex => {
   }
 
   const months = monthsBetween(RECORD_START_DAY.slice(0, 7), dayKey(new Date()).slice(0, 7))
-  const hazards = hazardCalendar(records, months)
   const hazardGeo = computeHazardGeography(records, parkLookupById, months)
-  const transitions = computeCategoryTransitions(records, parkLookupById)
-  const volatileAlerts = extractVolatileAlerts(records, parkLookupById, 8)
 
   // Collapse locale-prefixed park rows (e.g. "es-es/cham") into their canonical code.
   const canonicalParks = new Map<string, ParkRow>()
@@ -179,10 +161,7 @@ export const getSiteIndex = oncePerArchive(({ parks, rows }): SiteIndex => {
   }
 
   return {
-    hazards,
     hazardGeo,
-    transitions,
-    volatileAlerts,
     parks: [...canonicalParks.values()]
       .map((p) => {
         const stat = perCode.get(p.park_code)
@@ -271,6 +250,8 @@ export const getAlert = cache(async (code: string, rawAlertId: string): Promise<
 
 export interface ChangeWithPark extends Change {
   park: { code: string; name: string }
+  /** Day a new alert was posted (see postedDay), or an edit was first seen. */
+  day: string
 }
 
 export interface ChangePage {
@@ -279,99 +260,57 @@ export interface ChangePage {
   nextBefore: string | null
 }
 
-const PAGE_ROWS = 500
-const MAX_PAGES = 8
-
-function shiftDay(day: string, days: number): string {
-  const d = new Date(day + 'T12:00:00Z')
-  d.setUTCDate(d.getUTCDate() + days)
-  return d.toISOString().slice(0, 10)
-}
+/** Every new alert and edit in the archive, newest day first. */
+const allChanges = oncePerArchive(
+  ({ parks, rows }): ChangeWithPark[] => {
+    const parkById = new Map(parks.map((p) => [p.id, p]))
+    return classifyChanges(rows, rows)
+      .map((c) => {
+        const p = parkById.get(c.row.park_id)
+        const npsDay = c.row.last_updated_by_nps ? npsDateIso(c.row.last_updated_by_nps) : null
+        return {
+          ...c,
+          park: { code: p?.park_code ? canonicalParkCode(p.park_code) : '', name: p?.name ?? 'Unknown park' },
+          day: c.kind === 'posted' ? postedDay(c.row.fetched_at, npsDay) : dayKey(c.row.fetched_at),
+        }
+      })
+      .sort((a, b) => b.day.localeCompare(a.day) || (a.row.id < b.row.id ? -1 : 1))
+  },
+  () => ''
+)
 
 /**
  * Real changes (new alerts and edits), newest first, matching the filters.
  * Re-indexed copies with identical wording are never counted.
  */
 export const getChanges = cache(async (filters: ChangeFilters, limit: number): Promise<ChangePage> => {
-  const parks = await fetchParks()
-  const parkById = new Map(parks.map((p) => [p.id, p]))
-  const matchedParkIds = filters.park
-    ? new Set(parks.filter((p) => canonicalParkCode(p.park_code) === filters.park).map((p) => p.id))
+  const [changes, parks] = await Promise.all([allChanges(), fetchParks()])
+  const typeCodes = filters.type
+    ? new Set(parks.filter((p) => designationGroup(p.designation) === filters.type).map((p) => canonicalParkCode(p.park_code)))
     : null
-  if (filters.park && (!matchedParkIds || matchedParkIds.size === 0)) return { changes: [], nextBefore: null }
-  const singleParkId = matchedParkIds && matchedParkIds.size === 1 ? [...matchedParkIds][0] : undefined
-  const typeParks = filters.type
-    ? new Set(parks.filter((p) => designationGroup(p.designation) === filters.type).map((p) => p.id))
-    : null
-  const needle = filters.q?.toLowerCase()
+  const category = filters.category ? CATEGORY_NAMES[filters.category] : null
+  const phrase = filters.q ? phrasePattern(filters.q) : null
+  const before = filters.before ? parseCursor(filters.before) : null
+  const beforeDay = before?.at.slice(0, 10)
 
-  // Loose database bounds; exact day filtering happens in the display time zone below.
-  const after = filters.from ? shiftDay(filters.from, -1) + 'T00:00:00Z' : undefined
-  let cursor: RowCursor | undefined = filters.before ? parseCursor(filters.before) ?? undefined : undefined
-  if (filters.to) {
-    const upper = shiftDay(filters.to, 2) + 'T00:00:00Z'
-    if (!cursor || upper < cursor.at) cursor = { at: upper }
+  const matching = changes.filter(
+    (c) =>
+      (!beforeDay || c.day < beforeDay || (c.day === beforeDay && !!before?.id && c.row.id > before.id)) &&
+      (!filters.from || c.day >= filters.from) &&
+      (!filters.to || c.day <= filters.to) &&
+      (!filters.kind || c.kind === filters.kind) &&
+      (!category || c.row.category === category) &&
+      (!filters.park || c.park.code === filters.park) &&
+      (!typeCodes || typeCodes.has(c.park.code)) &&
+      (!phrase || phrase.test(c.row.title) || phrase.test(c.row.description ?? ''))
+  )
+  const page = matching.slice(0, limit)
+  const last = page[page.length - 1]
+  return {
+    changes: page,
+    nextBefore: matching.length > page.length ? formatCursor(last.day + 'T00:00:00Z', last.row.id) : null,
   }
-
-  const out: ChangeWithPark[] = []
-  let exhausted = false
-  let last: AlertRow | null = null
-  for (let page = 0; page < MAX_PAGES && out.length < limit; page++) {
-    const rows = await fetchRowsBefore({
-      before: cursor,
-      after,
-      category: filters.category ? CATEGORY_NAMES[filters.category] : undefined,
-      parkId: singleParkId,
-      limit: PAGE_ROWS,
-    })
-    if (rows.length < PAGE_ROWS) exhausted = true
-    if (rows.length === 0) break
-    const history = await fetchRowsForAlerts(rows.map((r) => r.nps_alert_id))
-    const changes = classifyChanges(rows, history)
-    let i = 0
-    for (const row of rows) {
-      if (out.length >= limit) break
-      last = row
-      // classifyChanges keeps the input order, so walk both lists together.
-      const c = changes[i]?.row.id === row.id ? changes[i++] : null
-      if (!c) continue
-      const day = dayKey(row.fetched_at)
-      if (filters.from && day < filters.from) continue
-      if (filters.to && day > filters.to) continue
-      if (filters.kind && c.kind !== filters.kind) continue
-      if (matchedParkIds && !matchedParkIds.has(row.park_id)) continue
-      if (typeParks && !typeParks.has(row.park_id)) continue
-      if (
-        needle &&
-        !row.title.toLowerCase().includes(needle) &&
-        !(row.description ?? '').toLowerCase().includes(needle)
-      ) {
-        continue
-      }
-      const p = parkById.get(row.park_id)
-      out.push({
-        ...c,
-        park: {
-          code: p?.park_code ? canonicalParkCode(p.park_code) : '',
-          name: p?.name ?? 'Unknown park',
-        },
-      })
-    }
-    if (exhausted && out.length < limit) {
-      last = null
-      break
-    }
-    if (last) cursor = { at: last.fetched_at, id: last.id }
-  }
-  // Older than the lower date bound means nothing further can match.
-  if (last && filters.from && dayKey(last.fetched_at) < filters.from) last = null
-  return { changes: out, nextBefore: last ? formatCursor(last.fetched_at, last.id) : null }
 })
-
-/** Recent real changes (new alerts and edits), newest first. */
-export async function getRecentChanges(limit: number): Promise<ChangeWithPark[]> {
-  return (await getChanges({}, limit)).changes
-}
 
 export interface SearchHit {
   parkCode: string

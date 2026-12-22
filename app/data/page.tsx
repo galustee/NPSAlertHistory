@@ -17,7 +17,7 @@ export default function DataPage() {
   return (
     <>
       <TitleBand title={title} />
-      <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8 *:max-w-2xl">
+      <main id="main" className="mx-auto max-w-7xl px-5 py-6 sm:px-8 *:max-w-2xl">
         <div className="space-y-4 text-[0.975rem] leading-relaxed text-ink">
           <p>
             Landlog is an independent archive of public alerts from the{' '}

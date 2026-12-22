@@ -3,7 +3,8 @@
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import type { ParkCategoryCounts, ParkSummary } from '@/lib/queries'
-import { formatInstantDay } from '@/lib/time'
+import { foldName, stateNames } from '@/lib/park-names'
+import { formatShortDay } from '@/lib/time'
 
 type SortKey = 'name' | 'active' | 'recorded' | 'severe' | 'lastChange'
 type SortDir = 'asc' | 'desc'
@@ -61,6 +62,7 @@ export default function ParkDirectory({
   }, [parks, statesByCode])
 
   const hasStates = states.length > 0
+  const maxActive = Math.max(1, ...parks.map((p) => p.activeAlerts))
 
   const toggleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -72,14 +74,14 @@ export default function ParkDirectory({
   }
 
   const visible = useMemo(() => {
-    const q = query.trim().toLowerCase()
+    const q = foldName(query)
     const filtered = parks.filter((p) => {
       if (group !== 'all' && p.group !== group) return false
       if (stateFilter !== 'all' && !parseStates(statesByCode[p.code]).includes(stateFilter)) return false
       if (withAlerts && p.activeAlerts === 0) return false
       if (q) {
-        const st = (statesByCode[p.code] ?? '').toLowerCase()
-        if (!p.name.toLowerCase().includes(q) && p.code !== q && !st.includes(q)) return false
+        const place = foldName(`${p.name} ${stateNames(statesByCode[p.code])}`)
+        if (!place.includes(q) && p.code !== q) return false
       }
       return true
     })
@@ -127,85 +129,56 @@ export default function ParkDirectory({
         Park units
       </h2>
 
-      <div className="mb-6 border-b border-rule pb-4">
-        <div className={`grid gap-3 ${hasStates ? 'sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_0.75fr]' : 'sm:grid-cols-[1.4fr_1fr]'}`}>
-          <label className="block font-mono text-[0.7rem] font-medium uppercase tracking-wide text-ink-muted">
-            Search
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Park name, code, or state"
-              className="field-control mt-1 font-sans normal-case tracking-normal"
-            />
-          </label>
-          <label className="block font-mono text-[0.7rem] font-medium uppercase tracking-wide text-ink-muted">
-            Type
-            <select value={group} onChange={(e) => setGroup(e.target.value)} className="field-control field-select mt-1 font-sans normal-case tracking-normal">
-              <option value="all">All types ({parks.length})</option>
-              {groups.map(([g, count]) => (
-                <option key={g} value={g}>
-                  {g} ({count})
-                </option>
-              ))}
-            </select>
-          </label>
-          {hasStates && (
-            <label className="block font-mono text-[0.7rem] font-medium uppercase tracking-wide text-ink-muted">
-              State
-              <select value={stateFilter} onChange={(e) => setStateFilter(e.target.value)} className="field-control field-select mt-1 font-sans normal-case tracking-normal">
-                <option value="all">All states</option>
-                {states.map(([st, count]) => (
-                  <option key={st} value={st}>
-                    {st} ({count})
-                  </option>
-                ))}
-              </select>
-            </label>
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Park or state"
+          aria-label="Park or state"
+          className="field-control sm:!w-72"
+        />
+        <select value={group} onChange={(e) => setGroup(e.target.value)} aria-label="Type of park" className="field-control field-select sm:!w-auto">
+          <option value="all">Every type</option>
+          {groups.map(([g, count]) => (
+            <option key={g} value={g}>
+              {g} ({count})
+            </option>
+          ))}
+        </select>
+        {hasStates && (
+          <select value={stateFilter} onChange={(e) => setStateFilter(e.target.value)} aria-label="State" className="field-control field-select sm:!w-auto">
+            <option value="all">Every state</option>
+            {states.map(([st, count]) => (
+              <option key={st} value={st}>
+                {stateNames(st)} ({count})
+              </option>
+            ))}
+          </select>
+        )}
+        <label className="flex cursor-pointer items-center gap-2">
+          <input
+            type="checkbox"
+            checked={withAlerts}
+            onChange={(e) => setWithAlerts(e.target.checked)}
+            className="h-4 w-4 accent-[var(--band)]"
+          />
+          With alerts now
+        </label>
+        <p className="ml-auto text-sm text-ink-muted" aria-live="polite">
+          {visible.length === parks.length ? `${parks.length} parks` : `${visible.length} of ${parks.length} parks`}
+          {hasActiveFilters && (
+            <button type="button" onClick={resetFilters} className="ml-3 cursor-pointer text-ink underline decoration-rule-strong underline-offset-4">
+              Clear
+            </button>
           )}
-        </div>
-
-        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-          <div className="flex flex-wrap items-center gap-4">
-            <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-              <input
-                type="checkbox"
-                checked={withAlerts}
-                onChange={(e) => setWithAlerts(e.target.checked)}
-                className="h-4 w-4 accent-[var(--band)]"
-              />
-              Active alerts only
-            </label>
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="cursor-pointer font-mono text-xs text-ink-muted underline decoration-rule underline-offset-2 hover:text-ink"
-              >
-                Reset
-              </button>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[0.7rem] text-ink-muted">
-            <span className="hidden items-center gap-3 sm:inline-flex">
-              {SEGMENTS.map((s) => (
-                <span key={s.key} className="inline-flex items-center gap-1 capitalize">
-                  <span className="h-2 w-2 rounded-full" style={{ background: s.color }} aria-hidden="true" />
-                  {s.label}
-                </span>
-              ))}
-            </span>
-            <p className="tabular" aria-live="polite">
-              {visible.length.toLocaleString('en-US')} of {parks.length.toLocaleString('en-US')} units
-            </p>
-          </div>
-        </div>
+        </p>
       </div>
 
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-left">
           <thead>
-            <tr className="border-b border-rule-strong font-mono text-[0.7rem] font-medium uppercase tracking-wide text-ink-muted">
+            <tr className="border-b border-rule-strong text-sm text-ink-muted">
               <SortHeader label="Park" column="name" active={sortKey} dir={sortDir} onToggle={toggleSort} className="py-2.5 pr-3" />
               {hasStates && (
                 <th scope="col" className="hidden py-2.5 pr-4 font-medium lg:table-cell">
@@ -213,7 +186,7 @@ export default function ParkDirectory({
                 </th>
               )}
               <SortHeader
-                label="Active"
+                label="Posted now"
                 column="active"
                 active={sortKey}
                 dir={sortDir}
@@ -222,16 +195,16 @@ export default function ParkDirectory({
                 className="py-2.5 pr-4"
               />
               <SortHeader
-                label="Archived"
+                label="Since Jan 2"
                 column="recorded"
                 active={sortKey}
                 dir={sortDir}
                 onToggle={toggleSort}
                 align="right"
-                className="py-2.5 pr-4"
+                className="hidden py-2.5 pr-4 sm:table-cell"
               />
               <SortHeader
-                label="Closure / Danger"
+                label="Closure or danger"
                 column="severe"
                 active={sortKey}
                 dir={sortDir}
@@ -240,7 +213,7 @@ export default function ParkDirectory({
                 className="hidden py-2.5 pr-4 md:table-cell"
               />
               <SortHeader
-                label="Latest alert"
+                label="Newest"
                 column="lastChange"
                 active={sortKey}
                 dir={sortDir}
@@ -253,58 +226,35 @@ export default function ParkDirectory({
           <tbody>
             {visible.map((p) => {
               const st = statesByCode[p.code]
-              const severePct = p.recordedAlerts > 0 ? Math.round((p.severeAlerts / p.recordedAlerts) * 100) : 0
               return (
                 <tr key={p.code} className="border-b border-rule transition-colors hover:bg-paper-raised/45">
-                  <td className="py-2.5 pr-3">
-                    <Link href={`/parks/${p.code}`} className="block font-medium no-underline hover:underline">
+                  <td className="py-2 pr-4">
+                    <Link href={`/parks/${p.code}`} className="font-medium no-underline hover:underline">
                       {p.name}
                     </Link>
-                    <span className="mt-0.5 block text-xs text-ink-muted">
-                      {p.designation ?? p.group}
-                      {st ? <span className="lg:hidden"> · {st.replaceAll(',', ', ')}</span> : null}
-                    </span>
                   </td>
                   {hasStates && (
-                    <td className="hidden py-2.5 pr-4 font-mono text-xs text-ink-muted lg:table-cell">
-                      {st ? st.replaceAll(',', ', ') : '—'}
-                    </td>
+                    <td className="hidden py-2 pr-4 text-sm text-ink-muted lg:table-cell">{st?.replaceAll(',', ', ')}</td>
                   )}
-                  <td className="py-2.5 pr-4 text-right font-mono text-xs tabular">
-                    {p.activeAlerts > 0 ? (
-                      <span className="inline-flex items-center justify-end gap-2">
-                        {p.activeByCategory && <SeverityMicroBar counts={p.activeByCategory} total={p.activeAlerts} />}
-                        <span className="min-w-[1.5ch] font-semibold text-ink">{p.activeAlerts}</span>
+                  <td className="py-2 pr-4 text-right">
+                    {p.activeAlerts > 0 && (
+                      <span className="inline-flex items-center justify-end gap-3">
+                        {p.activeByCategory && <CategoryBar counts={p.activeByCategory} max={maxActive} />}
+                        <span className="min-w-[2ch] font-medium">{p.activeAlerts}</span>
                       </span>
-                    ) : (
-                      <span className="text-ink-muted">0</span>
                     )}
                   </td>
-                  <td className="py-2.5 pr-4 text-right font-mono text-xs tabular">
-                    {p.recordedAlerts > 0 ? (
-                      <span className="font-medium text-ink">{p.recordedAlerts.toLocaleString('en-US')}</span>
-                    ) : (
-                      <span className="text-ink-muted">0</span>
-                    )}
-                  </td>
-                  <td className="hidden py-2.5 pr-4 text-right font-mono text-xs text-ink-muted tabular md:table-cell">
-                    {p.severeAlerts > 0 ? (
-                      <span>
-                        <span className="font-medium text-ink">{p.severeAlerts}</span> ({severePct}%)
-                      </span>
-                    ) : (
-                      '—'
-                    )}
-                  </td>
-                  <td className="hidden py-2.5 text-right font-mono text-xs text-ink-muted tabular sm:table-cell">
-                    {p.lastChangeAt ? formatInstantDay(p.lastChangeAt) : '—'}
+                  <td className="hidden py-2 pr-4 text-right sm:table-cell">{p.recordedAlerts > 0 && p.recordedAlerts}</td>
+                  <td className="hidden py-2 pr-4 text-right text-ink-muted md:table-cell">{p.severeAlerts > 0 && p.severeAlerts}</td>
+                  <td className="hidden whitespace-nowrap py-2 text-right text-ink-muted sm:table-cell">
+                    {p.lastChangeAt && formatShortDay(p.lastChangeAt)}
                   </td>
                 </tr>
               )
             })}
           </tbody>
         </table>
-        {visible.length === 0 && <p className="py-10 text-center text-sm text-ink-muted">No parks match these filters.</p>}
+        {visible.length === 0 && <p className="py-10 text-ink-muted">No parks match.</p>}
       </div>
     </section>
   )
@@ -334,37 +284,28 @@ function SortHeader({
       <button
         type="button"
         onClick={() => onToggle(column)}
-        className={`inline-flex cursor-pointer items-center gap-1 uppercase tracking-wide transition-colors hover:text-ink ${
-          isActive ? 'text-ink' : 'text-ink-muted'
-        }`}
+        className={`inline-flex cursor-pointer items-center gap-1 whitespace-nowrap transition-colors hover:text-ink ${
+          align === 'right' ? 'flex-row-reverse' : ''
+        } ${isActive ? 'text-ink' : 'text-ink-muted'}`}
       >
         <span>{label}</span>
-        <span aria-hidden="true" className="text-[0.7rem]">
-          {isActive ? (dir === 'asc' ? '↑' : '↓') : '↕'}
+        <span aria-hidden="true" className="w-2.5 text-[0.625rem]">
+          {isActive && (dir === 'asc' ? '▲' : '▼')}
         </span>
       </button>
     </th>
   )
 }
 
-function SeverityMicroBar({ counts, total }: { counts: ParkCategoryCounts; total: number }) {
+/** What a park has posted now, coloured by category, on a scale shared by every row. */
+function CategoryBar({ counts, max }: { counts: ParkCategoryCounts; max: number }) {
   const parts = SEGMENTS.filter((s) => counts[s.key] > 0)
-  if (parts.length === 0) return null
   const summary = parts.map((s) => `${counts[s.key]} ${s.label}`).join(', ')
   return (
-    <span
-      className="hidden h-2 w-14 overflow-hidden bg-paper-raised sm:inline-flex"
-      title={summary}
-      aria-label={summary}
-    >
+    <span className="hidden h-2.5 w-40 justify-end sm:inline-flex" title={summary} role="img" aria-label={summary}>
       {parts.map((s) => (
-        <span
-          key={s.key}
-          style={{ width: `${(counts[s.key] / total) * 100}%`, backgroundColor: s.color }}
-          className="h-full"
-        />
+        <span key={s.key} style={{ width: `${(counts[s.key] / max) * 100}%`, backgroundColor: s.color }} />
       ))}
     </span>
   )
 }
-

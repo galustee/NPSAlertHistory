@@ -1,11 +1,9 @@
 @import "tailwindcss";
 
 /*
- * Landlog design tokens — Modern Vignelli Unigrid & USGS Cartographic Ledger:
- * warm uncoated map-paper canvas, crisp white document sheets, deep Park
- * Service entrance-sign green with a 2px brass trim, and one solid colour per
- * NPS alert category (red danger, charcoal closure, safety-amber caution,
- * federal-blue information).
+ * Landlog design tokens: warm map paper, Park Service entrance-sign green, and
+ * one solid colour per NPS alert category (red danger, charcoal closure, amber
+ * caution, blue information). Dark mode flips closure to a light bar.
  */
 :root {
   --paper: #f7f5f0;
@@ -35,6 +33,7 @@
   --cat-other: #5c584f;
   --cat-other-ink: #ffffff;
 
+  --map-halo: #eae4d8;
   --mark: #f6e28b;
 
   /* Colorblind-safe diverging ramp (Okabe-Ito inspired: vermilion vs steel blue). */
@@ -76,6 +75,7 @@
     --cat-other: #a6a298;
     --cat-other-ink: #161715;
 
+    --map-halo: #262925;
     --mark: #544714;
 
     --viz-up: #eb6a47;
@@ -106,9 +106,13 @@
   --color-chart-ink: var(--chart-ink);
   --color-chart-soft: var(--chart-soft);
   --font-sans: var(--font-ibm-plex-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-ibm-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-serif: var(--font-source-serif), ui-serif, Georgia, serif;
-  --font-display: var(--font-sans);
+
+  /* Small text a step up from Tailwind's defaults: most of the site is dates and names. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.45;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.5;
 }
 
 @layer base {
@@ -116,13 +120,13 @@ body {
   background: var(--paper);
   color: var(--ink);
   font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
 
-/* Every date and time lines up in columns. */
-time,
-.tabular {
-  font-variant-numeric: tabular-nums;
+/* Quoted NPS text is prose, not columns. */
+.font-serif {
+  font-variant-numeric: normal;
 }
 
 /* Links carry crisp underlines in prose; lists and tables opt out via no-underline. */

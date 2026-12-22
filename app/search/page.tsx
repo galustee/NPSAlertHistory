@@ -1,11 +1,13 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import AlertRow from '@/app/components/AlertRow'
+import CategoryLinks from '@/app/components/CategoryLinks'
 import TitleBand from '@/app/components/TitleBand'
-import { categoryKey, categoryStyle, type CategoryKey } from '@/lib/categories'
+import { categoryKey, type CategoryKey } from '@/lib/categories'
 import { searchAlerts, type SearchHit } from '@/lib/queries'
 import { alertPath, parkPath } from '@/lib/paths'
 import { snippet } from '@/lib/snippet'
-import { dayKey, formatInstantDay } from '@/lib/time'
+import { dayKey, formatShortDay } from '@/lib/time'
 import MonthCounts from '@/app/components/MonthCounts'
 import { firstNpsDay, monthsBetween, postedDay, RECORD_START_DAY } from '@/lib/timeline'
 
@@ -79,21 +81,6 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 
 const EXAMPLES = ['rockfall', 'bear activity', 'staffing', 'government shutdown', 'road closed']
 
-const CAT_LABELS: { key: Exclude<CatFilter, 'all'>; label: string }[] = [
-  { key: 'closure', label: 'Closure' },
-  { key: 'danger', label: 'Danger' },
-  { key: 'caution', label: 'Caution' },
-  { key: 'info', label: 'Info' },
-]
-
-const SHORT: Record<string, string> = {
-  closure: 'Closure',
-  danger: 'Danger',
-  caution: 'Caution',
-  info: 'Info',
-  other: 'Other',
-}
-
 export default async function SearchPage({ searchParams }: Props) {
   const sp = await searchParams
   const q = readQuery(sp.q)
@@ -103,8 +90,6 @@ export default async function SearchPage({ searchParams }: Props) {
 
   const hits = q.length >= 2 ? await searchAlerts(q) : null
 
-  const activeCount = hits ? hits.filter((h) => h.alert.isActive).length : 0
-  const pastCount = hits ? hits.length - activeCount : 0
   const catCounts: Record<CategoryKey, number> = { closure: 0, danger: 0, caution: 0, info: 0, other: 0 }
   for (const h of hits ?? []) catCounts[categoryKey(h.alert.current.category)]++
 
@@ -132,20 +117,15 @@ export default async function SearchPage({ searchParams }: Props) {
       : faceted
     : null
 
-  const shown = ordered?.slice(0, 200) ?? []
+  const shown = ordered?.slice(0, 100) ?? []
   const hasFacet = status !== 'all' || category !== 'all' || month !== null
-
-  const tabCls = (active: boolean) =>
-    active
-      ? 'font-semibold text-ink underline decoration-2 underline-offset-4 no-underline hover:underline'
-      : 'text-ink-muted no-underline hover:text-ink hover:underline'
 
   return (
     <>
       <TitleBand title="Search" />
 
-      <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8">
-        <form action="/search" role="search" className="flex flex-col gap-2 sm:flex-row">
+      <main id="main" className="mx-auto max-w-7xl px-5 py-6 sm:px-8">
+        <form action="/search" role="search" className="flex max-w-3xl flex-col gap-2 sm:flex-row">
           <label htmlFor="q" className="sr-only">
             Words or phrase
           </label>
@@ -156,118 +136,84 @@ export default async function SearchPage({ searchParams }: Props) {
             defaultValue={q}
             minLength={2}
             maxLength={100}
-            placeholder="Search active and past alerts (e.g. rockfall, bear activity)"
-            className="field-control min-h-10 flex-1 border-rule-strong bg-surface text-sm sm:text-base"
+            placeholder="Any word or phrase in an alert"
+            className="field-control flex-1 !border-rule-strong !text-base"
           />
           {status !== 'all' && <input type="hidden" name="status" value={status} />}
           {category !== 'all' && <input type="hidden" name="category" value={category} />}
           {month && <input type="hidden" name="month" value={month} />}
-          <button type="submit" className="btn-primary min-h-10 shrink-0 px-5">
+          <button type="submit" className="btn-primary shrink-0">
             Search
           </button>
         </form>
 
-        <p className="mt-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-ink-muted">
-          <span className="font-mono text-[0.68rem] uppercase tracking-wide">Try</span>
-          {EXAMPLES.map((ex) => (
-            <Link
-              key={ex}
-              href={`/search?q=${encodeURIComponent(ex)}`}
-              className="text-ink-muted no-underline hover:text-ink hover:underline"
-            >
-              {ex}
-            </Link>
-          ))}
-        </p>
+        {!hits && (
+          <p className="mt-4 flex flex-wrap gap-x-5 gap-y-1">
+            {EXAMPLES.map((ex) => (
+              <Link key={ex} href={`/search?q=${encodeURIComponent(ex)}`} className="text-ink-muted hover:text-ink">
+                {ex}
+              </Link>
+            ))}
+          </p>
+        )}
 
         {hits && ordered && (
           <section aria-labelledby="results-heading" className="mt-8">
-            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-rule-strong pb-2">
-              <h2 id="results-heading" className="text-base font-semibold tabular" aria-live="polite">
-                {ordered.length === 0
-                  ? hasFacet && hits.length > 0
-                    ? `No matching alerts under these filters (${hits.length.toLocaleString('en-US')} total for “${q}”)`
-                    : `No alerts mention “${q}”`
-                  : `${ordered.length.toLocaleString('en-US')} ${ordered.length === 1 ? 'alert' : 'alerts'} for “${q}”${month ? ` · ${monthLabel(month)}` : ''}`}
-                {ordered.length > shown.length && <span className="font-normal text-ink-muted"> (first {shown.length})</span>}
-              </h2>
-              {hasFacet && (
-                <Link href={`/search?q=${encodeURIComponent(q)}`} className="font-mono text-xs text-ink-muted hover:text-ink">
-                  Clear filters
-                </Link>
-              )}
-            </div>
+            <h2 id="results-heading" className="text-lg font-semibold leading-tight" aria-live="polite">
+              {hits.length === 0 ? `No alert mentions “${q}”` : `${number(hits.length)} ${hits.length === 1 ? 'alert mentions' : 'alerts mention'} “${q}”`}
+            </h2>
 
             {hits.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-rule py-3 font-mono text-xs tabular">
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                  <Link href={buildSearchHref({ q, status: 'all', category, month })} className={tabCls(status === 'all')}>
-                    All <span className="text-ink-muted">{hits.length}</span>
-                  </Link>
-                  <Link href={buildSearchHref({ q, status: 'active', category, month })} className={tabCls(status === 'active')}>
-                    Active <span className="text-ink-muted">{activeCount}</span>
-                  </Link>
-                  <Link href={buildSearchHref({ q, status: 'past', category, month })} className={tabCls(status === 'past')}>
-                    Removed <span className="text-ink-muted">{pastCount}</span>
-                  </Link>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                  {CAT_LABELS.map(({ key, label }) =>
-                    catCounts[key] > 0 || category === key ? (
-                      <Link
-                        key={key}
-                        href={buildSearchHref({
-                          q,
-                          status,
-                          category: category === key ? 'all' : key,
-                          month,
-                        })}
-                        className={`inline-flex items-center gap-1.5 no-underline transition-opacity hover:text-ink ${
-                          category === key
-                            ? 'font-semibold text-ink underline decoration-2 underline-offset-4'
-                            : category !== 'all'
-                              ? 'text-ink-muted opacity-45 hover:opacity-100'
-                              : 'text-ink'
-                        }`}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="h-2 w-2 shrink-0 rounded-full"
-                          style={{ background: `var(--cat-${key})` }}
-                        />
-                        <span>{label}</span>
-                        <span className="text-ink-muted">{catCounts[key]}</span>
-                      </Link>
-                    ) : null
-                  )}
-                  {month && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-x-8 gap-y-2">
+                <CategoryLinks
+                  active={category === 'all' ? null : category}
+                  counts={catCounts}
+                  hrefFor={(c) => buildSearchHref({ q, status, category: c ?? 'all', month })}
+                />
+                <nav aria-label="Status" className="flex gap-x-5">
+                  {(
+                    [
+                      ['all', 'Any time'],
+                      ['active', 'Posted now'],
+                      ['past', 'Taken down'],
+                    ] as const
+                  ).map(([key, label]) => (
                     <Link
-                      href={buildSearchHref({ q, status, category, month: null })}
-                      className="inline-flex items-center gap-1 border border-band bg-band px-1.5 py-0.5 text-[0.7rem] font-medium text-band-ink no-underline"
+                      key={key}
+                      href={buildSearchHref({ q, status: key, category, month })}
+                      aria-current={status === key ? 'true' : undefined}
+                      className={`border-b-2 py-1 no-underline ${
+                        status === key ? 'border-band-accent font-semibold text-ink' : 'border-transparent text-ink-muted hover:text-ink'
+                      }`}
                     >
-                      <span>{monthLabel(month)}</span>
-                      <span aria-hidden="true">×</span>
+                      {label}
                     </Link>
-                  )}
-                </div>
+                  ))}
+                </nav>
               </div>
             )}
 
             {(faceted?.length ?? 0) >= 5 && (
-              <div className="border-b border-rule py-5">
+              <div className="mt-5">
                 <MonthCounts
                   months={months}
                   counts={byMonth}
                   activeMonth={month}
                   hrefForMonth={(m) => buildSearchHref({ q, status, category, month: month === m ? null : m })}
-                  label="Posted by month"
                 />
               </div>
             )}
 
+            {(hasFacet || ordered.length > shown.length) && hits.length > 0 && (
+              <p className="mt-5 text-ink-muted">
+                {ordered.length > shown.length ? `Showing ${shown.length} of ${number(ordered.length)}` : `${number(ordered.length)} shown`}
+                {month && `, posted in ${monthLabel(month)}`}.{' '}
+                {hasFacet && <Link href={`/search?q=${encodeURIComponent(q)}`}>Show all {number(hits.length)}</Link>}
+              </p>
+            )}
+
             {shown.length > 0 && (
-              <ol className="divide-y divide-rule border-b border-rule">
+              <ol className="mt-5 divide-y divide-rule border-y border-b-rule border-t-rule-strong">
                 {shown.map((hit) => (
                   <Result key={hit.parkCode + hit.alert.npsAlertId} hit={hit} q={q} />
                 ))}
@@ -280,40 +226,32 @@ export default async function SearchPage({ searchParams }: Props) {
   )
 }
 
+function number(n: number) {
+  return n.toLocaleString('en-US')
+}
+
 function Result({ hit, q }: { hit: SearchHit; q: string }) {
   const { alert } = hit
-  const source =
-    alert.versions.find((v) => snippet(`${v.title} ${v.description}`, q)) ?? alert.current
-  const parts = snippet(source.description, q) ?? snippet(source.title, q)
-  const style = categoryStyle(alert.current.category)
+  const source = alert.versions.find((v) => snippet(`${v.title} ${v.description}`, q)) ?? alert.current
+  const parts = snippet(source.description, q)
   return (
-    <li className="py-4 transition-colors">
-      <p className="mb-1 flex flex-wrap items-center gap-x-2 font-mono text-xs text-ink-muted tabular">
-        <span className="inline-flex items-center gap-1.5 text-ink">
-          <span
-            aria-hidden="true"
-            className="h-2 w-2 shrink-0 rounded-full"
-            style={{ background: `var(--cat-${style.key})` }}
-          />
-          {SHORT[style.key] ?? style.label}
-        </span>
-        <span aria-hidden="true">·</span>
-        <Link href={parkPath(hit.parkCode)} className="font-sans font-medium text-ink-muted no-underline hover:text-ink hover:underline">
+    <AlertRow
+      category={alert.current.category}
+      href={alertPath(hit.parkCode, alert.npsAlertId, alert.current.title)}
+      title={alert.current.title}
+      place={
+        <Link href={parkPath(hit.parkCode)} className="no-underline hover:underline">
           {hit.parkName}
         </Link>
-        <span aria-hidden="true">·</span>
-        <span>{alert.isActive ? 'Active' : 'Removed'}</span>
-        <span aria-hidden="true">·</span>
-        <span>{formatInstantDay(alert.firstSeenAt)}</span>
-      </p>
-      <Link href={alertPath(hit.parkCode, alert.npsAlertId, alert.current.title)} className="text-base font-semibold leading-snug no-underline hover:underline">
-        {alert.current.title}
-      </Link>
+      }
+      note={`${formatShortDay(postedDay(alert.firstSeenAt, firstNpsDay(alert)) + 'T17:00:00Z')}${alert.isActive ? ', posted now' : ''}`}
+    >
+      {!parts && source.description && <p className="mt-1 line-clamp-2 font-serif leading-relaxed">{source.description}</p>}
       {parts && (
-        <p className="mt-1.5 max-w-3xl font-serif text-[0.975rem] leading-relaxed text-ink">
+        <p className="mt-1 font-serif leading-relaxed">
           {parts.map((p, i) => (p.match ? <mark key={i} className="bg-[var(--mark)] px-0.5 text-ink">{p.text}</mark> : <span key={i}>{p.text}</span>))}
         </p>
       )}
-    </li>
+    </AlertRow>
   )
 }
