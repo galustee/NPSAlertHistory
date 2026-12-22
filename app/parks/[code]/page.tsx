@@ -15,7 +15,7 @@ import { formatNpsDate } from '@/lib/time'
 import { firstNpsDay, postedDay } from '@/lib/timeline'
 import { parkCodeSchema } from '@/lib/validation'
 
-// Rendered per request; data comes from the five-minute cache in lib/queries.ts.
+// Rendered per request; data comes from the shared copy in lib/archive.ts.
 export const dynamic = 'force-dynamic'
 
 type Params = { params: Promise<{ code: string }> }

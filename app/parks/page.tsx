@@ -10,7 +10,7 @@ import { dayKey } from '@/lib/time'
 import { RECORD_START_DAY } from '@/lib/timeline'
 import { postedByDay, shiftDay, STACK } from '@/lib/year'
 
-// Rendered per request; data comes from the five-minute cache in lib/queries.ts.
+// Rendered per request; data comes from the shared copy in lib/archive.ts.
 export const dynamic = 'force-dynamic'
 
 const title = 'All National Park Service units'

@@ -10,7 +10,7 @@ import { categoryName } from '@/lib/categories'
 import { parkCodeSchema } from '@/lib/validation'
 import { formatDayKey } from '@/lib/time'
 
-// Rendered per request; data comes from the five-minute cache in lib/queries.ts.
+// Rendered per request; data comes from the shared copy in lib/archive.ts.
 export const dynamic = 'force-dynamic'
 
 const PAGE_SIZE = 100

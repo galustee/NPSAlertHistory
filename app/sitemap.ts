@@ -5,7 +5,7 @@ import { alertIdSchema, parkCodeSchema } from '@/lib/validation'
 import { SITE_URL } from '@/lib/site'
 
 // Rendered per request so builds (CI included) never need database access.
-// Crawlers fetch it rarely, and the index behind it is cached for five minutes.
+// Crawlers fetch it rarely, and the data behind it is the shared copy in lib/archive.ts.
 export const dynamic = 'force-dynamic'
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

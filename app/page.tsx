@@ -11,7 +11,7 @@ import { dayKey, formatDayKey } from '@/lib/time'
 import { isValidDay, RECORD_START_DAY } from '@/lib/timeline'
 import { shiftDay, yearData } from '@/lib/year'
 
-// Rendered per request; data comes from the five-minute cache in lib/queries.ts.
+// Rendered per request; data comes from the shared copy in lib/archive.ts.
 export const dynamic = 'force-dynamic'
 
 type Props = { searchParams: Promise<{ day?: string | string[] }> }
