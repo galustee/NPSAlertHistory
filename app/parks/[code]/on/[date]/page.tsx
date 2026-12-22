@@ -60,7 +60,7 @@ export default async function DatePage(props: Props) {
   const { park, current, past, from, to } = data
   const code = park.park_code
   const today = nowIso().slice(0, 10)
-  const results = inEffectDuring([...current, ...past], from, to, nowIso())
+  const results = inEffectDuring([...current, ...past], from, to, nowIso()).sort((a, b) => start(b.alert).localeCompare(start(a.alert)))
   const certain = results.filter((r) => r.certain)
   const possible = results.filter((r) => !r.certain)
   const beforeRecord = to < RECORD_START_DAY
@@ -143,6 +143,10 @@ export default async function DatePage(props: Props) {
   )
 }
 
+function start(a: InEffect['alert']) {
+  return postedDay(a.firstSeenAt, firstNpsDay(a))
+}
+
 function posted(a: InEffect['alert']) {
-  return formatShortDay(postedDay(a.firstSeenAt, firstNpsDay(a)) + 'T17:00:00Z')
+  return formatShortDay(start(a) + 'T17:00:00Z')
 }

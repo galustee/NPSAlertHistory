@@ -285,8 +285,8 @@ function SortHeader({
         type="button"
         onClick={() => onToggle(column)}
         className={`inline-flex cursor-pointer items-center gap-1 whitespace-nowrap transition-colors hover:text-ink ${
-          isActive ? 'text-ink' : 'text-ink-muted'
-        }`}
+          align === 'right' ? 'flex-row-reverse' : ''
+        } ${isActive ? 'text-ink' : 'text-ink-muted'}`}
       >
         <span>{label}</span>
         <span aria-hidden="true" className="w-2.5 text-[0.625rem]">
