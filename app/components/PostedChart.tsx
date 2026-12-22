@@ -95,9 +95,9 @@ export default function PostedChart({ weeks, peaks }: { weeks: PostedWeek[]; pea
                   ...(right ? { right: `${100 - ((i + 1) / weeks.length) * 100}%` } : { left: `${(i / weeks.length) * 100}%` }),
                 }}
               >
-                <span className="font-semibold">{day(p.day)}</span>{' '}
+                <span className="font-semibold">{day(p.day)}</span>
                 <span className="text-ink-muted">
-                  {p.alerts} from {p.parks} parks
+                  : {p.alerts} alerts from {p.parks} parks
                 </span>
               </p>
             )

@@ -4,12 +4,12 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { placeName } from '@/lib/park-names'
 import { parkPath } from '@/lib/paths'
-import { expectedShare, type ParkShare } from '@/lib/trends'
+import { expectedShare, MIN_ALERTS, type ParkShare } from '@/lib/trends'
 
 const W = 1216
 const H = 470
-const PAD = { top: 16, right: 20, bottom: 52, left: 48 }
-const TICKS = [5, 7, 10, 15, 20, 30, 40, 50, 70, 100, 150, 200, 300, 500]
+const PAD = { top: 24, right: 20, bottom: 52, left: 48 }
+const TICKS = [10, 15, 20, 30, 40, 50, 70, 100, 150, 200, 300, 500]
 // Rounded, because the server and the browser can disagree on the last digits of a logarithm.
 const round = (v: number) => Math.round(v * 10) / 10
 const FILL = { above: 'var(--viz-up)', below: 'var(--viz-down)' }
@@ -43,7 +43,7 @@ export default function ShareChart({ parks, average }: { parks: ParkShare[]; ave
           </>
         ) : (
           <span className="text-ink-muted">
-            Across all parks it’s {Math.round(average * 100)}%. Parks inside the shaded band differ from that by no more than chance would explain.
+            The average is {Math.round(average * 100)}%. A park inside the shaded band is no further from it than chance would explain. Parks with at least {MIN_ALERTS} alerts.
           </span>
         )}
       </p>
@@ -103,7 +103,8 @@ function placeNames(parks: ParkShare[], x: (n: number) => number, y: (v: number)
     const text = placeName(p.name)
     const w = text.length * 7.6
     const cx = x(p.alerts)
-    const cy = y(p.share)
+    // Clear of the lines at 0% and 100%.
+    const cy = y(p.share) - (p.share < 0.02 || p.share > 0.98 ? 11 : 0)
     for (const anchor of ['start', 'end'] as const) {
       const tx = anchor === 'start' ? cx + 10 : cx - 10
       const x0 = anchor === 'start' ? tx : tx - w

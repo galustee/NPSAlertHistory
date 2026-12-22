@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react'
 import MapTooltip from '@/app/components/MapTooltip'
 import { placeLabels } from '@/lib/map-labels'
 import { parkPath } from '@/lib/paths'
-import { peakMonth } from '@/lib/trends'
+import { peakMonth, SHADES } from '@/lib/trends'
 
 export interface TopicPark {
   code: string
@@ -110,10 +110,7 @@ export default function TopicExplorer({ topics, months }: { topics: Topic[]; mon
                           className={`block h-8 w-full text-sm enabled:cursor-pointer enabled:hover:outline-2 enabled:hover:outline-band-accent ${
                             chosen ? 'font-semibold outline-2 outline-band-accent' : ''
                           }`}
-                          style={{
-                            background: v > 0 ? `color-mix(in oklab, var(--chart) ${Math.round(10 + share * 90)}%, var(--paper))` : 'var(--surface)',
-                            color: share > 0.6 ? 'var(--chart-ink)' : 'var(--ink)',
-                          }}
+                          style={v > 0 ? SHADES[Math.max(0, Math.ceil(share * 5) - 1)] : { background: 'var(--surface)' }}
                         >
                           {v > 0 && v}
                         </button>
@@ -180,7 +177,7 @@ export default function TopicExplorer({ topics, months }: { topics: Topic[]; mon
         </div>
 
         <div>
-          <h3 className="border-b border-rule-strong pb-2 text-lg font-semibold leading-tight">Most of them</h3>
+          <h3 className="border-b border-rule-strong pb-2 text-lg font-semibold leading-tight">Most alerts</h3>
           <ol className="divide-y divide-rule border-b border-rule">
             {parks.slice(0, 10).map((p) => (
               <li key={p.code} className="grid grid-cols-[1fr_5rem_2rem] items-center gap-3 py-2">

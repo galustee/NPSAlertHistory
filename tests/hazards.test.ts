@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { hazardCalendar } from '../lib/hazards'
+import { hazardCalendar, HAZARDS } from '../lib/hazards'
 import type { AlertRecord } from '../lib/alert-history'
 
 const rec = (text: string, seen: string, nps: string | null): AlertRecord => ({
@@ -35,4 +35,10 @@ test('hazardCalendar ignores place-name false positives like Hurricane Ridge, Be
   assert.deepEqual(row('Storm, hurricane'), [0, 0, 0, 1])
   assert.deepEqual(row('Bears'), [0, 0, 1, 0])
   assert.deepEqual(row('Fire'), [0, 0, 0, 0])
+})
+
+test('the Ice Age Trail is not an ice alert', () => {
+  const ice = HAZARDS.find((h) => h.label === 'Ice')!.pattern
+  assert.ok(ice.test('Expect ice on the road'))
+  assert.ok(!ice.test('Reroute on the Ice Age National Scenic Trail'))
 })

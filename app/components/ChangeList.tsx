@@ -56,7 +56,7 @@ export default function ChangeList({ changes, showPark = true, headingLevel = 2 
               <H id={`day-${day.key}`} className="flex items-baseline justify-between text-lg font-semibold leading-tight">
                 <span>{formatDayKey(day.key)}</span>
                 <span className="text-sm font-normal text-ink-muted">
-                  {grouped.length} {grouped.length === 1 ? 'alert' : 'alerts'}
+                  {day.items.length} {day.items.length === 1 ? 'alert' : 'alerts'}
                 </span>
               </H>
             </div>

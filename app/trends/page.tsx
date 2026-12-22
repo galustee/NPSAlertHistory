@@ -10,9 +10,9 @@ import { categoryKey } from '@/lib/categories'
 import { getParkGeo } from '@/lib/park-locations'
 import { projectPark } from '@/lib/park-map'
 import { alertPath, NON_GEOGRAPHIC_PARK_CODES, parkPath } from '@/lib/paths'
-import { getSiteIndex } from '@/lib/queries'
+import { getChanges, getSiteIndex } from '@/lib/queries'
 import { formatShortDay } from '@/lib/time'
-import { activeAges, AGE_BUCKETS, busiestDays, parkShares, postedWeeks } from '@/lib/trends'
+import { activeAges, AGE_BUCKETS, busiestDays, parkShares, postedWeeks, SHADES } from '@/lib/trends'
 
 // Rendered per request; data comes from the shared copy in lib/archive.ts.
 export const dynamic = 'force-dynamic'
@@ -36,7 +36,11 @@ const day = (key: string) => formatShortDay(key + 'T17:00:00Z')
 
 export default async function TrendsPage() {
   const now = nowIso()
-  const [{ alerts, parks, hazardGeo }, geo] = await Promise.all([getSiteIndex(), getParkGeo()])
+  const [{ alerts, parks, hazardGeo }, { changes }, geo] = await Promise.all([
+    getSiteIndex(),
+    getChanges({ kind: 'posted' }, Infinity),
+    getParkGeo(),
+  ])
   const topics: Topic[] = hazardGeo.rows.map((row) => ({
     label: row.label,
     search: row.search,
@@ -48,7 +52,16 @@ export default async function TrendsPage() {
       return { ...p, x: xy && xy[0], y: xy && xy[1] }
     }),
   }))
-  const busiest = busiestDays(alerts)
+  const busiest = busiestDays(
+    changes.map(({ row, park, day }) => ({
+      day,
+      parkCode: park.code,
+      parkName: park.name,
+      npsAlertId: row.nps_alert_id,
+      title: row.title,
+      category: row.category,
+    }))
+  )
   const ages = activeAges(alerts, now, 6)
   const shares = parkShares(parks.filter((p) => !NON_GEOGRAPHIC_PARK_CODES.has(p.code)))
   const old = ages.all[ages.all.length - 1]
@@ -108,7 +121,7 @@ export default async function TrendsPage() {
                 <ul className="mb-3 flex flex-wrap gap-x-3.5 gap-y-1 text-sm">
                   {AGE_BUCKETS.map((b, i) => (
                     <li key={b.label} className="inline-flex items-center gap-1.5">
-                      <span aria-hidden="true" className="h-3 w-3" style={{ background: shade(i) }} />
+                      <span aria-hidden="true" className="h-3 w-3" style={{ background: SHADES[i].background }} />
                       {b.label}
                     </li>
                   ))}
@@ -174,8 +187,6 @@ function Dot({ category }: { category: string | null }) {
   )
 }
 
-const shade = (i: number) => `color-mix(in oklab, var(--chart) ${[12, 30, 50, 74, 100][i]}%, var(--paper))`
-
 function AgeBar({ label, counts }: { label: string; counts: number[] }) {
   const total = counts.reduce((a, b) => a + b, 0)
   if (total === 0) return null
@@ -188,7 +199,7 @@ function AgeBar({ label, counts }: { label: string; counts: number[] }) {
             <span
               key={i}
               className="flex items-center justify-center overflow-hidden text-sm"
-              style={{ width: `${(c / total) * 100}%`, background: shade(i), color: i >= 3 ? 'var(--chart-ink)' : 'var(--ink)' }}
+              style={{ width: `${(c / total) * 100}%`, ...SHADES[i] }}
             >
               {c / total >= 0.06 && c}
             </span>

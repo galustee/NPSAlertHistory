@@ -38,10 +38,11 @@ test('postedWeeks starts with the record, breaks on Mondays and drops older aler
 })
 
 test('busiestDays skips the partial first week and shows what the day was about', () => {
-  const backlog = ['a', 'b', 'c', 'd', 'e'].map((p) => alert('old ' + p, p, '2026-01-09'))
-  const storm = ['a', 'b', 'c'].map((p) => alert(`Winter storm at ${p}`, p, '2026-01-24'))
-  const days = busiestDays([...backlog, ...storm, alert('Elk rut', 'a', '2026-01-24'), alert('next day', 'a', '2026-01-25')])
-  assert.deepEqual(days.map((d) => [d.day, d.alerts, d.parks]), [['2026-01-24', 4, 3]])
+  const post = (title: string, park: string, day: string) => ({ day, parkCode: park, parkName: park, npsAlertId: title, title, category: null })
+  const backlog = ['a', 'b', 'c', 'd', 'e'].map((p) => post('old ' + p, p, '2026-01-09'))
+  const storm = ['a', 'b', 'c'].map((p) => post(`Winter storm at ${p}`, p, '2026-01-24'))
+  const days = busiestDays([...backlog, ...storm, post('Elk rut', 'd', '2026-01-24'), post('next day', 'a', '2026-01-25')])
+  assert.deepEqual(days.map((d) => [d.day, d.alerts, d.parks]), [['2026-01-24', 4, 4]])
   assert.deepEqual(days[0].examples.map((e) => e.title), ['Winter storm at a', 'Winter storm at b', 'Winter storm at c'])
 })
 
@@ -62,8 +63,8 @@ test('activeAges counts only alerts posted now, oldest first', () => {
 
 test('parkShares flags only parks that chance does not explain', () => {
   const park = (code: string, recordedAlerts: number, severeAlerts: number) => ({ code, name: code, recordedAlerts, severeAlerts }) as ParkSummary
-  const { average, parks } = parkShares([park('big', 100, 90), park('usual', 100, 48), park('small', 6, 5), park('tiny', 2, 2), park('low', 100, 20)])
-  assert.ok(Math.abs(average - 163 / 306) < 1e-9)
+  const { average, parks } = parkShares([park('big', 100, 90), park('usual', 100, 48), park('small', 10, 6), park('tiny', 9, 9), park('low', 100, 20)])
+  assert.ok(Math.abs(average - 164 / 310) < 1e-9)
   assert.deepEqual(Object.fromEntries(parks.map((p) => [p.code, p.side])), { big: 'above', usual: null, low: 'below', small: null })
 })
 

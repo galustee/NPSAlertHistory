@@ -51,33 +51,43 @@ export function postedWeeks(alerts: AlertSummary[], now: string): PostedWeek[] {
  */
 export const PARTIAL_THROUGH = '2026-01-09'
 
+/** An alert as it was first worded: NPS sometimes reuses one for something else later. */
+export interface PostedAlert {
+  day: string
+  parkCode: string
+  parkName: string
+  npsAlertId: string
+  title: string
+  category: string | null
+}
+
 export interface BusyDay {
   day: string
   alerts: number
   parks: number
   /** A few of that day's alerts, one per park, about what most of them were about. */
-  examples: { parkCode: string; parkName: string; npsAlertId: string; title: string; category: string | null }[]
+  examples: PostedAlert[]
 }
 
 const COMMON = new Set(
   ('the and for with from that this are was will due into area areas park parks national service alert alerts notice update updated ' +
-    'advisory information caution danger all not has have been near through until open closed closure closures temporary temporarily ' +
-    'remain remains effective today now new visitor visitors center site unit monument historic recreation memorial preserve seashore ' +
-    'river lake trail trails road roads north south east west upper lower main between effect hours status delayed delay opening ' +
-    'january february march april may june july august september october november december').split(' ')
+    'advisory information caution danger all not has have been near through until open closed closing closure closures close closes ' +
+    'temporary temporarily remain remains effective today now new visitor visitors center site unit monument historic recreation ' +
+    'memorial preserve seashore river lake trail trails road roads north south east west upper lower main between effect hours ' +
+    'status delayed delay opening early january february march april may june july august september october november december ' +
+    'monday tuesday wednesday thursday friday saturday sunday weekend').split(' ')
 )
 
 const words = (title: string) => new Set((title.toLowerCase().match(/[a-z]{3,}/g) ?? []).filter((w) => !COMMON.has(w)))
 
 /** The days most parks posted something new, at least four days apart. */
-export function busiestDays(alerts: AlertSummary[], count = 5): BusyDay[] {
-  const byDay = new Map<string, AlertSummary[]>()
+export function busiestDays(alerts: PostedAlert[], count = 5): BusyDay[] {
+  const byDay = new Map<string, PostedAlert[]>()
   for (const a of alerts) {
-    const day = posted(a)
-    if (day <= PARTIAL_THROUGH) continue
-    const list = byDay.get(day)
+    if (a.day <= PARTIAL_THROUGH) continue
+    const list = byDay.get(a.day)
     if (list) list.push(a)
-    else byDay.set(day, [a])
+    else byDay.set(a.day, [a])
   }
   const ranked = [...byDay].map(([day, list]) => ({ day, list, parks: new Set(list.map((a) => a.parkCode)).size }))
   ranked.sort((a, b) => b.parks - a.parks || b.list.length - a.list.length || b.day.localeCompare(a.day))
@@ -90,19 +100,33 @@ export function busiestDays(alerts: AlertSummary[], count = 5): BusyDay[] {
   return picked
 }
 
-function examples(list: AlertSummary[], count = 3): BusyDay['examples'] {
-  const tally = new Map<string, number>()
-  for (const a of list) for (const w of words(a.title)) tally.set(w, (tally.get(w) ?? 0) + 1)
-  const score = (a: AlertSummary) => [...words(a.title)].reduce((sum, w) => sum + Math.max(0, tally.get(w)! - 1), 0)
-  const ordered = [...list].sort((a, b) => score(b) - score(a) || a.title.length - b.title.length || a.title.localeCompare(b.title))
-  const out: BusyDay['examples'] = []
+/** Alerts whose titles share the day's most common word, shortest first. */
+function examples(list: PostedAlert[], count = 3): PostedAlert[] {
+  const parksByWord = new Map<string, Set<string>>()
+  for (const a of list) {
+    for (const w of words(a.title)) parksByWord.set(w, (parksByWord.get(w) ?? new Set()).add(a.parkCode))
+  }
+  const [subject] = [...parksByWord].sort((a, b) => b[1].size - a[1].size || a[0].localeCompare(b[0]))[0] ?? ['']
+  const ordered = [...list].sort(
+    (a, b) =>
+      Number(words(b.title).has(subject)) - Number(words(a.title).has(subject)) ||
+      a.title.length - b.title.length ||
+      a.title.localeCompare(b.title)
+  )
+  const out: PostedAlert[] = []
   for (const a of ordered) {
     if (out.length >= count) break
-    if (out.some((e) => e.parkCode === a.parkCode || e.title === a.title)) continue
-    out.push({ parkCode: a.parkCode, parkName: a.parkName, npsAlertId: a.npsAlertId, title: a.title, category: a.category })
+    if (out.some((e) => e.parkCode === a.parkCode || e.title.toLowerCase() === a.title.toLowerCase())) continue
+    out.push(a)
   }
   return out
 }
+
+/** Fills for a scale from little (0) to most (4), and the text colour that reads on each. */
+export const SHADES = [12, 28, 48, 76, 100].map((mix, i) => ({
+  background: `color-mix(in oklab, var(--chart) ${mix}%, var(--paper))`,
+  color: i >= 3 ? 'var(--chart-ink)' : 'var(--ink)',
+}))
 
 /** Upper bounds in days; the last bucket has none. */
 export const AGE_BUCKETS = [
@@ -161,6 +185,9 @@ export function expectedShare(share: number, n: number): { low: number; high: nu
   return { low: Math.max(0, share - margin), high: Math.min(1, share + margin) }
 }
 
+/** Below this, a share says little and the estimate of chance is too rough. */
+export const MIN_ALERTS = 10
+
 export interface ParkShare {
   code: string
   name: string
@@ -172,7 +199,7 @@ export interface ParkShare {
 }
 
 /** Each park's share of alerts that are closures or danger, against the share across all of them. */
-export function parkShares(parks: ParkSummary[], minAlerts = 5): { average: number; parks: ParkShare[] } {
+export function parkShares(parks: ParkSummary[], minAlerts = MIN_ALERTS): { average: number; parks: ParkShare[] } {
   const kept = parks.filter((p) => p.recordedAlerts >= minAlerts)
   const alerts = kept.reduce((n, p) => n + p.recordedAlerts, 0)
   const average = alerts > 0 ? kept.reduce((n, p) => n + p.severeAlerts, 0) / alerts : 0

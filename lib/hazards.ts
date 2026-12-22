@@ -13,7 +13,8 @@ export interface Hazard {
 
 export const HAZARDS: Hazard[] = [
   { label: 'Snow', search: 'snow', pattern: /\bsnow(?!(?:mass|bird|berry|ball|drop)\b)/i },
-  { label: 'Ice', search: 'ice', pattern: /\b(ice|icy)\b/i },
+  // Not the Ice Age National Scenic Trail.
+  { label: 'Ice', search: 'ice', pattern: /\b(ice(?! age\b)|icy)\b/i },
   { label: 'Flooding', search: 'flood', pattern: /\bflood/i },
   { label: 'Fire', search: 'fire', pattern: /\b(wildfire|fire danger|fire restrictions?|burn ban|prescribed (?:fire|burn)|fire activity)\b/i },
   { label: 'Smoke', search: 'smoke', pattern: /\bsmoke\b/i },

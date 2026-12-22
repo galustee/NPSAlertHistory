@@ -44,9 +44,12 @@ export default async function ParkPage({ params }: Params) {
   const { code } = await params
   const [data, geo] = await Promise.all([load(code), getParkGeo()])
   if (!data) notFound()
-  const { park, current, past } = data
+  const { park, past } = data
   const now = nowIso()
-  const records = [...current, ...past]
+  const current = data.current
+    .map((alert) => ({ alert, day: postedDay(alert.firstSeenAt, firstNpsDay(alert)) }))
+    .sort((a, b) => b.day.localeCompare(a.day))
+  const records = [...data.current, ...past]
   const { months, topHazards } = computeParkDossier(records, now)
 
   return (
@@ -67,13 +70,13 @@ export default async function ParkPage({ params }: Params) {
             {current.length === 0 ? (
               <p className="py-6 text-ink-muted">Nothing posted right now.</p>
             ) : (
-              current.map((a) => (
+              current.map(({ alert: a, day }) => (
                 <AlertCard
                   key={a.npsAlertId}
                   wording={a.current}
                   npsAlertId={a.npsAlertId}
                   parkCode={park.park_code}
-                  when={`Since ${formatShortDay(postedDay(a.firstSeenAt, firstNpsDay(a)) + 'T17:00:00Z')}`}
+                  when={`Since ${formatShortDay(day + 'T17:00:00Z')}`}
                 />
               ))
             )}
