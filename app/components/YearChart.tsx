@@ -169,14 +169,14 @@ export default function YearChart({
               </p>
             ))}
 
-            {data.opensWithBacklog && (
+            {data.firstCopy && (
               <p
                 aria-hidden="true"
                 className="pointer-events-none absolute left-0 w-12 text-xs leading-tight"
-                style={{ bottom: `calc(${(totals[0] / rows) * 100}% + 4px)` }}
+                style={{ bottom: `calc(${(data.firstCopy.total / rows) * 100}% + 4px)` }}
               >
-                <b className="block">Jan 2</b>
-                record starts
+                <b className="block">{data.firstCopy.date}</b>
+                first full copy
               </p>
             )}
 

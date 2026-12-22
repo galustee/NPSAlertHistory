@@ -117,15 +117,14 @@ function Oldest({ alerts, today }: { alerts: AlertSummary[]; today: string }) {
 }
 
 function MostReworded({ alert }: { alert: RewordedAlert }) {
-  const { shared, changes } = headlines(alert)
-  const lead = shared.replace(/[\s:–—-]+$/, '')
+  const { lead, changes } = headlines(alert)
   return (
     <Section
       id="reworded"
       title={`${placeName(alert.parkName)} has rewritten one alert ${alert.wordings.length - 1} times`}
       note={
         <>
-          <Link href={alertPath(alert.parkCode, alert.npsAlertId, alert.title)}>{lead || alert.title}</Link>, each time its headline changed:
+          <Link href={alertPath(alert.parkCode, alert.npsAlertId, alert.title)}>{lead ?? alert.title}</Link>. Its headlines, each on the day it changed:
         </>
       }
     >

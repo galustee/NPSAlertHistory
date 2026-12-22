@@ -2,7 +2,7 @@
 
 import { CAUSES, isHolidayNotice, type CauseKey } from '@/lib/causes'
 import type { AlertSummary } from '@/lib/queries'
-import { RECORD_START_DAY } from '@/lib/timeline'
+import { FULL_COPY_DAY, RECORD_START_DAY } from '@/lib/timeline'
 
 /** Stacking order from the baseline up. Grey sits on top so the coloured part always starts at zero. */
 export const STACK: CauseKey[] = [...CAUSES.map((c) => c.key), 'other']
@@ -24,8 +24,8 @@ export interface YearData {
   counts: number[][]
   total: number
   callouts: YearCallout[]
-  /** The record's first day is on the chart and tall enough to need explaining: it holds more than a day's worth. */
-  opensWithBacklog: boolean
+  /** The first full copy of the feed, tall because it swept up a backlog and not because of anything in the parks. */
+  firstCopy: { i: number; total: number; date: string } | null
 }
 
 const MAX_DAYS = 366
@@ -86,8 +86,7 @@ export function yearData(alerts: AlertSummary[], today: string): YearData {
   const callouts: YearCallout[] = []
   const busiest = days
     .map((day, i) => ({ day, i, total: byDay.get(day)?.length ?? 0 }))
-    // The first day holds everything posted before anyone was watching for a full day.
-    .filter((d) => d.total >= CALLOUT_MIN && d.day !== RECORD_START_DAY)
+    .filter((d) => d.total >= CALLOUT_MIN && d.day > FULL_COPY_DAY)
     .sort((a, b) => b.total - a.total || a.i - b.i)
   for (const d of busiest) {
     if (callouts.length >= MAX_CALLOUTS) break
@@ -96,12 +95,17 @@ export function yearData(alerts: AlertSummary[], today: string): YearData {
     if (about) callouts.push({ i: d.i, total: d.total, date: shortDate(d.day), about })
   }
 
+  const copied = days.indexOf(FULL_COPY_DAY)
+  const copiedTotal = byDay.get(FULL_COPY_DAY)?.length ?? 0
+  const firstCopy =
+    copied >= 0 && copiedTotal >= CALLOUT_MIN ? { i: copied, total: copiedTotal, date: shortDate(FULL_COPY_DAY) } : null
+
   return {
     days,
     counts,
     total: counts.reduce((n, c) => n + c.reduce((x, y) => x + y, 0), 0),
     callouts: callouts.sort((a, b) => a.i - b.i),
-    opensWithBacklog: days[0] === RECORD_START_DAY && (byDay.get(RECORD_START_DAY)?.length ?? 0) >= CALLOUT_MIN,
+    firstCopy,
   }
 }
 

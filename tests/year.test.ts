@@ -41,10 +41,10 @@ test('stacks causes in a fixed order with grey on top', () => {
   assert.deepEqual(day.map((a) => a.cause), ['fire', 'snow', 'other'])
 })
 
-test('labels busy days with a clear reason, well apart, and never the first day', () => {
+test('labels busy days with a clear reason, well apart, and not the first full copy', () => {
   const y = yearData(
     [
-      ...many(50, '2026-01-02', 'snow'),
+      ...many(50, '2026-01-09', 'snow'),
       ...many(60, '2026-01-24', 'snow'),
       ...many(40, '2026-01-26', 'snow'),
       ...many(20, '2026-03-16', 'other'),
@@ -54,7 +54,7 @@ test('labels busy days with a clear reason, well apart, and never the first day'
     '2026-12-20'
   )
   assert.deepEqual(y.callouts.map((c) => [c.date, c.about]), [['Jan 24', 'snow and ice'], ['Jul 1', 'heat']])
-  assert.ok(y.opensWithBacklog)
+  assert.deepEqual(y.firstCopy, { i: 7, total: 50, date: 'Jan 9' })
 })
 
 test('oldest alerts: only those still up, longest first', () => {
@@ -63,7 +63,7 @@ test('oldest alerts: only those still up, longest first', () => {
   assert.deepEqual(oldestPosted([newer, alert('2014-01-01', 'other'), old]), [old, newer])
 })
 
-test('headlines drop repeats and the words they all start with', () => {
+test('headlines drop repeats and the lead-in most of them share', () => {
   const at = (day: string, title: string) => ({ seenAt: day + 'T15:00:00Z', title })
   const h = headlines({
     parkCode: 'mora',
@@ -74,10 +74,11 @@ test('headlines drop repeats and the words they all start with', () => {
       at('2026-01-05', 'Paradise Road Status: Gate closed'),
       at('2026-01-06', 'Paradise Road Status: Gate closed'),
       at('2026-01-07', 'Paradise Road Status: Open'),
+      at('2026-01-08', 'Gate closed again'),
     ],
   })
-  assert.equal(h.shared, 'Paradise Road Status: ')
-  assert.deepEqual(h.changes, [{ day: '2026-01-05', title: 'Gate closed' }, { day: '2026-01-07', title: 'Open' }])
+  assert.equal(h.lead, 'Paradise Road Status')
+  assert.deepEqual(h.changes, [{ day: '2026-01-05', title: 'Gate closed' }, { day: '2026-01-07', title: 'Open' }, { day: '2026-01-08', title: 'Gate closed again' }])
 })
 
 test('season maps count every alert and place the parks they can', () => {

@@ -10,6 +10,12 @@ import { dayKey, npsDateIso } from '@/lib/time'
  */
 export const RECORD_START_DAY = '2026-01-02'
 
+/**
+ * Until this day the collector copied only the first page of the NPS feed, 50
+ * alerts. The first full copy brought in about 550 at once.
+ */
+export const FULL_COPY_DAY = '2026-01-09'
+
 /** NPS date of the earliest recorded version, as YYYY-MM-DD. */
 export function firstNpsDay(a: AlertRecord): string | null {
   const v = a.versions[a.versions.length - 1]

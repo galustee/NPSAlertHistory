@@ -42,6 +42,10 @@ export default function DataPage() {
             down to two or three times a day by November and early December. An alert that went up and came down between
             two checks was never recorded.
           </p>
+          <p>
+            From January 2 to 8, 2026, it copied only the first 50 alerts NPS listed. The first full copy was on January 9,
+            so that day looks busier on the chart than it was.
+          </p>
         </div>
 
         <h2 className="mb-3 mt-10 text-2xl font-bold tracking-[-0.02em]">What the dates mean</h2>

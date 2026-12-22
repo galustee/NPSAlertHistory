@@ -19,22 +19,29 @@ export interface TitleChange {
   title: string
 }
 
-/** The headline an alert carried over time, one entry each time it changed, with any lead-in they all share split off. */
-export function headlines(alert: RewordedAlert): { shared: string; changes: TitleChange[] } {
+/** The headline an alert carried over time, one entry each time it changed, without the lead-in most of them open with. */
+export function headlines(alert: RewordedAlert): { lead: string | null; changes: TitleChange[] } {
   const changes: TitleChange[] = []
   for (const w of alert.wordings) {
     if (changes[changes.length - 1]?.title !== w.title) changes.push({ day: dayKey(w.seenAt), title: w.title })
   }
-  const shared = sharedLead(changes.map((c) => c.title))
-  return { shared, changes: changes.map((c) => ({ ...c, title: c.title.slice(shared.length) || c.title })) }
+  const lead = usualLead(changes.map((c) => c.title))
+  if (!lead) return { lead, changes }
+  return {
+    lead,
+    changes: changes.map((c) => (c.title.startsWith(`${lead}: `) ? { ...c, title: c.title.slice(lead.length + 2) } : c)),
+  }
 }
 
-/** Common opening words, such as "Paradise Road Status: ", cut at a word boundary. */
-export function sharedLead(titles: string[]): string {
-  if (titles.length < 2) return ''
-  let p = titles[0]
-  for (const t of titles) while (!t.startsWith(p)) p = p.slice(0, -1)
-  return p.match(/^.*[\s:]/)?.[0] ?? ''
+/** The words before the colon in "Paradise Road Status: Gate closed", if at least half the titles share them. */
+function usualLead(titles: string[]): string | null {
+  const count = new Map<string, number>()
+  for (const t of titles) {
+    const lead = t.match(/^([^:]+): /)?.[1]
+    if (lead) count.set(lead, (count.get(lead) ?? 0) + 1)
+  }
+  const [best] = [...count].sort((a, b) => b[1] - a[1])
+  return best && titles.length > 1 && best[1] >= titles.length / 2 ? best[0] : null
 }
 
 export const SEASONS = [
