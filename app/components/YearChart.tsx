@@ -206,14 +206,14 @@ export default function YearChart({
         </div>
       </div>
 
-      <p className="hidden min-h-[3em] text-sm leading-snug md:block 2xl:absolute 2xl:right-0 2xl:top-44 2xl:w-72" aria-live="off">
+      <p className="hidden min-h-[3em] text-sm leading-snug md:block 2xl:absolute 2xl:right-0 2xl:top-[9.25rem] 2xl:w-72" aria-live="off">
         {here ? (
           <>
             <b>
               {longDay(days[here.i])}, {plural(totals[here.i])}
             </b>
             {alert && (
-              <span className="block">
+              <span className="line-clamp-2">
                 {alert[0]}: {alert[1]}
               </span>
             )}
