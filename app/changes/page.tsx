@@ -3,24 +3,18 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import TitleBand from '@/app/components/TitleBand'
 import ChangeList from '@/app/components/ChangeList'
+import CategoryLinks from '@/app/components/CategoryLinks'
 import Collapsible from '@/app/components/Collapsible'
 import ParkCombobox from '@/app/components/ParkCombobox'
 import { getChanges, getSiteIndex, type ParkSummary } from '@/lib/queries'
-import { CATEGORY_NAMES, filtersToQuery, parseChangeFilters, type ChangeFilters } from '@/lib/filters'
+import { filtersToQuery, parseChangeFilters, type ChangeFilters } from '@/lib/filters'
 import { parkCodeSchema } from '@/lib/validation'
-import { formatDayKey } from '@/lib/time'
+import { foldName } from '@/lib/park-names'
 
 // Rendered per request; data comes from the shared copy in lib/archive.ts.
 export const dynamic = 'force-dynamic'
 
 const PAGE_SIZE = 100
-
-const CAT_SHORT = [
-  { key: 'closure', label: 'Closure' },
-  { key: 'danger', label: 'Danger' },
-  { key: 'caution', label: 'Caution' },
-  { key: 'info', label: 'Info' },
-] as const
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> }
 
@@ -48,7 +42,7 @@ export default async function ChangesPage({ searchParams }: Props) {
   // The park field takes a name; turn it into the park code URL.
   const rawPark = typeof raw.park === 'string' ? raw.park.trim() : ''
   if (rawPark && !parkCodeSchema.safeParse(rawPark.toLowerCase()).success) {
-    const match = parks.find((p) => p.name.toLowerCase() === rawPark.toLowerCase())
+    const match = parks.find((p) => foldName(p.name) === foldName(rawPark))
     redirect(`/changes${filtersToQuery({ ...filters, park: match?.code })}`)
   }
 
@@ -58,61 +52,30 @@ export default async function ChangesPage({ searchParams }: Props) {
   const types = [...new Set(parks.map((p) => p.group))].sort()
   const parkName = filters.park ? parks.find((p) => p.code === filters.park)?.name : undefined
 
-  const baseWithoutCat = { ...filters, before: undefined, category: undefined }
+  const count = activeCount(filters)
 
   return (
     <>
-      <TitleBand title={parkName ? `Alerts · ${parkName}` : 'Alerts'}>
-        <p>National Park Service alerts posted across {parkName ?? 'all parks'}.</p>
-      </TitleBand>
+      <TitleBand title={parkName ? `Alerts from ${parkName}` : 'Alerts'} />
 
-      <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8">
-        <Collapsible label={`Filters${activeCount(filters) ? ` (${activeCount(filters)})` : ''}`}>
+      <main id="main" className="mx-auto max-w-7xl px-5 py-6 sm:px-8">
+        <Collapsible label={`Filters${count ? ` (${count})` : ''}`}>
           <FilterForm filters={filters} types={types} parks={parks} parkName={parkName} />
         </Collapsible>
-
-        {/* Category quick filter bar matching homepage */}
-        <div className="mb-6 mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-rule pb-3 font-mono text-xs">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-            <Link
-              href={`/changes${filtersToQuery(baseWithoutCat)}`}
-              className={`no-underline transition-colors ${
-                !filters.category
-                  ? 'font-semibold text-ink underline decoration-2 underline-offset-4'
-                  : 'text-ink-muted hover:text-ink'
-              }`}
-            >
-              All
+        <div className="mb-5 mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+          <CategoryLinks
+            active={filters.category ?? null}
+            hrefFor={(c) => `/changes${filtersToQuery({ ...filters, before: undefined, category: c ?? undefined })}`}
+          />
+          {count > 0 && (
+            <Link href="/changes" className="text-sm">
+              Clear filters
             </Link>
-            {CAT_SHORT.map(({ key, label }) => {
-              const active = filters.category === key
-              return (
-                <Link
-                  key={key}
-                  href={`/changes${filtersToQuery({ ...baseWithoutCat, category: active ? undefined : key })}`}
-                  className={`inline-flex items-center gap-1.5 no-underline transition-opacity hover:text-ink ${
-                    active
-                      ? 'font-semibold text-ink underline decoration-2 underline-offset-4'
-                      : filters.category
-                        ? 'text-ink-muted opacity-45 hover:opacity-100'
-                        : 'text-ink'
-                  }`}
-                >
-                  <span
-                    aria-hidden="true"
-                    className="h-2.5 w-2.5 shrink-0 rounded-full"
-                    style={{ background: `var(--cat-${key})` }}
-                  />
-                  <span>{label}</span>
-                </Link>
-              )
-            })}
-          </div>
-          <ActiveFilters filters={filters} parkName={parkName} />
+          )}
         </div>
 
         {changes.length === 0 ? (
-          <p className="py-10 text-center text-sm text-ink-muted">No alerts match these filters.</p>
+          <p className="py-10 text-ink-muted">No alerts match.</p>
         ) : (
           <ChangeList changes={changes} showPark={!filters.park} />
         )}
@@ -120,7 +83,7 @@ export default async function ChangesPage({ searchParams }: Props) {
         {nextBefore && (
           <p className="mt-6 text-right">
             <Link href={`/changes${filtersToQuery({ ...filters, before: nextBefore })}`} rel="nofollow" className="btn-secondary">
-              Older alerts →
+              Older alerts
             </Link>
           </p>
         )}
@@ -133,108 +96,54 @@ function activeCount(f: ChangeFilters) {
   return Object.keys({ ...f, before: undefined, kind: undefined }).filter((k) => f[k as keyof ChangeFilters]).length
 }
 
-function ActiveFilters({ filters, parkName }: { filters: ChangeFilters; parkName?: string }) {
-  const chips: { label: string; without: ChangeFilters }[] = []
-  const base = { ...filters, before: undefined }
-  if (filters.q) chips.push({ label: `“${filters.q}”`, without: { ...base, q: undefined } })
-  if (filters.type) chips.push({ label: filters.type, without: { ...base, type: undefined } })
-  if (filters.park) chips.push({ label: parkName ?? filters.park, without: { ...base, park: undefined } })
-  if (filters.from) chips.push({ label: `From ${formatDayKey(filters.from)}`, without: { ...base, from: undefined } })
-  if (filters.to) chips.push({ label: `To ${formatDayKey(filters.to)}`, without: { ...base, to: undefined } })
-  if (chips.length === 0) return null
-  return (
-    <ul aria-label="Active filters" className="flex flex-wrap items-center gap-2">
-      {chips.map((c) => (
-        <li key={c.label}>
-          <Link
-            href={`/changes${filtersToQuery(c.without)}`}
-            className="inline-flex items-center gap-1 border border-rule-strong bg-surface px-2 py-0.5 text-[0.72rem] font-medium text-ink no-underline hover:bg-paper-raised"
-            aria-label={`Remove filter: ${c.label}`}
-          >
-            {c.label} <span aria-hidden="true">×</span>
-          </Link>
-        </li>
-      ))}
-      <li>
-        <Link href="/changes" className="text-[0.72rem] text-ink-muted hover:text-ink">
-          Clear
-        </Link>
-      </li>
-    </ul>
-  )
-}
-
 function FilterForm({ filters, types, parks, parkName }: { filters: ChangeFilters; types: string[]; parks: ParkSummary[]; parkName?: string }) {
-  const labelCls = 'block font-mono text-[0.7rem] font-medium uppercase tracking-wide text-ink-muted'
+  const label = 'block text-sm text-ink-muted'
   return (
-    <form method="get" action="/changes" className="border-b border-rule pb-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.2fr_1.2fr_0.9fr_0.9fr]">
-        <label className={labelCls}>
-          Keyword
-          <input
-            type="search"
-            name="q"
-            defaultValue={filters.q ?? ''}
-            placeholder="Road, bear, fire…"
-            className="field-control mt-1 font-sans normal-case tracking-normal"
+    <form
+      method="get"
+      action="/changes"
+      className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.2fr_1.6fr_1.2fr_auto_auto_auto] lg:items-end"
+    >
+      {filters.category && <input type="hidden" name="category" value={filters.category} />}
+      <label className={label}>
+        Containing
+        <input type="search" name="q" defaultValue={filters.q ?? ''} className="field-control mt-1" />
+      </label>
+      <div className={label}>
+        <label htmlFor="changes-park">Park</label>
+        <div className="mt-1">
+          <ParkCombobox
+            id="changes-park"
+            name="park"
+            parks={parks.map((p) => ({ code: p.code, name: p.name }))}
+            defaultValue={parkName ?? ''}
+            placeholder="Any"
+            inputClassName="field-control"
           />
-        </label>
-        <div className={labelCls}>
-          <label htmlFor="changes-park">Park</label>
-          <div className="mt-1">
-            <ParkCombobox
-              id="changes-park"
-              name="park"
-              parks={parks.map((p) => ({ code: p.code, name: p.name }))}
-              defaultValue={parkName ?? ''}
-              placeholder="Any park"
-              inputClassName="field-control font-sans normal-case tracking-normal"
-            />
-          </div>
-        </div>
-        <label className={labelCls}>
-          Category
-          <select name="category" defaultValue={filters.category ?? ''} className="field-control field-select mt-1 font-sans normal-case tracking-normal">
-            <option value="">All categories</option>
-            {Object.entries(CATEGORY_NAMES).map(([key, name]) => (
-              <option key={key} value={key}>
-                {name === 'Park Closure' ? 'Closure' : name === 'Information' ? 'Info' : name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={labelCls}>
-          Park type
-          <select name="type" defaultValue={filters.type ?? ''} className="field-control field-select mt-1 font-sans normal-case tracking-normal">
-            <option value="">All types</option>
-            {types.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <div className="mt-3 grid gap-3 sm:grid-cols-3 lg:grid-cols-[1fr_1fr_auto] lg:items-end">
-        <label className={labelCls}>
-          From
-          <input type="date" name="from" defaultValue={filters.from ?? ''} className="field-control mt-1 font-sans normal-case tracking-normal" />
-        </label>
-        <label className={labelCls}>
-          To
-          <input type="date" name="to" defaultValue={filters.to ?? ''} className="field-control mt-1 font-sans normal-case tracking-normal" />
-        </label>
-        <div className="flex items-center gap-2">
-          <button type="submit" className="btn-primary w-full lg:w-auto">
-            Apply
-          </button>
-          {activeCount(filters) > 0 && (
-            <Link href="/changes" className="btn-secondary shrink-0">
-              Reset
-            </Link>
-          )}
         </div>
       </div>
+      <label className={label}>
+        Type of park
+        <select name="type" defaultValue={filters.type ?? ''} className="field-control field-select mt-1">
+          <option value="">Any</option>
+          {types.map((t) => (
+            <option key={t} value={t}>
+              {t}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className={label}>
+        From
+        <input type="date" name="from" defaultValue={filters.from ?? ''} className="field-control mt-1" />
+      </label>
+      <label className={label}>
+        To
+        <input type="date" name="to" defaultValue={filters.to ?? ''} className="field-control mt-1" />
+      </label>
+      <button type="submit" className="btn-primary">
+        Filter
+      </button>
     </form>
   )
 }

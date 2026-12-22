@@ -20,3 +20,13 @@ test('trims long text around the first match', () => {
 test('returns null without a match', () => {
   assert.equal(snippet('nothing here', 'snow'), null)
 })
+
+test('a short phrase has to start a word', () => {
+  assert.equal(snippet('The visitor center office is closed for service.', 'ice'), null)
+  const parts = snippet('Office closed: ice on the road.', 'ice')!
+  assert.deepEqual(parts.filter((p) => p.match).map((p) => p.text), ['ice'])
+})
+
+test('punctuation in a phrase is taken literally', () => {
+  assert.equal(snippet('Road (upper) closed', '(upper)')!.find((p) => p.match)!.text, '(upper)')
+})

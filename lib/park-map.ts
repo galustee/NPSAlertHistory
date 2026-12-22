@@ -132,7 +132,7 @@ export interface HistoricalMapPark {
   windows: Record<MapWindowKey, CatQuad>
   /** Aligned with HistoricalParkMapDataset.months (YYYY-MM). */
   byMonth: CatQuad[]
-  nowAlerts: MapAlertPreview[]
+  nowAlerts: HistoricalMapAlert[]
   histAlerts: HistoricalMapAlert[]
 }
 
@@ -180,7 +180,7 @@ export function historicalParkMapData(
     {
       windows: Record<MapWindowKey, CatQuad>
       byMonth: CatQuad[]
-      nowAlerts: (MapAlertPreview & { seenAt: string })[]
+      nowAlerts: (HistoricalMapAlert & { seenAt: string })[]
       histAlerts: (HistoricalMapAlert & { seenAt: string })[]
     }
   >()
@@ -205,13 +205,13 @@ export function historicalParkMapData(
     const qi = quadIndex(k)
     const b = getBucket(code)
 
-    if (a.isActive) {
-      b.windows.now[qi]++
-      b.nowAlerts.push({ id: a.npsAlertId, title: a.title, category: k, seenAt: a.latestSeenAt })
-    }
-
     const seenDay = a.firstSeenAt.slice(0, 10)
     const posted = a.firstNpsDate && a.firstNpsDate <= seenDay ? a.firstNpsDate : seenDay
+    if (a.isActive) {
+      b.windows.now[qi]++
+      b.nowAlerts.push({ id: a.npsAlertId, title: a.title, category: k, day: posted, seenAt: a.latestSeenAt })
+    }
+
     if (posted >= startDay && posted <= today) {
       b.windows.yr1[qi]++
       if (posted >= cutoff180) b.windows.m6[qi]++
@@ -251,7 +251,7 @@ export function historicalParkMapData(
       ...(p.group === 'National Park' ? { isNationalPark: true } : {}),
       windows: b.windows,
       byMonth: b.byMonth,
-      nowAlerts: b.nowAlerts.slice(0, 4).map(({ id, title, category }) => ({ id, title, category })),
+      nowAlerts: b.nowAlerts.slice(0, 8).map(({ id, title, category, day }) => ({ id, title, category, day })),
       histAlerts: b.histAlerts.slice(0, 12).map(({ id, title, category, day }) => ({ id, title, category, day })),
     })
   }

@@ -1,14 +1,15 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound, permanentRedirect } from 'next/navigation'
+import Overbar from '@/app/components/Overbar'
 import TitleBand from '@/app/components/TitleBand'
-import { Overbar } from '@/app/components/CategoryBadge'
-import Timestamp from '@/app/components/Timestamp'
-import AlertHistoryViewer from '@/app/components/AlertHistoryViewer'
-import { getAlert } from '@/lib/queries'
+import VersionList from '@/app/components/VersionList'
+import type { AlertRecord } from '@/lib/alert-history'
+import { titleStem } from '@/lib/title-stem'
+import { getAlert, getPark } from '@/lib/queries'
 import { alertPath, alertSlug, parkPath } from '@/lib/paths'
-import { formatInstantDay } from '@/lib/time'
-import { versionLanes } from '@/lib/version-lanes'
+import { formatShortDay } from '@/lib/time'
+import { firstNpsDay, postedDay } from '@/lib/timeline'
 import { alertIdSchema, parkCodeSchema, safeExternalUrl } from '@/lib/validation'
 
 // Rendered per request; data comes from the shared copy in lib/archive.ts.
@@ -57,69 +58,86 @@ export default async function AlertPage({ params }: Params) {
   }
 
   const { current, versions } = alert
-  const total = versions.length
   const sourceUrl = safeExternalUrl(current.url)
-  const lanes = total > 2 ? versionLanes(versions) : []
+  const stem = titleStem(current.title)
+  const all = await getPark(park.park_code)
+  const others = [...(all?.current ?? []), ...(all?.past ?? [])]
+    .filter((a) => a.npsAlertId !== alert.npsAlertId && titleStem(a.current.title) === stem)
+    .map((a) => ({ alert: a, day: posted(a) }))
+    .sort((a, b) => b.day.localeCompare(a.day))
 
   return (
     <>
       <TitleBand
-        size="md"
         title={current.title}
         kicker={
-          <Link href={parkPath(park.park_code)} className="text-ink-muted no-underline hover:text-ink hover:underline">
-            ← {park.name}
+          <Link href={parkPath(park.park_code)} className="text-ink-muted hover:text-ink">
+            {park.name}
           </Link>
         }
-      >
-        <p className="font-mono text-xs tabular">
-          {alert.isActive ? 'Active' : 'Removed'}
-          {' · '}
-          {total === 1 ? '1 version' : `${total} versions`}
-          {' · '}
-          first seen {formatInstantDay(alert.firstSeenAt)}
-        </p>
-      </TitleBand>
+      />
 
-      <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8 *:max-w-3xl">
-        <section aria-labelledby="current-heading" className="border border-rule bg-surface shadow-[0_1px_0_rgba(25,26,23,0.04)]">
-          <Overbar category={current.category}>{alert.isActive ? 'posted now' : 'no longer posted'}</Overbar>
-          <div className="px-5 pb-5 pt-4">
-            <h2 id="current-heading" className="sr-only">
-              {alert.isActive ? 'Current text' : 'Last recorded text'}
-            </h2>
-            <p className="whitespace-pre-line font-serif text-lg leading-relaxed">{current.description || current.title}</p>
-            <p className="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-rule/70 pt-3 text-xs text-ink-muted">
-              <Timestamp kind="seen" value={current.seenAt} label={total > 1 ? 'Version seen' : 'First seen'} />
-              {current.npsDate && (
+      <main id="main" className="mx-auto max-w-7xl px-5 py-7 sm:px-8">
+        <div className="grid gap-x-14 gap-y-10 lg:grid-cols-[1.75fr_1fr] lg:items-start">
+          <section aria-label={alert.isActive ? 'Current text' : 'Last recorded text'} className="border border-rule bg-surface">
+            <Overbar category={current.category}>{alert.isActive ? 'Posted now' : 'No longer posted'}</Overbar>
+            <p className="max-w-3xl whitespace-pre-line px-5 py-5 font-serif text-lg leading-relaxed">{current.description || current.title}</p>
+          </section>
+
+          <div>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
+              <dt className="text-ink-muted">Posted</dt>
+              <dd>{shortDay(posted(alert))}</dd>
+              {versions.length > 1 && (
                 <>
-                  <span aria-hidden="true">·</span>
-                  <Timestamp kind="nps" value={current.npsDate} />
+                  <dt className="text-ink-muted">Last changed</dt>
+                  <dd>{formatShortDay(current.seenAt)}</dd>
+                </>
+              )}
+              {!alert.isActive && (
+                <>
+                  <dt className="text-ink-muted">Came down</dt>
+                  <dd>{alert.removedAt ? formatShortDay(alert.removedAt) : 'Before December 14, not recorded'}</dd>
                 </>
               )}
               {sourceUrl && (
                 <>
-                  <span aria-hidden="true">·</span>
-                  <a href={sourceUrl} rel="noopener noreferrer" className="text-ink-muted hover:text-ink">
-                    NPS.gov ↗
-                  </a>
+                  <dt className="text-ink-muted">Source</dt>
+                  <dd>
+                    <a href={sourceUrl} rel="noopener noreferrer">
+                      nps.gov
+                    </a>
+                  </dd>
                 </>
               )}
-            </p>
-          </div>
-        </section>
+            </dl>
 
-        {total > 1 && (
-          <section aria-labelledby="history-heading" className="mt-10">
-            <h2 id="history-heading" className="mb-4 border-b border-rule-strong pb-2 text-lg font-semibold">
-              {total} versions
+            {others.length > 0 && (
+              <section aria-labelledby="others-heading" className="mt-8">
+                <h2 id="others-heading" className="border-b border-rule-strong pb-2 text-lg font-semibold leading-tight">
+                  Also posted
+                </h2>
+                <ul className="divide-y divide-rule border-b border-rule">
+                  {others.slice(0, 10).map(({ alert: a, day }) => (
+                    <li key={a.npsAlertId} className="flex items-baseline justify-between gap-4 py-2">
+                      <Link href={alertPath(park.park_code, a.npsAlertId, a.current.title)} className="min-w-0 truncate no-underline hover:underline">
+                        {a.current.title}
+                      </Link>
+                      <span className="shrink-0 text-sm text-ink-muted">{shortDay(day)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
+        </div>
+
+        {versions.length > 1 && (
+          <section aria-labelledby="history-heading" className="mt-12 max-w-4xl">
+            <h2 id="history-heading" className="border-b border-rule-strong pb-2 text-lg font-semibold leading-tight">
+              How the wording changed
             </h2>
-            <AlertHistoryViewer
-              versions={versions}
-              lanes={lanes}
-              start={alert.firstSeenAt}
-              end={alert.isActive ? nowIso() : current.seenAt}
-            />
+            <VersionList versions={versions} />
           </section>
         )}
       </main>
@@ -127,6 +145,10 @@ export default async function AlertPage({ params }: Params) {
   )
 }
 
-function nowIso() {
-  return new Date().toISOString()
+function posted(a: AlertRecord) {
+  return postedDay(a.firstSeenAt, firstNpsDay(a))
+}
+
+function shortDay(day: string) {
+  return formatShortDay(day + 'T17:00:00Z')
 }

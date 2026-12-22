@@ -53,6 +53,13 @@ export function formatInstantDay(value: string | Date, timeZone = DEFAULT_TIME_Z
   return d.toLocaleDateString('en-US', { timeZone, month: 'short', day: 'numeric', year: 'numeric' })
 }
 
+/** "Mar 4" for a day in the current year, "Mar 4, 2026" for any other. */
+export function formatShortDay(value: string | Date, timeZone = DEFAULT_TIME_ZONE): string {
+  const full = formatInstantDay(value, timeZone)
+  const suffix = `, ${dayKey(new Date(), timeZone).slice(0, 4)}`
+  return full.endsWith(suffix) ? full.slice(0, -suffix.length) : full
+}
+
 /** "2:15 PM" for an observed instant, for rows already grouped by day. */
 export function formatClock(value: string | Date, timeZone = DEFAULT_TIME_ZONE): string {
   const d = typeof value === 'string' ? new Date(value) : value

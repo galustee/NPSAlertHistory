@@ -1,10 +1,10 @@
 import ChangeRow from '@/app/components/ChangeRow'
 import type { ChangeWithPark } from '@/lib/queries'
-import { dayKey, formatDayKey } from '@/lib/time'
+import { formatDayKey } from '@/lib/time'
 
 interface GroupedChange {
   primary: ChangeWithPark
-  extraParks: { code: string; name: string; alertId: string }[]
+  extraParks: { code: string; name: string }[]
 }
 
 /** Collapse identical cross-posted alerts captured on the same day (e.g. Golden Gate + Fort Point). */
@@ -23,7 +23,7 @@ function groupIdenticalInDay(items: ChangeWithPark[]): GroupedChange[] {
     const existing = byKey.get(sig)
     if (existing && existing.primary.park.code !== item.park.code) {
       if (!existing.extraParks.some((p) => p.code === item.park.code)) {
-        existing.extraParks.push({ code: item.park.code, name: item.park.name, alertId: item.row.nps_alert_id })
+        existing.extraParks.push({ code: item.park.code, name: item.park.name })
       }
     } else {
       const entry: GroupedChange = { primary: item, extraParks: [] }
@@ -40,7 +40,7 @@ function groupIdenticalInDay(items: ChangeWithPark[]): GroupedChange[] {
 export default function ChangeList({ changes, showPark = true, headingLevel = 2 }: { changes: ChangeWithPark[]; showPark?: boolean; headingLevel?: 2 | 3 }) {
   const days: { key: string; items: ChangeWithPark[] }[] = []
   for (const c of changes) {
-    const key = dayKey(c.row.fetched_at)
+    const key = c.day
     const last = days[days.length - 1]
     if (last?.key === key) last.items.push(c)
     else days.push({ key, items: [c] })
@@ -51,11 +51,11 @@ export default function ChangeList({ changes, showPark = true, headingLevel = 2 
       {days.map((day) => {
         const grouped = showPark ? groupIdenticalInDay(day.items) : day.items.map((primary) => ({ primary, extraParks: [] }))
         return (
-          <section key={day.key} aria-labelledby={`day-${day.key}`} className="mb-9">
+          <section key={day.key} aria-labelledby={`day-${day.key}`} className="mb-10">
             <div className="sticky top-0 z-10 border-b border-rule-strong bg-paper py-2">
-              <H id={`day-${day.key}`} className="flex items-baseline justify-between text-base font-semibold">
+              <H id={`day-${day.key}`} className="flex items-baseline justify-between text-lg font-semibold leading-tight">
                 <span>{formatDayKey(day.key)}</span>
-                <span className="font-mono text-xs font-normal text-ink-muted tabular">
+                <span className="text-sm font-normal text-ink-muted">
                   {grouped.length} {grouped.length === 1 ? 'alert' : 'alerts'}
                 </span>
               </H>

@@ -1,79 +1,45 @@
 import Link from 'next/link'
-import type { AlertRecord } from '@/lib/alert-history'
+import type { AlertVersion } from '@/lib/alert-history'
 import { categoryStyle } from '@/lib/categories'
 import { alertPath } from '@/lib/paths'
-import { formatInstantDay } from '@/lib/time'
 import { safeExternalUrl } from '@/lib/validation'
 
-const SHORT: Record<string, string> = {
-  closure: 'Closure',
-  danger: 'Danger',
-  caution: 'Caution',
-  info: 'Info',
-  other: 'Other',
-}
-
-/**
- * One alert as a frameless editorial notice with a category accent stripe,
- * concise metadata, and verbatim NPS prose.
- */
+/** One alert in NPS's own words: category, date, title, text. */
 export default function AlertCard({
-  alert,
+  wording,
+  npsAlertId,
   parkCode,
-  headingLevel = 3,
+  when,
 }: {
-  alert: AlertRecord
+  wording: Pick<AlertVersion, 'title' | 'description' | 'category' | 'url'>
+  npsAlertId: string
   parkCode: string
-  headingLevel?: 2 | 3
+  /** "Posted Jan 9", in the same line as the category. */
+  when: string
 }) {
-  const { current } = alert
-  const href = alertPath(parkCode, alert.npsAlertId, current.title)
-  const Heading = headingLevel === 2 ? 'h2' : 'h3'
-  const sourceUrl = safeExternalUrl(current.url)
-  const style = categoryStyle(current.category)
-
+  const style = categoryStyle(wording.category)
+  const sourceUrl = safeExternalUrl(wording.url)
   return (
-    <article
-      id={`alert-${alert.npsAlertId}`}
-      className="scroll-mt-6 py-5 pl-4"
-      style={{ borderLeft: `3px solid var(--cat-${style.key})` }}
-    >
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-xs text-ink-muted tabular">
-        <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wide text-ink">
-          <span
-            aria-hidden="true"
-            className="h-2 w-2 shrink-0 rounded-full"
-            style={{ background: `var(--cat-${style.key})` }}
-          />
-          {SHORT[style.key] ?? style.label}
-        </span>
-        <span aria-hidden="true">·</span>
-        <span>first seen {formatInstantDay(alert.firstSeenAt)}</span>
-        {!alert.isActive && (
-          <>
-            <span aria-hidden="true">·</span>
-            <span>no longer posted</span>
-          </>
-        )}
+    <article className="border-b border-rule py-5">
+      <p className="flex items-baseline gap-2 text-sm">
+        <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 self-center rounded-full" style={{ background: `var(--cat-${style.key})` }} />
+        <span className="font-medium">{style.key === 'closure' ? 'Closure' : style.label}</span>
+        <span className="ml-auto shrink-0 text-ink-muted">{when}</span>
       </p>
-      <Heading className="mt-1.5 max-w-3xl text-lg font-semibold leading-snug sm:text-xl">
-        <Link href={href} className="no-underline hover:underline">
-          {current.title}
+      <h3 className="mt-1.5 max-w-3xl text-xl font-semibold leading-snug">
+        <Link href={alertPath(parkCode, npsAlertId, wording.title)} className="no-underline hover:underline">
+          {wording.title}
         </Link>
-      </Heading>
-      {current.description && (
-        <p className="mt-2 max-w-3xl whitespace-pre-line font-serif text-[1.02rem] leading-relaxed text-ink">
-          {current.description}
-        </p>
-      )}
-      <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-        <Link href={href} className="font-medium no-underline hover:underline">
-          Alert record →
-        </Link>
+      </h3>
+      <p className="mt-2 max-w-3xl whitespace-pre-line font-serif text-[1.0625rem] leading-relaxed">
+        {wording.description}
         {sourceUrl && (
-          <a href={sourceUrl} rel="noopener noreferrer" className="text-ink-muted no-underline hover:text-ink hover:underline">
-            Official NPS.gov notice ↗
-          </a>
+          <>
+            {' '}
+            <a href={sourceUrl} rel="noopener noreferrer" className="whitespace-nowrap font-sans text-sm text-ink-muted hover:text-ink">
+              nps.gov
+            </a>
+          </>
         )}
       </p>
     </article>
