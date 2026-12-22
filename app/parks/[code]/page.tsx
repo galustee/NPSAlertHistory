@@ -1,18 +1,15 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import DateLookupForm from '@/app/components/DateLookupForm'
-import { Body, COLUMNS, Entry, EntryHeading, Foot } from '@/app/components/Notice'
-import ParkYear from '@/app/components/ParkYear'
-import Section from '@/app/components/Section'
 import TitleBand from '@/app/components/TitleBand'
-import { causeOf } from '@/lib/causes'
-import { getParkGeo } from '@/lib/park-locations'
-import { placeName, stateNames, unitKind } from '@/lib/park-names'
-import { alertPath } from '@/lib/paths'
+import AlertCard from '@/app/components/AlertCard'
+import Link from 'next/link'
+import ParkTimeline from '@/app/components/ParkTimeline'
+import ParkSeasonality from '@/app/components/ParkSeasonality'
+import PastAlertTable from '@/app/components/PastAlertTable'
+import DateLookupForm from '@/app/components/DateLookupForm'
+import { computeParkDossier } from '@/lib/analytics'
 import { getPark } from '@/lib/queries'
-import { formatNpsDate } from '@/lib/time'
-import { firstNpsDay, postedDay } from '@/lib/timeline'
+import { getParkGeo } from '@/lib/park-locations'
 import { parkCodeSchema } from '@/lib/validation'
 
 // Rendered per request; data comes from the shared copy in lib/archive.ts.
@@ -23,6 +20,10 @@ type Params = { params: Promise<{ code: string }> }
 async function load(code: string) {
   if (!parkCodeSchema.safeParse(code).success) return null
   return getPark(code)
+}
+
+function formatCoords(lat: number, lon: number): string {
+  return `${Math.abs(lat).toFixed(2)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(2)}° ${lon >= 0 ? 'E' : 'W'}`
 }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
@@ -44,58 +45,91 @@ export default async function ParkPage({ params }: Params) {
   const { code } = await params
   const [data, geo] = await Promise.all([load(code), getParkGeo()])
   if (!data) notFound()
-  const { park, current, past } = data
-  const recorded = current.length + past.length
+  const { park, current, past, stats } = data
+  const loc = geo.get(park.park_code)
   const now = nowIso()
+  const allRecords = [...current, ...past]
+  const dossier = computeParkDossier(allRecords, now)
+
+  const kickerParts = [
+    park.designation,
+    loc?.states ? loc.states.replaceAll(',', ', ') : null,
+    loc ? formatCoords(loc.lat, loc.lon) : null,
+    park.park_code.toUpperCase(),
+  ].filter(Boolean)
 
   return (
     <>
-      <TitleBand
-        title={placeName(park.name)}
-        lines={[
-          unitKind(park.name, park.designation),
-          stateNames(geo.get(park.park_code)?.states),
-          <a key="nps" href={`https://www.nps.gov/${park.park_code}/planyourvisit/conditions.htm`} rel="noopener noreferrer" className="text-white">
-            nps.gov/{park.park_code}
-          </a>,
-        ].filter((l) => l !== null)}
-      />
+      <TitleBand title={park.name} kicker={kickerParts.join(' · ')}>
+        <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1.5">
+          <span className="font-mono text-xs tabular">
+            {current.length} active · {stats.recorded} recorded
+          </span>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+            <Link href={`/changes?park=${park.park_code}`} className="text-ink-muted hover:text-ink">
+              Alert log
+            </Link>
+            <a href="#lookup-heading" className="text-ink-muted hover:text-ink">
+              Date lookup
+            </a>
+            <a
+              href={`https://www.nps.gov/${park.park_code}/planyourvisit/conditions.htm`}
+              rel="noopener noreferrer"
+              className="text-ink-muted hover:text-ink"
+            >
+              NPS.gov ↗
+            </a>
+          </div>
+        </div>
+      </TitleBand>
 
-      <main id="main" className="mx-auto max-w-[100rem] px-5 pb-6 pt-8 sm:px-8">
-        <Section id="current-heading" title={current.length === 0 ? 'Nothing posted now' : 'Posted now'}>
-          {current.length > 0 && (
-            <ul className={COLUMNS}>
-              {current.map((a) => {
-                const oldest = a.versions[a.versions.length - 1]
-                return (
-                  <Entry key={a.npsAlertId}>
-                    <EntryHeading cause={causeOf(oldest.title, oldest.description)}>
-                      <Link href={alertPath(park.park_code, a.npsAlertId, a.current.title)} className="no-underline hover:underline">
-                        {a.current.title}
-                      </Link>
-                    </EntryHeading>
-                    {a.current.description && <Body>{a.current.description}</Body>}
-                    <Foot category={a.current.category}>since {formatNpsDate(postedDay(a.firstSeenAt, firstNpsDay(a)))}</Foot>
-                  </Entry>
-                )
-              })}
-            </ul>
+      <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8">
+        <section aria-labelledby="current-heading">
+          <h2 id="current-heading" className="border-b border-rule-strong pb-2 text-lg font-semibold">
+            Posted now
+          </h2>
+          {current.length === 0 ? (
+            <p className="py-6 text-sm text-ink-muted">No alerts posted right now.</p>
+          ) : (
+            <div className="divide-y divide-rule border-b border-rule">
+              {current.map((alert) => (
+                <AlertCard key={alert.npsAlertId} alert={alert} parkCode={park.park_code} />
+              ))}
+            </div>
           )}
-        </Section>
+        </section>
 
-        {recorded > 0 && (
-          <Section
-            id="year-heading"
-            title={`${recorded} ${recorded === 1 ? 'alert' : 'alerts'} since January 2, 2026`}
-            note="Each bar runs from the day an alert went up to the day it came down. A broken end means it came down later, but Landlog doesn’t know which day."
-          >
-            <ParkYear records={[...current, ...past]} parkCode={park.park_code} now={now} />
-          </Section>
+        {allRecords.length > 0 && (
+          <section aria-labelledby="profile-heading" className="mt-12">
+            <h2 id="profile-heading" className="mb-4 border-b border-rule-strong pb-2 text-lg font-semibold">
+              By month &amp; topic
+            </h2>
+            <ParkSeasonality dossier={dossier} parkCode={park.park_code} totalAlerts={allRecords.length} />
+          </section>
         )}
 
-        <Section id="lookup-heading" title="What was posted on a date">
+        <section aria-labelledby="year-heading" className="mt-12">
+          <h2 id="year-heading" className="mb-4 border-b border-rule-strong pb-2 text-lg font-semibold">
+            Alert timeline
+          </h2>
+          <ParkTimeline records={allRecords} parkCode={park.park_code} now={now} />
+        </section>
+
+        {past.length > 0 && (
+          <section aria-labelledby="past-heading" className="mt-12">
+            <h2 id="past-heading" className="mb-4 border-b border-rule-strong pb-2 text-lg font-semibold">
+              No longer posted
+            </h2>
+            <PastAlertTable records={past} parkCode={park.park_code} now={now} />
+          </section>
+        )}
+
+        <section aria-labelledby="lookup-heading" className="mt-12 scroll-mt-6">
+          <h2 id="lookup-heading" className="mb-4 border-b border-rule-strong pb-2 text-lg font-semibold">
+            Posted on a date
+          </h2>
           <DateLookupForm parkCode={park.park_code} />
-        </Section>
+        </section>
       </main>
     </>
   )

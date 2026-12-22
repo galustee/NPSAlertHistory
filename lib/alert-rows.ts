@@ -7,6 +7,8 @@
 // in Vercel.
 
 import type { Archive } from '@/lib/archive'
+import { ERA2 } from '@/lib/data-model'
+import { fetchAllRows } from '@/lib/supabase-paging'
 
 export interface ParkRow {
   id: string
@@ -29,7 +31,20 @@ export interface AlertRow {
   removed_at?: string | null
 }
 
+export interface PollRunRow {
+  id?: number
+  started_at: string
+  status: string
+  era: string
+  inferred: boolean
+}
+
 export const USE_FIXTURES = process.env.LANDLOG_FIXTURES === '1'
+
+async function db() {
+  const { supabase } = await import('@/lib/supabase')
+  return supabase
+}
 
 /** Every park and version row. Shared with all other callers: never mutate the arrays. */
 async function archive(): Promise<Archive> {
@@ -44,7 +59,7 @@ async function archive(): Promise<Archive> {
  * Wrap a computation over the whole record so it runs once per change to the
  * record (and per `key`, for results that also depend on the date).
  */
-export function oncePerArchive<R>(compute: (data: Archive) => R, key: () => string = () => ''): () => Promise<R> {
+export function oncePerArchive<R>(compute: (data: Archive) => R, key: () => string): () => Promise<R> {
   let last: { data: Archive; key: string; value: R } | null = null
   return async () => {
     const data = await archive()
@@ -124,3 +139,29 @@ export async function searchRows(phrase: string): Promise<AlertRow[]> {
     (r) => r.title.toLowerCase().includes(needle) || (r.description ?? '').toLowerCase().includes(needle)
   )
 }
+
+/**
+ * Completed poll attempts logged in `poll_runs` (Era 2 only). Returns an
+ * empty list under fixtures, legacy mode, or if the table is unavailable so
+ * coverage displays degrade gracefully instead of breaking /trends.
+ */
+export async function fetchPollRuns(sinceIso = '2026-12-01T00:00:00Z'): Promise<PollRunRow[]> {
+  if (USE_FIXTURES || !ERA2) return []
+  try {
+    const supabase = await db()
+    return await fetchAllRows<PollRunRow>((from, to) =>
+      supabase
+        .from('poll_runs')
+        .select('id, started_at, status, era, inferred')
+        .eq('inferred', false)
+        .gte('started_at', sinceIso)
+        .order('started_at')
+        .order('id')
+        .range(from, to)
+    )
+  } catch (err) {
+    console.error('fetchPollRuns error:', err)
+    return []
+  }
+}
+

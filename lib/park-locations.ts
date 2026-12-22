@@ -87,3 +87,8 @@ export async function getParkGeo(): Promise<Map<string, ParkGeo>> {
     return new Map()
   }
 }
+
+/** Empty when the locations can't be loaded; the page then leaves the map out. */
+export async function getParkLocations(): Promise<Map<string, LatLon>> {
+  return getParkGeo()
+}

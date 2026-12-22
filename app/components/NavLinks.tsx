@@ -4,7 +4,6 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
 const NAV = [
-  { href: '/', label: 'Landlog' },
   { href: '/parks', label: 'Parks' },
   { href: '/changes', label: 'Alerts' },
   { href: '/trends', label: 'Trends' },
@@ -15,25 +14,25 @@ const NAV = [
 export default function NavLinks() {
   const path = usePathname() ?? ''
   return (
-    <nav aria-label="Main" className="lg:w-28 lg:shrink-0">
-      <ul className="-my-1 flex flex-wrap gap-x-4 text-[0.9375rem] font-bold leading-[1.35] lg:my-0 lg:block">
-        {NAV.map((item) => {
-          const current = path === item.href || (item.href !== '/' && path.startsWith(item.href + '/'))
-          return (
-            <li key={item.href}>
-              <Link
-                href={item.href}
-                aria-current={current ? 'page' : undefined}
-                className={`block py-1.5 text-white lg:py-0 ${
-                  current ? 'underline decoration-2 underline-offset-4' : 'no-underline hover:underline'
-                }`}
-              >
-                {item.label}
-              </Link>
-            </li>
-          )
-        })}
-      </ul>
-    </nav>
+    <ul className="-mx-2 flex flex-wrap items-center gap-x-1 sm:mx-0 sm:gap-2">
+      {NAV.map((item) => {
+        const current = path === item.href || path.startsWith(item.href + '/')
+        return (
+          <li key={item.href}>
+            <Link
+              href={item.href}
+              aria-current={current ? 'page' : undefined}
+              className={`block px-2 py-2 text-sm no-underline transition-colors sm:py-1.5 ${
+                current
+                  ? 'font-semibold text-ink underline decoration-[var(--chart)] decoration-2 underline-offset-[6px]'
+                  : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              {item.label}
+            </Link>
+          </li>
+        )
+      })}
+    </ul>
   )
 }

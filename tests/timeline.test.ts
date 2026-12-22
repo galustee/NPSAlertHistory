@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { groupAlerts } from '../lib/alert-history'
 import type { AlertRow } from '../lib/alert-rows'
-import { alertSpan, inEffectDuring, isValidDay, shiftYears, wordingOn } from '../lib/timeline'
+import { alertSpan, durationLabel, inEffectDuring, isValidDay, shiftYears, weekOf, weeksBetween, wordingOn } from '../lib/timeline'
 
 function row(id: string, alert: string, fetched: string, description: string, active: boolean): AlertRow {
   return { id, park_id: 'p', nps_alert_id: alert, title: 't', description, category: 'Caution', url: null, last_updated_by_nps: null, fetched_at: fetched, is_active: active }
@@ -39,7 +39,10 @@ test('in effect: certain, possible and excluded', () => {
   assert.equal(aprilFirst.find((x) => x.alert.npsAlertId === 'gone')!.certain, true)
 })
 
-test('dates', () => {
+test('weeks and dates', () => {
+  assert.equal(weekOf('2026-12-13'), '2026-12-07') // Sunday -> Monday before
+  assert.equal(weekOf('2026-12-07'), '2026-12-07')
+  assert.deepEqual(weeksBetween('2026-12-01', '2026-12-13'), ['2026-11-30', '2026-12-07'])
   assert.equal(shiftYears('2026-05-20', -1), '2025-05-20')
   assert.equal(shiftYears('2028-02-29', -1), '2027-02-28')
   assert.ok(isValidDay('2026-02-28'))
@@ -54,4 +57,10 @@ test('an alert closed by the backfill is only possibly in effect months later', 
   ])
   const july = inEffectDuring([closure], '2026-07-04', '2026-07-04', NOW)
   assert.deepEqual(july.map((x) => x.certain), [false])
+})
+
+test('durations are minimums until a removal is observed', () => {
+  assert.equal(durationLabel(12, true), '12d')
+  assert.equal(durationLabel(12, false), '12d+')
+  assert.equal(durationLabel(0, false), '?')
 })

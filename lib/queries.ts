@@ -7,10 +7,12 @@
 // of distinct pages a day, and each read counts against Supabase's egress quota.
 
 import { cache } from 'react'
+import { unstable_cache } from 'next/cache'
 import {
   fetchParksByCode,
   fetchParkRowsForIds,
   fetchParks,
+  fetchPollRuns,
   fetchRowsBefore,
   searchRows,
   fetchRowsForAlerts,
@@ -21,12 +23,33 @@ import {
   type RowCursor,
 } from '@/lib/alert-rows'
 import { classifyChanges, groupAlerts, type AlertRecord, type Change } from '@/lib/alert-history'
+import { aggregatePollRunsByDay } from '@/lib/coverage'
+import { categoryKey, type CategoryKey } from '@/lib/categories'
 import { designationGroup } from '@/lib/designation'
 import { CATEGORY_NAMES, formatCursor, parseCursor, type ChangeFilters } from '@/lib/filters'
 import { alertSlug, canonicalParkCode, parseAlertParam } from '@/lib/paths'
 import { dayKey } from '@/lib/time'
-import { firstNpsDay, postedDay } from '@/lib/timeline'
-import { causeOf, type CauseKey } from '@/lib/causes'
+import { firstNpsDay, monthsBetween, RECORD_START_DAY } from '@/lib/timeline'
+import { hazardCalendar, type HazardCalendar } from '@/lib/hazards'
+import {
+  computeCategoryTransitions,
+  computeHazardGeography,
+  type CategoryTransitionSummary,
+  type HazardGeography,
+} from '@/lib/analytics'
+import { extractVolatileAlerts, type VolatileAlertItem } from '@/lib/data-science'
+
+const REVALIDATE_SECONDS = 300
+
+function cached<A extends unknown[], R>(fn: (...args: A) => Promise<R>, key: string) {
+  return cache(unstable_cache(fn, [key], { revalidate: REVALIDATE_SECONDS, tags: ['alerts'] }))
+}
+
+/** Daily completed poll counts from Supabase `poll_runs` (Eastern day keys). */
+export const getPollRunCoverage = cached(async (): Promise<Record<string, { ok: number; fail: number; era: 'github' | 'era2' }>> => {
+  const rows = await fetchPollRuns()
+  return aggregatePollRunsByDay(rows, (iso) => dayKey(iso))
+}, 'poll-run-coverage')
 
 export interface AlertSummary {
   parkCode: string
@@ -43,19 +66,13 @@ export interface AlertSummary {
   firstNpsDate: string | null
   /** When each edit (every version after the first) was captured, oldest first. */
   editSeenAt: string[]
-  /** The day it was posted, as best the record shows (see postedDay). */
-  postedDay: string
-  /** What its first wording is about, read from the words. */
-  cause: CauseKey
 }
 
-/** One alert and every wording it has had, oldest first. */
-export interface RewordedAlert {
-  parkCode: string
-  parkName: string
-  npsAlertId: string
-  title: string
-  wordings: { seenAt: string; title: string }[]
+export interface ParkCategoryCounts {
+  closure: number
+  danger: number
+  caution: number
+  info: number
 }
 
 export interface ParkSummary {
@@ -64,31 +81,51 @@ export interface ParkSummary {
   designation: string | null
   group: string
   activeAlerts: number
+  activeByCategory?: ParkCategoryCounts
   /** Total distinct alerts recorded in the archive for this unit. */
   recordedAlerts: number
+  /** Total Closure + Danger alerts recorded in the archive for this unit. */
+  severeAlerts: number
+  /** Total distinct versions recorded across all alerts for this unit. */
+  totalVersions: number
+  lastChangeAt: string | null
 }
 
 export interface SiteIndex {
   parks: ParkSummary[]
   alerts: AlertSummary[]
-  /** The alert with the most wordings. */
-  mostReworded: RewordedAlert | null
+  activeByCategory: Record<CategoryKey, number>
+  /** New alerts per month mentioning each hazard. */
+  hazards: HazardCalendar
+  /** Hazard mentions mapped by park and month across the full archive. */
+  hazardGeo: HazardGeography
+  /** Version-to-version category escalations and downgrades across the archive. */
+  transitions: CategoryTransitionSummary
+  /** Top most-edited alerts with lightweight version ticks for Trends seismograph gallery. */
+  volatileAlerts: VolatileAlertItem[]
 }
 
 /** One pass over every row: per-park and per-alert summaries for the directory and home page. */
 export const getSiteIndex = oncePerArchive(({ parks, rows }): SiteIndex => {
   const parkById = new Map(parks.map((p) => [p.id, p]))
+  const parkLookupById = new Map(
+    parks
+      .filter((p) => Boolean(p.park_code))
+      .map((p) => [p.id, { code: canonicalParkCode(p.park_code), name: p.name }])
+  )
   const records = groupAlerts(rows)
 
   const alerts: AlertSummary[] = []
-  const perCode = new Map<string, { active: number; recorded: number }>()
-  let mostReworded: RewordedAlert | null = null
+  const perCode = new Map<
+    string,
+    { active: number; recorded: number; severe: number; versions: number; byCat: ParkCategoryCounts; last: string }
+  >()
+  const activeByCategory: Record<CategoryKey, number> = { closure: 0, danger: 0, caution: 0, info: 0, other: 0 }
 
   for (const r of records) {
     const park = parkById.get(r.parkId)
     if (!park?.park_code) continue
     const code = canonicalParkCode(park.park_code)
-    const first = r.versions[r.versions.length - 1]
     alerts.push({
       parkCode: code,
       parkName: park.name,
@@ -102,23 +139,33 @@ export const getSiteIndex = oncePerArchive(({ parks, rows }): SiteIndex => {
       versionCount: r.versions.length,
       firstNpsDate: firstNpsDay(r),
       editSeenAt: r.versions.slice(0, -1).map((v) => v.seenAt).reverse(),
-      postedDay: postedDay(r.firstSeenAt, firstNpsDay(r)),
-      cause: causeOf(first.title, first.description),
     })
-    if (r.versions.length > 1 && r.versions.length > (mostReworded?.wordings.length ?? 1)) {
-      mostReworded = {
-        parkCode: code,
-        parkName: park.name,
-        npsAlertId: r.npsAlertId,
-        title: r.current.title,
-        wordings: r.versions.map((v) => ({ seenAt: v.seenAt, title: v.title })).reverse(),
-      }
+    const stat = perCode.get(code) ?? {
+      active: 0,
+      recorded: 0,
+      severe: 0,
+      versions: 0,
+      byCat: { closure: 0, danger: 0, caution: 0, info: 0 },
+      last: '',
     }
-    const stat = perCode.get(code) ?? { active: 0, recorded: 0 }
+    const cat = categoryKey(r.current.category)
     stat.recorded++
-    if (r.isActive) stat.active++
+    if (cat === 'closure' || cat === 'danger') stat.severe++
+    stat.versions += r.versions.length
+    if (r.isActive) {
+      stat.active++
+      activeByCategory[cat]++
+      if (cat !== 'other') stat.byCat[cat]++
+    }
+    if (r.current.seenAt > stat.last) stat.last = r.current.seenAt
     perCode.set(code, stat)
   }
+
+  const months = monthsBetween(RECORD_START_DAY.slice(0, 7), dayKey(new Date()).slice(0, 7))
+  const hazards = hazardCalendar(records, months)
+  const hazardGeo = computeHazardGeography(records, parkLookupById, months)
+  const transitions = computeCategoryTransitions(records, parkLookupById)
+  const volatileAlerts = extractVolatileAlerts(records, parkLookupById, 8)
 
   // Collapse locale-prefixed park rows (e.g. "es-es/cham") into their canonical code.
   const canonicalParks = new Map<string, ParkRow>()
@@ -132,7 +179,10 @@ export const getSiteIndex = oncePerArchive(({ parks, rows }): SiteIndex => {
   }
 
   return {
-    mostReworded,
+    hazards,
+    hazardGeo,
+    transitions,
+    volatileAlerts,
     parks: [...canonicalParks.values()]
       .map((p) => {
         const stat = perCode.get(p.park_code)
@@ -142,92 +192,30 @@ export const getSiteIndex = oncePerArchive(({ parks, rows }): SiteIndex => {
           designation: p.designation,
           group: designationGroup(p.designation),
           activeAlerts: stat?.active ?? 0,
+          activeByCategory: stat?.byCat ?? { closure: 0, danger: 0, caution: 0, info: 0 },
           recordedAlerts: stat?.recorded ?? 0,
+          severeAlerts: stat?.severe ?? 0,
+          totalVersions: stat?.versions ?? 0,
+          lastChangeAt: stat?.last || null,
         }
       })
       .sort((a, b) => a.name.localeCompare(b.name)),
     alerts,
+    activeByCategory,
   }
-})
+}, () => dayKey(new Date()))
 
-export interface DayPark {
-  code: string
-  name: string
-}
-
-export interface DayPosting {
-  park: DayPark
-  npsAlertId: string
-  /** The wording as first posted, which may have changed since. */
-  title: string
-  description: string
-  category: string | null
-  cause: CauseKey
-}
-
-export interface DayRewording {
-  park: DayPark
-  npsAlertId: string
-  before: { title: string; description: string; category: string | null }
-  after: { title: string; description: string; category: string | null }
-}
-
-export interface DayRemoval {
-  park: DayPark
-  npsAlertId: string
-  title: string
-  postedDay: string
-}
-
-/** What parks posted, reworded and took down on one day (US Eastern). */
-export interface DayLog {
-  day: string
-  posted: DayPosting[]
-  reworded: DayRewording[]
-  removed: DayRemoval[]
-}
-
-const wording = (v: AlertRecord['versions'][number]) => ({
-  title: v.title,
-  description: v.description,
-  category: v.category,
-})
-
-export async function getDayLog(index: SiteIndex, day: string): Promise<DayLog> {
-  const posted = index.alerts.filter((a) => a.postedDay === day)
-  const edited = index.alerts.filter((a) => a.editSeenAt.some((at) => dayKey(at) === day))
-  const removed = index.alerts.filter((a) => !a.isActive && a.removedAt && dayKey(a.removedAt) === day)
-
-  const rows = await fetchRowsForAlerts([...posted, ...edited].map((a) => a.npsAlertId))
-  const records = new Map(groupAlerts(rows).map((r) => [r.npsAlertId, r]))
-  const park = (a: AlertSummary): DayPark => ({ code: a.parkCode, name: a.parkName })
-
-  return {
-    day,
-    posted: posted.flatMap((a) => {
-      const r = records.get(a.npsAlertId)
-      if (!r) return []
-      return [{ park: park(a), npsAlertId: a.npsAlertId, ...wording(r.versions[r.versions.length - 1]), cause: a.cause }]
-    }),
-    reworded: edited.flatMap((a) => {
-      const versions = records.get(a.npsAlertId)?.versions ?? []
-      // Versions are newest first. Compare the last wording of the day with the one that stood before it.
-      const last = versions.findIndex((v) => dayKey(v.seenAt) <= day)
-      let before = last
-      while (before < versions.length && dayKey(versions[before].seenAt) === day) before++
-      // Posted and reworded on the same day: the day's first wording is the starting point.
-      if (before === versions.length) before = versions.length - 1
-      if (last < 0 || before <= last) return []
-      return [{ park: park(a), npsAlertId: a.npsAlertId, before: wording(versions[before]), after: wording(versions[last]) }]
-    }),
-    removed: removed.map((a) => ({ park: park(a), npsAlertId: a.npsAlertId, title: a.title, postedDay: a.postedDay })),
-  }
+export interface ParkStats {
+  recorded: number
+  firstSeenThisYear: number
+  mostEdited: AlertRecord | null
 }
 
 export interface ParkDetail {
   park: ParkRow
   current: AlertRecord[]
   past: AlertRecord[]
+  stats: ParkStats
 }
 
 export const getPark = cache(async (code: string): Promise<ParkDetail | null> => {
@@ -237,10 +225,20 @@ export const getPark = cache(async (code: string): Promise<ParkDetail | null> =>
   const park: ParkRow = { ...matched[0], park_code: clean }
   const records = groupAlerts(await fetchParkRowsForIds(matched.map((p) => p.id)))
   const newestFirst = (a: AlertRecord, b: AlertRecord) => b.current.seenAt.localeCompare(a.current.seenAt)
+  const year = String(new Date().getUTCFullYear())
+  const mostEdited = records.reduce<AlertRecord | null>(
+    (best, r) => (r.versions.length > 1 && (!best || r.versions.length > best.versions.length) ? r : best),
+    null
+  )
   return {
     park,
     current: records.filter((r) => r.isActive).sort(newestFirst),
     past: records.filter((r) => !r.isActive).sort(newestFirst),
+    stats: {
+      recorded: records.length,
+      firstSeenThisYear: records.filter((r) => r.firstSeenAt.startsWith(year)).length,
+      mostEdited,
+    },
   }
 })
 
@@ -369,6 +367,11 @@ export const getChanges = cache(async (filters: ChangeFilters, limit: number): P
   if (last && filters.from && dayKey(last.fetched_at) < filters.from) last = null
   return { changes: out, nextBefore: last ? formatCursor(last.fetched_at, last.id) : null }
 })
+
+/** Recent real changes (new alerts and edits), newest first. */
+export async function getRecentChanges(limit: number): Promise<ChangeWithPark[]> {
+  return (await getChanges({}, limit)).changes
+}
 
 export interface SearchHit {
   parkCode: string

@@ -1,143 +1,146 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
-import SeasonMaps from '@/app/components/SeasonMaps'
-import Section from '@/app/components/Section'
 import TitleBand from '@/app/components/TitleBand'
-import { getParkGeo } from '@/lib/park-locations'
-import { placeName } from '@/lib/park-names'
-import { alertPath, parkPath } from '@/lib/paths'
-import { getSiteIndex, type AlertSummary, type RewordedAlert } from '@/lib/queries'
-import { dayKey, formatNpsDate } from '@/lib/time'
-import { RECORD_START_DAY } from '@/lib/timeline'
-import { headlines, oldestPosted, seasonMaps } from '@/lib/trends'
+import ActiveStockChart from '@/app/components/ActiveStockChart'
+import HazardAtlas from '@/app/components/HazardAtlas'
+import SeasonalMapAtlas from '@/app/components/SeasonalMapAtlas'
+import SystemPulseCalendar from '@/app/components/SystemPulseCalendar'
+import ActiveAgeBeeswarm from '@/app/components/ActiveAgeBeeswarm'
+import SurvivalCurveChart from '@/app/components/SurvivalCurveChart'
+import CategoryTransitionMatrix from '@/app/components/CategoryTransitionMatrix'
+import ParkBehaviorChart from '@/app/components/ParkBehaviorChart'
+import { TrendsFilterProvider } from '@/app/components/TrendsFilterContext'
+import { getTrendsData } from '@/lib/insights-data'
 
 // Rendered per request; data comes from the shared copy in lib/archive.ts.
 export const dynamic = 'force-dynamic'
 
-const title = 'Trends in National Park alerts'
-const description = 'Which alerts have been posted longest, which get rewritten most, and where each kind goes up through the seasons.'
+const title = 'Trends'
+const description =
+  'National Park Service alerts recorded since January 2026: volume, topics by park and season, active alert age, category changes, and park comparisons.'
 
 export const metadata: Metadata = {
-  title,
+  title: 'National Park alert trends',
   description,
   alternates: { canonical: '/trends' },
-  openGraph: { title, description, url: '/trends', type: 'website' },
+  openGraph: { title: 'National Park alert trends', description, url: '/trends', type: 'website' },
 }
 
-const monthYear = (day: string) =>
-  new Date(day + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+function nowIso() {
+  return new Date().toISOString()
+}
+
+const fmt = (n: number) => n.toLocaleString('en-US')
+
+function monthShort(m: string) {
+  return new Date(m + '-15T12:00:00Z').toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })
+}
 
 export default async function TrendsPage() {
-  const [{ alerts, mostReworded }, geo] = await Promise.all([getSiteIndex(), getParkGeo()])
-  const today = dayKey(new Date())
-  const oldest = oldestPosted(alerts)
-  const inRecord = alerts.filter((a) => a.postedDay >= RECORD_START_DAY).length
+  const now = nowIso()
+  const {
+    hazardAtlas,
+    allParkCoords,
+    posted,
+    postedExplorer,
+    survival,
+    ageSummary,
+    pulse,
+    behavior,
+    transitions,
+    totalAlerts,
+  } = await getTrendsData(now)
+
+  const thisMonth = now.slice(0, 7)
+  const dayOfMonth = Number(now.slice(8, 10))
+  const partialMonthNote =
+    thisMonth === hazardAtlas.months[hazardAtlas.months.length - 1]
+      ? `${monthShort(thisMonth)} through day ${dayOfMonth}`
+      : undefined
 
   return (
     <>
       <TitleBand
-        title="Trends"
-        lines={[`${inRecord.toLocaleString('en-US')} alerts`, 'January 2, 2026,', `to ${formatNpsDate(today).replace(/^\w+/, monthYear(today).split(' ')[0])}`]}
-      />
-      <main id="main" className="mx-auto max-w-[100rem] px-5 pb-6 pt-8 sm:px-8">
-        {geo.size > 0 && (
-          <Section
-            id="seasons"
-            title="Where and when each kind of alert goes up"
-            note="Each dot is a park, and a bigger dot is more alerts. The number is every alert posted, including Puerto Rico and the Pacific islands, which the maps leave off."
-          >
-            <SeasonMaps rows={seasonMaps(alerts, geo)} />
-          </Section>
-        )}
+        title={title}
+        aside={
+          <span className="font-mono text-xs text-ink-muted tabular">
+            {fmt(totalAlerts)} archived alerts
+          </span>
+        }
+      >
+        <p>National Park Service alerts recorded since Jan 2, 2026.</p>
+      </TitleBand>
 
-        {oldest.length > 0 && (
-          <Section
-            id="oldest"
-            title={`The oldest alert still up has been there since ${monthYear(oldest[0].postedDay)}`}
-            note="Dates are the ones NPS gives. An alert edited before Landlog began in January 2026 may be older than it says."
-          >
-            <Oldest alerts={oldest} today={today} />
+      <TrendsFilterProvider>
+        <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8">
+          <Section id="posted" heading="Alerts posted" meta={`${fmt(posted.totalPosted)} in 2026`} flush>
+            <ActiveStockChart
+              posted={posted}
+              shockwaves={pulse.shockwaves}
+              postedExplorer={postedExplorer}
+              allParkCoords={allParkCoords}
+            />
           </Section>
-        )}
 
-        {mostReworded && <MostReworded alert={mostReworded} />}
-      </main>
+          <Section id="topics" heading="Alert topics">
+            <HazardAtlas atlas={hazardAtlas} allParkCoords={allParkCoords} partialMonthNote={partialMonthNote} />
+          </Section>
+
+          <Section id="season" heading="By season" meta={`${fmt(allParkCoords.length)} parks`}>
+            <SeasonalMapAtlas
+              atlas={hazardAtlas}
+              allParkCoords={allParkCoords}
+              partialMonthNote={partialMonthNote}
+            />
+          </Section>
+
+        <Section id="daily" heading="Daily count" meta={`${fmt(pulse.totalPosted)} posted`}>
+          <SystemPulseCalendar pulse={pulse} />
+        </Section>
+
+        <Section id="age" heading="Age of active alerts" meta={`${fmt(ageSummary.points.length)} active`}>
+          <ActiveAgeBeeswarm summary={ageSummary} exactRemovedCount={survival.exactRemovedCount} />
+          {survival.exactRemovedCount >= 30 && <SurvivalCurveChart summary={survival} />}
+        </Section>
+
+        <Section
+          id="transitions"
+          heading="Category changes"
+          meta={`${fmt(transitions.totalTransitions)} ${transitions.totalTransitions === 1 ? 'change' : 'changes'}`}
+        >
+          <CategoryTransitionMatrix transitions={transitions} />
+        </Section>
+
+        <Section id="parks" heading="By park" meta={`${fmt(behavior.points.length)} parks`}>
+          <ParkBehaviorChart behavior={behavior} />
+        </Section>
+        </main>
+      </TrendsFilterProvider>
     </>
   )
 }
 
-function Oldest({ alerts, today }: { alerts: AlertSummary[]; today: string }) {
-  const start = Number(alerts[0].postedDay.slice(0, 4))
-  const year = (day: string) => (Date.parse(day) - Date.parse(`${day.slice(0, 4)}-01-01`)) / 31_557_600_000 + Number(day.slice(0, 4))
-  const end = year(today)
-  const pct = (y: number) => `${((y - start) / (end - start)) * 100}%`
-  const years = Array.from({ length: Math.floor(end) - start + 1 }, (_, i) => start + i)
-  const grid = 'sm:grid sm:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] sm:gap-x-6 lg:grid-cols-[minmax(0,30rem)_minmax(0,1fr)]'
+function Section({
+  id,
+  heading,
+  meta,
+  flush,
+  children,
+}: {
+  id: string
+  heading: string
+  meta?: string
+  flush?: boolean
+  children: React.ReactNode
+}) {
   return (
-    <div>
-      <div aria-hidden="true" className={`hidden text-xs ${grid}`}>
-        <span />
-        <div className="relative h-6">
-          {years.map((y, i) => (
-            <span key={y} className={`absolute ${i % 2 === 1 ? 'hidden lg:inline' : ''}`} style={{ left: pct(y) }}>
-              {y}
-            </span>
-          ))}
-        </div>
+    <section id={id} aria-labelledby={`${id}-heading`} className={`scroll-mt-6 ${flush ? '' : 'mt-14'}`}>
+      <div className="mb-4 flex items-baseline justify-between gap-4 border-b border-rule-strong pb-2">
+        <h2 id={`${id}-heading`} className="text-lg font-semibold">
+          {heading}
+        </h2>
+        {meta && <span className="shrink-0 font-mono text-xs text-ink-muted tabular">{meta}</span>}
       </div>
-      <ol>
-        {alerts.map((a) => (
-          <li key={a.parkCode + a.npsAlertId} className={`relative py-2 sm:py-0 ${grid}`}>
-            <p className="leading-snug sm:py-1.5">
-              <Link href={alertPath(a.parkCode, a.npsAlertId, a.title)} className="font-bold no-underline hover:underline">
-                {a.title}
-              </Link>{' '}
-              <Link href={parkPath(a.parkCode)} className="text-sm no-underline hover:underline">
-                {placeName(a.parkName)}
-              </Link>
-            </p>
-            <div className="relative h-5 sm:h-auto">
-              {years.slice(1).map((y) => (
-                <span key={y} aria-hidden="true" className="absolute inset-y-0 hidden w-px bg-black/10 sm:block" style={{ left: pct(y) }} />
-              ))}
-              <span
-                className="absolute top-1/2 flex h-5 -translate-y-1/2 items-center bg-black pl-1.5 text-xs leading-none text-white"
-                style={{ left: pct(year(a.postedDay)), right: 0 }}
-              >
-                <time dateTime={a.postedDay} className="whitespace-nowrap">
-                  {formatNpsDate(a.postedDay)}
-                </time>
-              </span>
-            </div>
-          </li>
-        ))}
-      </ol>
-    </div>
-  )
-}
-
-function MostReworded({ alert }: { alert: RewordedAlert }) {
-  const { lead, changes } = headlines(alert)
-  return (
-    <Section
-      id="reworded"
-      title={`${placeName(alert.parkName)} has rewritten one alert ${alert.wordings.length - 1} times`}
-      note={
-        <>
-          <Link href={alertPath(alert.parkCode, alert.npsAlertId, alert.title)}>{lead ?? alert.title}</Link>. Its headlines, each on the day it changed:
-        </>
-      }
-    >
-      <ol className="gap-x-10 text-[0.9375rem] leading-snug sm:columns-2 lg:columns-3 2xl:columns-4">
-        {changes.map((c, i) => (
-          <li key={i} className="flex break-inside-avoid gap-3 pb-2">
-            <time dateTime={c.day} className="w-14 shrink-0 font-bold">
-              {formatNpsDate(c.day).replace(/, \d{4}$/, '')}
-            </time>
-            <span>{c.title}</span>
-          </li>
-        ))}
-      </ol>
-    </Section>
+      {children}
+    </section>
   )
 }

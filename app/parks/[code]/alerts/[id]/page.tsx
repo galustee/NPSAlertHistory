@@ -1,16 +1,14 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound, permanentRedirect } from 'next/navigation'
-import CauseMark from '@/app/components/CauseMark'
-import Section from '@/app/components/Section'
 import TitleBand from '@/app/components/TitleBand'
-import Wordings from '@/app/components/Wordings'
-import { categoryName } from '@/lib/categories'
-import { causeLabel, causeOf } from '@/lib/causes'
-import { alertPath, alertSlug, parkPath } from '@/lib/paths'
+import { Overbar } from '@/app/components/CategoryBadge'
+import Timestamp from '@/app/components/Timestamp'
+import AlertHistoryViewer from '@/app/components/AlertHistoryViewer'
 import { getAlert } from '@/lib/queries'
-import { dayKey, formatInstantDay, formatNpsDate } from '@/lib/time'
-import { firstNpsDay, postedDay, RECORD_START_DAY } from '@/lib/timeline'
+import { alertPath, alertSlug, parkPath } from '@/lib/paths'
+import { formatInstantDay } from '@/lib/time'
+import { versionLanes } from '@/lib/version-lanes'
 import { alertIdSchema, parkCodeSchema, safeExternalUrl } from '@/lib/validation'
 
 // Rendered per request; data comes from the shared copy in lib/archive.ts.
@@ -59,76 +57,76 @@ export default async function AlertPage({ params }: Params) {
   }
 
   const { current, versions } = alert
-  const oldest = versions[versions.length - 1]
-  const cause = causeOf(oldest.title, oldest.description)
+  const total = versions.length
   const sourceUrl = safeExternalUrl(current.url)
-  const day = postedDay(alert.firstSeenAt, firstNpsDay(alert))
-  const down = alert.isActive ? null : alert.removedAt
+  const lanes = total > 2 ? versionLanes(versions) : []
 
   return (
     <>
       <TitleBand
-        long
+        size="md"
         title={current.title}
-        lines={[
-          <Link key="park" href={parkPath(park.park_code)} className="text-white">
-            {park.name}
-          </Link>,
-          categoryName(current.category),
-          <>
-            Posted{' '}
-            {day >= RECORD_START_DAY ? (
-              <Link href={`/?day=${day}`} className="text-white">
-                {formatNpsDate(day)}
-              </Link>
-            ) : (
-              formatNpsDate(day)
-            )}
-          </>,
-          alert.isActive ? (
-            'Still posted'
-          ) : down ? (
-            <>
-              Taken down{' '}
-              <Link href={`/?day=${dayKey(down)}`} className="text-white">
-                {formatInstantDay(down)}
-              </Link>
-            </>
-          ) : (
-            `Taken down some time after ${formatInstantDay(current.seenAt)}`
-          ),
-        ]}
-      />
+        kicker={
+          <Link href={parkPath(park.park_code)} className="text-ink-muted no-underline hover:text-ink hover:underline">
+            ← {park.name}
+          </Link>
+        }
+      >
+        <p className="font-mono text-xs tabular">
+          {alert.isActive ? 'Active' : 'Removed'}
+          {' · '}
+          {total === 1 ? '1 version' : `${total} versions`}
+          {' · '}
+          first seen {formatInstantDay(alert.firstSeenAt)}
+        </p>
+      </TitleBand>
 
-      <main id="main" className="mx-auto max-w-[100rem] px-5 pb-6 pt-8 sm:px-8">
-        <div className="mb-12 max-w-[46rem]">
-          <h2 className="sr-only">{alert.isActive ? 'What it says' : 'What it said last'}</h2>
-          <p className="whitespace-pre-line break-words text-xl leading-[1.45] sm:text-2xl sm:leading-[1.4]">
-            {current.description || current.title}
-          </p>
-          {(cause !== 'other' || sourceUrl) && (
-            <p className="mt-5 flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm">
-              {cause !== 'other' && (
-                <span className="flex items-baseline gap-2">
-                  <CauseMark cause={cause} />
-                  <span aria-hidden="true">{causeLabel(cause)}</span>
-                </span>
+      <main id="main" className="mx-auto max-w-5xl px-5 py-6 sm:px-8 *:max-w-3xl">
+        <section aria-labelledby="current-heading" className="border border-rule bg-surface shadow-[0_1px_0_rgba(25,26,23,0.04)]">
+          <Overbar category={current.category}>{alert.isActive ? 'posted now' : 'no longer posted'}</Overbar>
+          <div className="px-5 pb-5 pt-4">
+            <h2 id="current-heading" className="sr-only">
+              {alert.isActive ? 'Current text' : 'Last recorded text'}
+            </h2>
+            <p className="whitespace-pre-line font-serif text-lg leading-relaxed">{current.description || current.title}</p>
+            <p className="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-rule/70 pt-3 text-xs text-ink-muted">
+              <Timestamp kind="seen" value={current.seenAt} label={total > 1 ? 'Version seen' : 'First seen'} />
+              {current.npsDate && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <Timestamp kind="nps" value={current.npsDate} />
+                </>
               )}
               {sourceUrl && (
-                <a href={sourceUrl} rel="noopener noreferrer">
-                  Page the park linked to
-                </a>
+                <>
+                  <span aria-hidden="true">·</span>
+                  <a href={sourceUrl} rel="noopener noreferrer" className="text-ink-muted hover:text-ink">
+                    NPS.gov ↗
+                  </a>
+                </>
               )}
             </p>
-          )}
-        </div>
+          </div>
+        </section>
 
-        {versions.length > 1 && (
-          <Section id="history-heading" title={versions.length === 2 ? 'Reworded once' : `Reworded ${versions.length - 1} times`}>
-            <Wordings versions={versions} />
-          </Section>
+        {total > 1 && (
+          <section aria-labelledby="history-heading" className="mt-10">
+            <h2 id="history-heading" className="mb-4 border-b border-rule-strong pb-2 text-lg font-semibold">
+              {total} versions
+            </h2>
+            <AlertHistoryViewer
+              versions={versions}
+              lanes={lanes}
+              start={alert.firstSeenAt}
+              end={alert.isActive ? nowIso() : current.seenAt}
+            />
+          </section>
         )}
       </main>
     </>
   )
+}
+
+function nowIso() {
+  return new Date().toISOString()
 }

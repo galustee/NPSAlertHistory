@@ -10,12 +10,6 @@ import { dayKey, npsDateIso } from '@/lib/time'
  */
 export const RECORD_START_DAY = '2026-01-02'
 
-/**
- * Until this day the collector copied only the first page of the NPS feed, 50
- * alerts. The first full copy brought in about 550 at once.
- */
-export const FULL_COPY_DAY = '2026-01-09'
-
 /** NPS date of the earliest recorded version, as YYYY-MM-DD. */
 export function firstNpsDay(a: AlertRecord): string | null {
   const v = a.versions[a.versions.length - 1]
@@ -57,6 +51,16 @@ export function alertSpan(a: AlertRecord, now: string): Span {
   return { start: a.firstSeenAt, end: a.current.seenAt, ongoing: false, endKnown: false, startCensored }
 }
 
+/**
+ * How long an alert was posted, for labels. With no observed removal the span
+ * only runs to the last recorded change, so it is a minimum: "12d+", or "?"
+ * when a single sighting is all there is.
+ */
+export function durationLabel(days: number, endKnown: boolean): string {
+  if (endKnown) return `${days}d`
+  return days > 0 ? `${days}d+` : '?'
+}
+
 /** The wording that stood at the end of `day` (US Eastern), or null if the alert was not seen yet. */
 export function wordingOn(a: AlertRecord, day: string): AlertVersion | null {
   // versions are newest first
@@ -89,6 +93,28 @@ export function inEffectDuring(records: AlertRecord[], from: string, to: string,
     } else {
       out.push({ alert: a, wording, certain: endDay >= from })
     }
+  }
+  return out
+}
+
+/** Monday (YYYY-MM-DD) of the week containing a day key. */
+export function weekOf(day: string): string {
+  const d = new Date(day + 'T12:00:00Z')
+  const dow = (d.getUTCDay() + 6) % 7
+  d.setUTCDate(d.getUTCDate() - dow)
+  return d.toISOString().slice(0, 10)
+}
+
+/** Every Monday from the week of `from` through the week of `to`. */
+export function weeksBetween(from: string, to: string): string[] {
+  const out: string[] = []
+  const d = new Date(weekOf(from) + 'T12:00:00Z')
+  const end = weekOf(to)
+  for (;;) {
+    const w = d.toISOString().slice(0, 10)
+    if (w > end) break
+    out.push(w)
+    d.setUTCDate(d.getUTCDate() + 7)
   }
   return out
 }

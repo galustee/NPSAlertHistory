@@ -22,7 +22,7 @@ export default function MonthCounts({
   const name = (m: string) => new Date(m + '-15T12:00:00Z').toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })
   return (
     <figure>
-      <figcaption className="mb-2 text-sm font-bold">{label}</figcaption>
+      <figcaption className="mb-2 font-mono text-[0.7rem] uppercase tracking-wide text-ink-muted">{label}</figcaption>
       <table className="w-full table-fixed text-xs tabular">
         <tbody>
           <tr className="h-16 align-bottom">
@@ -30,12 +30,12 @@ export default function MonthCounts({
               const m = months[i]
               const isSelected = activeMonth === m
               const isDimmed = Boolean(activeMonth && !isSelected)
-              const barColor = isDimmed ? 'bg-[var(--cause-other)]' : 'bg-black'
+              const barColor = isSelected ? 'bg-band-accent' : 'bg-chart'
               const content = (
                 <>
-                  <span className={`block ${isSelected ? 'font-bold' : ''}`}>{v || ''}</span>
+                  <span className={`block ${isSelected ? 'font-semibold text-ink' : 'text-ink-muted'}`}>{v || ''}</span>
                   <span
-                    className={`mx-auto block w-full max-w-6 ${barColor} group-hover:opacity-70`}
+                    className={`mx-auto block w-full max-w-6 transition-opacity ${barColor} ${isDimmed ? 'opacity-35 group-hover:opacity-80' : 'group-hover:opacity-80'}`}
                     style={{ height: `${(v / max) * 40}px` }}
                   />
                 </>
@@ -62,7 +62,7 @@ export default function MonthCounts({
               <th
                 key={m}
                 scope="col"
-                className={`pt-1 font-normal ${activeMonth === m ? 'font-bold' : ''}`}
+                className={`pt-1 font-normal ${activeMonth === m ? 'font-semibold text-ink' : 'text-ink-muted'}`}
               >
                 {name(m)}
               </th>

@@ -5,5 +5,5 @@ export const size = OG_SIZE
 export const contentType = 'image/png'
 
 export default function Image() {
-  return ogCard({ title: 'Landlog', lines: ['Alerts posted by the', 'National Park Service', 'since January 2, 2026'] })
+  return ogCard({ title: 'National Park alerts', facts: 'Historical archive recorded since Jan 2, 2026' })
 }
