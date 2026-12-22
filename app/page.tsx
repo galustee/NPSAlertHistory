@@ -1,97 +1,115 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import CauseLegend from '@/app/components/CauseLegend'
+import DayLog from '@/app/components/DayLog'
+import DayPicker from '@/app/components/DayPicker'
+import ParkCombobox from '@/app/components/ParkCombobox'
 import TitleBand from '@/app/components/TitleBand'
-import HomeDashboard from '@/app/components/HomeDashboard'
-import { computeParkBehavior, computeSystemPulse } from '@/lib/analytics'
-import { computeActiveAgePoints, computeWilsonFunnel } from '@/lib/data-science'
-import { activeAgeFinding, busiestDayFinding, longDate, parkShareFinding, seasonFinding } from '@/lib/findings'
-import { currentSevereAlerts } from '@/lib/home-list'
-import { getParkGeo } from '@/lib/park-locations'
-import { historicalParkMapData, projectPark } from '@/lib/park-map'
-import { NON_GEOGRAPHIC_PARK_CODES } from '@/lib/paths'
-import { getSiteIndex } from '@/lib/queries'
-import { dayKey } from '@/lib/time'
-import { monthsBetween, RECORD_START_DAY } from '@/lib/timeline'
+import YearChart from '@/app/components/YearChart'
+import { getDayLog, getSiteIndex } from '@/lib/queries'
+import { dayKey, formatDayKey } from '@/lib/time'
+import { isValidDay, RECORD_START_DAY } from '@/lib/timeline'
+import { shiftDay, yearData } from '@/lib/year'
 
 // Rendered per request; data comes from the five-minute cache in lib/queries.ts.
 export const dynamic = 'force-dynamic'
 
-export const metadata: Metadata = { alternates: { canonical: '/' } }
+type Props = { searchParams: Promise<{ day?: string | string[] }> }
+
+function readDay(raw: string | string[] | undefined, today: string): string | null {
+  const v = Array.isArray(raw) ? raw[0] : raw
+  return v && isValidDay(v) && v >= RECORD_START_DAY && v <= today ? v : null
+}
+
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const day = readDay((await searchParams).day, dayKey(new Date()))
+  if (!day) return { alternates: { canonical: '/' } }
+  const title = `Park alerts on ${formatDayKey(day).replace(/^\w+, /, '')}`
+  return { title, alternates: { canonical: `/?day=${day}` }, openGraph: { title, url: `/?day=${day}` } }
+}
+
+/** Without a chosen day, the page opens on the newest days, enough of them to fill a screen. */
+const ENOUGH_ALERTS = 12
+const MOST_DAYS = 4
 
 const fmt = (n: number) => n.toLocaleString('en-US')
 
-export default async function Home() {
-  const [index, geo] = await Promise.all([getSiteIndex(), getParkGeo()])
-  const { parks, alerts, hazardGeo } = index
-  const now = new Date().toISOString()
-  const months = monthsBetween(RECORD_START_DAY.slice(0, 7), dayKey(now).slice(0, 7))
-  const activeAlerts = parks.reduce((n, p) => n + p.activeAlerts, 0)
-  const activeParks = parks.filter((p) => p.activeAlerts > 0).length
+export default async function Home({ searchParams }: Props) {
+  const index = await getSiteIndex()
+  const { parks, alerts } = index
+  const today = dayKey(new Date())
+  const chosen = readDay((await searchParams).day, today)
+  const year = yearData(alerts, today)
+  const totalOn = new Map(year.days.map((d, i) => [d, year.counts[i].reduce((a, b) => a + b, 0)]))
 
-  const mapData =
-    geo.size > 0
-      ? historicalParkMapData(parks, alerts, geo, now, RECORD_START_DAY, months)
-      : { months, parks: [] }
-
-  const npCodeSet = new Set(parks.filter((p) => p.group === 'National Park').map((p) => p.code))
-
-  const allParkCoords: { code: string; x: number; y: number }[] = []
-  const npParkCoords: { code: string; x: number; y: number }[] = []
-  const seenCoords = new Set<string>()
-  for (const [code, loc] of geo) {
-    if (NON_GEOGRAPHIC_PARK_CODES.has(code) || seenCoords.has(code)) continue
-    const xy = projectPark(loc)
-    if (xy) {
-      const pt = { code, x: xy[0], y: xy[1] }
-      allParkCoords.push(pt)
-      if (npCodeSet.has(code)) npParkCoords.push(pt)
-      seenCoords.add(code)
+  const shown: string[] = []
+  if (chosen) {
+    shown.push(chosen)
+  } else {
+    let n = 0
+    for (let d = today; d >= year.days[0] && n < ENOUGH_ALERTS && shown.length < MOST_DAYS; d = shiftDay(d, -1)) {
+      const count = totalOn.get(d) ?? 0
+      if (count === 0) continue
+      shown.push(d)
+      n += count
     }
   }
-
-  const behavior = computeParkBehavior(alerts, parks, now, NON_GEOGRAPHIC_PARK_CODES)
-  const funnel = computeWilsonFunnel(behavior.points)
-  const findings = [
-    { id: 'age', text: activeAgeFinding(computeActiveAgePoints(alerts, now).points) },
-    { id: 'posted', text: busiestDayFinding(computeSystemPulse(alerts, now).days) },
-    { id: 'season', text: seasonFinding(hazardGeo.months, hazardGeo.rows) },
-    { id: 'parks', text: parkShareFinding(behavior.points, funnel.meanShare, funnel.statusByCode) },
-  ].filter((f) => f.text !== null)
+  const logs = await Promise.all(shown.map((d) => getDayLog(index, d)))
+  const oldest = shown[shown.length - 1] ?? today
 
   return (
     <>
-      <TitleBand title="National Park alerts">
-        <p className="text-base">
-          Parks have {fmt(activeAlerts)} alerts posted right now, at {fmt(activeParks)} of {fmt(parks.length)} National
-          Park Service sites. Landlog has recorded {fmt(alerts.length)} since {longDate(RECORD_START_DAY)}, and keeps each
-          one after the park takes it down.
-        </p>
-      </TitleBand>
+      <TitleBand
+        title="Landlog"
+        lines={['Alerts posted by the', 'National Park Service', 'since January 2, 2026']}
+      />
 
-      <main id="main" className="mx-auto max-w-6xl px-5 py-6 sm:px-8">
-        <HomeDashboard
-          mapParks={mapData.parks}
-          allParkCoords={allParkCoords}
-          npParkCoords={npParkCoords}
-          months={mapData.months}
-          severeNow={currentSevereAlerts(alerts, npCodeSet)}
-          parksForDatalist={parks.map((p) => ({ code: p.code, name: p.name }))}
-          today={dayKey(now)}
-        />
+      <main id="main" className="mx-auto max-w-[100rem] px-5 pb-6 pt-6 sm:px-8">
+        <YearChart data={year} selected={shown} chosen={chosen}>
+          <div className="flex flex-col gap-6 lg:flex-row lg:justify-between lg:gap-10">
+            <p className="max-w-[27rem] text-balance text-xl leading-snug lg:text-2xl lg:leading-[1.25]">
+              Each square is one alert, {fmt(year.total)} so far. Pick a day to read what the parks posted.
+            </p>
+            <div className="xl:pointer-events-auto lg:w-80 lg:shrink-0">
+              <label htmlFor="home-park" className="sr-only">
+                Find a park
+              </label>
+              <ParkCombobox
+                id="home-park"
+                name="park"
+                parks={parks.map((p) => ({ code: p.code, name: p.name }))}
+                placeholder="Find a park"
+                navigateOnSelect
+              />
+              <CauseLegend className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1" />
+            </div>
+          </div>
+        </YearChart>
 
-        {findings.length > 0 && (
-          <section aria-labelledby="home-trends-heading" className="mt-16">
-            <h2 id="home-trends-heading" className="text-xl font-semibold leading-snug sm:text-2xl">
-              Trends
-            </h2>
-            <ul className="mt-4 grid gap-x-12 gap-y-5 sm:grid-cols-2">
-              {findings.map((f) => (
-                <li key={f.id}>
-                  <Link href={`/trends#${f.id}`}>{f.text}</Link>
-                </li>
-              ))}
-            </ul>
-          </section>
+        <div id="day" className="scroll-mt-4">
+          {logs.map((log, i) => (
+            <section key={log.day} aria-labelledby={`day-${log.day}`} className={i === 0 ? 'mt-8' : 'mt-10'}>
+              <div className="mb-6 flex flex-wrap items-baseline justify-between gap-x-8 gap-y-3 border-t-[6px] border-black pt-3">
+                <h2 id={`day-${log.day}`} className="text-3xl font-bold leading-none tracking-[-0.03em] sm:text-4xl">
+                  {formatDayKey(log.day).replace(/, \d{4}$/, '')}
+                </h2>
+                {i === 0 && <DayPicker day={log.day} first={RECORD_START_DAY} last={today} />}
+              </div>
+              {log.posted.length + log.reworded.length + log.removed.length === 0 ? (
+                <p>Landlog recorded no new or changed alerts on this day.</p>
+              ) : (
+                <DayLog log={log} />
+              )}
+            </section>
+          ))}
+        </div>
+
+        {oldest > RECORD_START_DAY && (
+          <p className="mt-6 border-t border-black pt-4 text-xl font-bold">
+            <Link href={`/?day=${shiftDay(oldest, -1)}`}>
+              {formatDayKey(shiftDay(oldest, -1)).replace(/, \d{4}$/, '')}
+            </Link>
+          </p>
         )}
       </main>
     </>

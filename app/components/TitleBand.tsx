@@ -1,67 +1,36 @@
-import Link from 'next/link'
-
+import type { ReactNode } from 'react'
 import NavLinks from '@/app/components/NavLinks'
 
-/** The site header and navigation, then the page title. */
+/**
+ * The black band across the top of every page, laid out like the one on a park
+ * brochure: the name of the place set large, and beside it a few short lines
+ * on what this is.
+ */
 export default function TitleBand({
   title,
-  kicker,
-  aside,
-  children,
-  size = 'sm',
+  lines = [],
+  long = false,
 }: {
-  title?: string
-  kicker?: React.ReactNode
-  aside?: React.ReactNode
-  children?: React.ReactNode
-  /** 'md' for long alert headlines; 'sm' for standard page headings. */
-  size?: 'lg' | 'md' | 'sm'
+  title: string
+  /** One short fact per line. */
+  lines?: ReactNode[]
+  /** For alert headlines, which run to a sentence. */
+  long?: boolean
 }) {
+  const size = long || title.length > 44 ? 'text-[1.75rem] sm:text-4xl' : title.length > 26 ? 'text-4xl sm:text-5xl' : 'text-5xl sm:text-6xl'
   return (
-    <header>
-      <div className="border-b border-rule">
-        <div className="mx-auto max-w-6xl px-5 sm:px-8">
-          <SiteNav />
-        </div>
+    <header className="bg-black text-white">
+      <div className="mx-auto flex max-w-[100rem] flex-col gap-x-14 gap-y-4 px-5 pb-6 pt-4 sm:px-8 lg:flex-row-reverse lg:items-start lg:pb-7 lg:pt-6">
+        <NavLinks />
+        {lines.length > 0 && (
+          <ul className="order-last text-[0.9375rem] font-bold leading-[1.35] lg:order-none lg:w-72 lg:shrink-0">
+            {lines.map((line, i) => (
+              <li key={i}>{line}</li>
+            ))}
+          </ul>
+        )}
+        <h1 className={`flex-1 font-bold leading-[1.02] tracking-[-0.03em] ${size}`}>{title}</h1>
       </div>
-      {title && (
-        <div className="mx-auto max-w-6xl px-5 pt-7 sm:px-8 sm:pt-10">
-          {kicker && (
-            <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
-              {kicker}
-            </div>
-          )}
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <h1
-              className={`font-semibold leading-[1.15] text-ink ${
-                size === 'md' ? 'max-w-4xl text-2xl sm:text-3xl' : 'text-3xl sm:text-4xl'
-              }`}
-            >
-              {title}
-            </h1>
-            {aside && <div className="shrink-0">{aside}</div>}
-          </div>
-          {children && <div className="mt-2.5 max-w-3xl text-sm text-ink-muted">{children}</div>}
-        </div>
-      )}
     </header>
-  )
-}
-
-function SiteNav() {
-  return (
-    <nav aria-label="Main" className="flex min-h-14 flex-wrap items-center justify-between gap-x-6 gap-y-1 py-1.5">
-      <Link
-        href="/"
-        className="inline-flex items-center gap-2 py-1 text-lg font-bold text-ink no-underline"
-      >
-        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[14px] shrink-0">
-          <rect x="4" y="2" width="16" height="20" fill="var(--chart)" />
-          <rect x="4" y="15" width="16" height="2.6" fill="var(--paper)" />
-        </svg>
-        <span>Landlog</span>
-      </Link>
-      <NavLinks />
-    </nav>
   )
 }

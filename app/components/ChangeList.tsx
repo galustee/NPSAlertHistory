@@ -1,6 +1,12 @@
-import ChangeRow from '@/app/components/ChangeRow'
+import DiffText from '@/app/components/DiffText'
+import { Body, COLUMNS, Entry, EntryHeading, Foot, ParkLinks, TitleLink } from '@/app/components/Notice'
+import Section from '@/app/components/Section'
+import { categoryName } from '@/lib/categories'
+import { causeOf } from '@/lib/causes'
+import { alertPath } from '@/lib/paths'
 import type { ChangeWithPark } from '@/lib/queries'
 import { dayKey, formatDayKey } from '@/lib/time'
+import { diffExcerpt, wordDiff } from '@/lib/word-diff'
 
 interface GroupedChange {
   primary: ChangeWithPark
@@ -34,10 +40,8 @@ function groupIdenticalInDay(items: ChangeWithPark[]): GroupedChange[] {
   return out
 }
 
-/**
- * Alerts grouped by day directly on paper with hairline dividers.
- */
-export default function ChangeList({ changes, showPark = true, headingLevel = 2 }: { changes: ChangeWithPark[]; showPark?: boolean; headingLevel?: 2 | 3 }) {
+/** Alerts in full, by the day they were captured. */
+export default function ChangeList({ changes }: { changes: ChangeWithPark[] }) {
   const days: { key: string; items: ChangeWithPark[] }[] = []
   for (const c of changes) {
     const key = dayKey(c.row.fetched_at)
@@ -45,29 +49,38 @@ export default function ChangeList({ changes, showPark = true, headingLevel = 2 
     if (last?.key === key) last.items.push(c)
     else days.push({ key, items: [c] })
   }
-  const H = headingLevel === 2 ? 'h2' : 'h3'
+  return days.map((day) => (
+    <Section key={day.key} id={`day-${day.key}`} title={formatDayKey(day.key).replace(/, \d{4}$/, '')}>
+      <ul className={COLUMNS}>
+        {groupIdenticalInDay(day.items).map((g) => (
+          <Item key={g.primary.row.id} group={g} />
+        ))}
+      </ul>
+    </Section>
+  ))
+}
+
+function Item({ group }: { group: GroupedChange }) {
+  const { kind, row, previous, park } = group.primary
+  const before = kind === 'edited' ? previous : undefined
+  const text = row.description ?? ''
   return (
-    <>
-      {days.map((day) => {
-        const grouped = showPark ? groupIdenticalInDay(day.items) : day.items.map((primary) => ({ primary, extraParks: [] }))
-        return (
-          <section key={day.key} aria-labelledby={`day-${day.key}`} className="mb-9">
-            <div className="sticky top-0 z-10 border-b border-rule-strong bg-paper py-2">
-              <H id={`day-${day.key}`} className="flex items-baseline justify-between text-base font-semibold">
-                <span>{formatDayKey(day.key)}</span>
-                <span className="text-xs font-normal text-ink-muted tabular">
-                  {grouped.length} {grouped.length === 1 ? 'alert' : 'alerts'}
-                </span>
-              </H>
-            </div>
-            <ol className="divide-y divide-rule border-b border-rule">
-              {grouped.map((g) => (
-                <ChangeRow key={g.primary.row.id} change={g.primary} showPark={showPark} extraParks={g.extraParks} />
-              ))}
-            </ol>
-          </section>
-        )
-      })}
-    </>
+    <Entry>
+      <EntryHeading as="h3" cause={causeOf(row.title, row.description)}>
+        <ParkLinks parks={[park, ...group.extraParks]} />
+      </EntryHeading>
+      <TitleLink href={alertPath(park.code, row.nps_alert_id, row.title)}>
+        {before && before.title !== row.title ? <DiffText segments={wordDiff(before.title, row.title)} /> : row.title}
+      </TitleLink>
+      {text && <Body>{before ? <DiffText segments={diffExcerpt(wordDiff(before.description ?? '', text))} /> : text}</Body>}
+      {before && before.category !== row.category ? (
+        <p className="text-sm">
+          <del className="diff-del">{categoryName(before.category)}</del>{' '}
+          <ins className="diff-add">{categoryName(row.category)}</ins>
+        </p>
+      ) : (
+        <Foot category={row.category} />
+      )}
+    </Entry>
   )
 }

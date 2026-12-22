@@ -2,12 +2,9 @@ import { ImageResponse } from 'next/og'
 
 export const OG_SIZE = { width: 1200, height: 630 }
 
-/**
- * A share card in the site's title-band style: site name, a small kicker,
- * the page name set large, and one line of facts.
- */
-export function ogCard({ kicker, title, facts }: { kicker?: string; title: string; facts?: string }) {
-  const size = title.length > 90 ? 52 : title.length > 50 ? 64 : 80
+/** A share card laid out like the site's title band: the name large on black, a few short lines under it. */
+export function ogCard({ title, lines = [] }: { title: string; lines?: string[] }) {
+  const size = title.length > 90 ? 60 : title.length > 40 ? 80 : 130
   return new ImageResponse(
     (
       <div
@@ -16,47 +13,24 @@ export function ogCard({ kicker, title, facts }: { kicker?: string; title: strin
           height: '100%',
           display: 'flex',
           flexDirection: 'column',
-          background: '#22372b',
+          justifyContent: 'space-between',
+          background: '#000000',
           color: '#ffffff',
-          padding: '56px 72px',
+          padding: '60px 64px',
+          fontWeight: 700,
         }}
       >
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 16,
-            fontSize: 26,
-            fontWeight: 700,
-            letterSpacing: 8,
-            paddingBottom: 18,
-            borderBottom: '2px solid rgba(255,255,255,0.25)',
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'flex-end',
-              width: 18,
-              height: 26,
-              background: '#ffffff',
-              paddingBottom: 4,
-            }}
-          >
-            <div style={{ display: 'flex', width: '100%', height: 4, background: '#e2b45a' }} />
+        <div style={{ display: 'flex', fontSize: size, lineHeight: 1.02, letterSpacing: '-0.03em' }}>{clip(title, 140)}</div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', fontSize: 36, lineHeight: 1.3 }}>
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            {lines.map((l) => (
+              <div key={l} style={{ display: 'flex' }}>
+                {l}
+              </div>
+            ))}
           </div>
-          <span>LANDLOG</span>
+          {title !== 'Landlog' && <div style={{ display: 'flex' }}>Landlog</div>}
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', flexGrow: 1, justifyContent: 'center' }}>
-          {kicker && (
-            <div style={{ display: 'flex', fontSize: 28, letterSpacing: 3, color: 'rgba(255,255,255,0.7)', marginBottom: 18 }}>
-              {kicker.toUpperCase()}
-            </div>
-          )}
-          <div style={{ display: 'flex', fontSize: size, fontWeight: 700, lineHeight: 1.08 }}>{clip(title, 140)}</div>
-        </div>
-        {facts && <div style={{ display: 'flex', fontSize: 30, color: 'rgba(255,255,255,0.85)' }}>{facts}</div>}
       </div>
     ),
     OG_SIZE

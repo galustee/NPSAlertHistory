@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import TitleBand from '@/app/components/TitleBand'
+import { CAUSES } from '@/lib/causes'
 import { RECORD_START_DAY } from '@/lib/timeline'
 import { formatDayKey } from '@/lib/time'
 
@@ -16,8 +17,8 @@ export const metadata: Metadata = {
 export default function DataPage() {
   return (
     <>
-      <TitleBand title={title} />
-      <main id="main" className="mx-auto max-w-6xl px-5 py-6 sm:px-8 *:max-w-2xl">
+      <TitleBand title={title} lines={['An independent record', 'of National Park Service', 'alerts']} />
+      <main id="main" className="mx-auto max-w-[100rem] px-5 pb-6 pt-8 text-lg sm:px-8 *:max-w-[44rem]">
         <div className="space-y-4 leading-relaxed">
           <p>
             The National Park Service posts an alert when a road, trail or whole park closes, or when something there is
@@ -34,7 +35,7 @@ export default function DataPage() {
           </p>
         </div>
 
-        <h2 className="mb-3 mt-10 text-xl font-semibold">How often it checks</h2>
+        <h2 className="mb-3 mt-10 text-2xl font-bold tracking-[-0.02em]">How often it checks</h2>
         <div className="space-y-4 leading-relaxed">
           <p>
             Every 15 minutes since December 14, 2026. Before that it checked less often: about 24 times a day in March,
@@ -43,7 +44,7 @@ export default function DataPage() {
           </p>
         </div>
 
-        <h2 className="mb-3 mt-10 text-xl font-semibold">What the dates mean</h2>
+        <h2 className="mb-3 mt-10 text-2xl font-bold tracking-[-0.02em]">What the dates mean</h2>
         <div className="space-y-4 leading-relaxed">
           <p>
             NPS gives each alert a date but no time, and the date moves when the alert is edited. Landlog dates an alert by
@@ -51,18 +52,20 @@ export default function DataPage() {
           </p>
           <p>
             Removal times are known only from December 14, 2026. For alerts taken down before then, the record shows the
-            last change seen and not when the alert ended. Timelines draw those with a dashed end.
+            last change seen and not when the alert ended. On a park&apos;s page those bars have a broken end.
           </p>
           <p>
-            Alerts that were already up on January 2, 2026 may have been posted long before. They are left out of counts of
-            new alerts.
+            Alerts that were already up on January 2, 2026 may have been posted long before. They are left out of the
+            year chart.
           </p>
         </div>
 
-        <h2 className="mb-3 mt-10 text-xl font-semibold">Topics</h2>
+        <h2 className="mb-3 mt-10 text-2xl font-bold tracking-[-0.02em]">What the colors mean</h2>
         <p className="leading-relaxed">
-          Topics such as snow or fire are matched on words in the alert, so an alert that mentions two topics counts in
-          both.
+          NPS doesn&apos;t say what caused an alert, so Landlog reads it from the words: the title first, then the text. The first
+          match counts, in this order: {CAUSES.map((c) => c.noun).join(', ')}. A notice that a building is closed for a
+          holiday is never colored, and neither is an alert that matches nothing. Words can mislead, so a few alerts will
+          be the wrong color.
         </p>
       </main>
     </>

@@ -1,92 +1,36 @@
 @import "tailwindcss";
 
 /*
- * Landlog design tokens: a plain white page, one typeface, green for controls
- * and single-series charts, and the four NPS alert category colours. Colour on
- * a mark means its category.
+ * Landlog design tokens. A white page under a black band, one typeface, and
+ * colour kept for a single job: what an alert is about (lib/causes.ts). The
+ * five cause colours were checked against each other for colour-blind readers.
  */
 :root {
   --paper: #ffffff;
   --surface: #ffffff;
-  --paper-raised: #f0f2f0;
-  --ink: #1a1c1a;
-  --ink-muted: #585e59;
-  --rule: #d9dcd9;
-  --rule-strong: #1a1c1a;
-  --band: #1f4a35;
+  --paper-raised: #f1f1ef;
+  --ink: #000000;
+  --ink-muted: #5c5c5a;
+  --rule: #d6d6d3;
+  --rule-strong: #000000;
+  --band: #000000;
   --band-ink: #ffffff;
-  --band-accent: #2b7a53;
-  --chart: #1f4a35;
-  --chart-ink: #ffffff;
-  --chart-soft: #496b57;
-  --link: #1a1c1a;
-  --focus: #1d5f8a;
+  --link: #000000;
+  --focus: #2f8fd6;
 
-  --cat-closure: #1a1c1a;
-  --cat-closure-ink: #ffffff;
-  --cat-danger: #c82319;
-  --cat-danger-ink: #ffffff;
-  --cat-caution: #e8a000;
-  --cat-caution-ink: #1a1c1a;
-  --cat-info: #004b87;
-  --cat-info-ink: #ffffff;
-  --cat-other: #585e59;
-  --cat-other-ink: #ffffff;
+  --cause-fire: #d93a1c;
+  --cause-heat: #d99000;
+  --cause-snow: #2f8fd6;
+  --cause-storm: #2f4bb0;
+  --cause-animal: #2f8f4e;
+  --cause-other: #c4c4c0;
 
   --mark: #f6e28b;
 
-  /* Colorblind-safe diverging ramp (Okabe-Ito inspired: vermilion vs steel blue). */
-  --viz-up: #c23b1d;
-  --viz-up-ink: #ffffff;
-  --viz-down: #1d5f8a;
-  --viz-down-ink: #ffffff;
-  --viz-neutral: #6b716c;
-
-  --diff-add-bg: #d4ecd0;
+  --diff-add-bg: #cfe8d3;
   --diff-del-bg: #f6d5d0;
 
   color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #131514;
-    --surface: #1b1e1c;
-    --paper-raised: #252927;
-    --ink: #eef0ee;
-    --ink-muted: #a7ada8;
-    --rule: #343936;
-    --rule-strong: #eef0ee;
-    --band: #28593f;
-    --band-ink: #ffffff;
-    --band-accent: #5bb884;
-    --chart: #5bb884;
-    --chart-ink: #0f1712;
-    --chart-soft: #7bc89c;
-    --link: #eef0ee;
-    --focus: #6db3e0;
-
-    /* Closure flips to a light mark with dark type. */
-    --cat-closure: #eef0ee;
-    --cat-closure-ink: #131514;
-    --cat-danger: #ec5a50;
-    --cat-info: #3b8fd1;
-    --cat-other: #a7ada8;
-    --cat-other-ink: #131514;
-
-    --mark: #544714;
-
-    --viz-up: #eb6a47;
-    --viz-up-ink: #131514;
-    --viz-down: #5aa3d6;
-    --viz-down-ink: #131514;
-    --viz-neutral: #9aa09b;
-
-    --diff-add-bg: #1e3d26;
-    --diff-del-bg: #4d2420;
-
-    color-scheme: dark;
-  }
 }
 
 @theme inline {
@@ -99,11 +43,7 @@
   --color-rule-strong: var(--rule-strong);
   --color-band: var(--band);
   --color-band-ink: var(--band-ink);
-  --color-band-accent: var(--band-accent);
-  --color-chart: var(--chart);
-  --color-chart-ink: var(--chart-ink);
-  --color-chart-soft: var(--chart-soft);
-  --font-sans: var(--font-public-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-heros), Helvetica, Arial, sans-serif;
   /* Smallest text on the site is 13px. */
   --text-xs: 0.8125rem;
   --text-xs--line-height: 1.45;
@@ -131,12 +71,10 @@ a {
   text-decoration-line: underline;
   text-underline-offset: 0.2em;
   text-decoration-thickness: 1px;
-  text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
-  transition: color 0.12s ease, text-decoration-color 0.12s ease, background-color 0.12s ease;
 }
 
 a:hover {
-  text-decoration-color: currentColor;
+  text-decoration-thickness: 2px;
 }
 
 :focus-visible {
@@ -182,17 +120,16 @@ del.diff-del {
 h1,
 h2,
 h3 {
-  letter-spacing: -0.01em;
   text-wrap: balance;
 }
 
-/* Architectural form controls (no raw OS select chrome). */
+/* Form controls without the raw OS select chrome. */
 .field-control {
   display: block;
   min-height: 2.5rem;
   width: 100%;
   border-radius: 0;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--rule-strong);
   background-color: var(--surface);
   padding: 0.45rem 0.65rem;
   font-size: 0.9375rem;
@@ -234,12 +171,6 @@ input[type="search"]::-webkit-search-cancel-button {
   color: var(--ink);
 }
 
-@media (prefers-color-scheme: dark) {
-  .field-select {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 4.25L6 7.75L9.5 4.25' stroke='%23a7ada8' stroke-width='1.5' stroke-linecap='square'/%3E%3C/svg%3E");
-  }
-}
-
 .btn-primary {
   display: inline-flex;
   align-items: center;
@@ -249,7 +180,7 @@ input[type="search"]::-webkit-search-cancel-button {
   color: var(--band-ink);
   border: 1px solid var(--band);
   padding: 0.5rem 1.15rem;
-  font-weight: 600;
+  font-weight: 700;
   font-size: 0.875rem;
   cursor: pointer;
   transition: opacity 0.12s ease, background-color 0.12s ease;
@@ -266,10 +197,10 @@ input[type="search"]::-webkit-search-cancel-button {
   min-height: 2.25rem;
   background: var(--surface);
   color: var(--ink);
-  border: 1px solid var(--rule);
+  border: 1px solid var(--rule-strong);
   padding: 0.35rem 0.75rem;
   font-size: 0.875rem;
-  font-weight: 500;
+  font-weight: 700;
   cursor: pointer;
   text-decoration: none;
   transition: border-color 0.12s ease, background-color 0.12s ease;

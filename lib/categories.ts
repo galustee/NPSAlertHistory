@@ -1,21 +1,6 @@
-// The four NPS alert categories, each with a colour token and a short glyph so
-// that colour is never the only signal.
+// The four NPS alert categories.
 
 export type CategoryKey = 'closure' | 'danger' | 'caution' | 'info' | 'other'
-
-export interface CategoryStyle {
-  key: CategoryKey
-  label: string
-  glyph: string
-}
-
-const STYLES: Record<CategoryKey, CategoryStyle> = {
-  closure: { key: 'closure', label: 'Park Closure', glyph: '■' },
-  danger: { key: 'danger', label: 'Danger', glyph: '▲' },
-  caution: { key: 'caution', label: 'Caution', glyph: '◆' },
-  info: { key: 'info', label: 'Information', glyph: '●' },
-  other: { key: 'other', label: 'Other', glyph: '○' },
-}
 
 export const CATEGORY_ORDER: CategoryKey[] = ['closure', 'danger', 'caution', 'info']
 
@@ -28,8 +13,15 @@ export function categoryKey(category: string | null | undefined): CategoryKey {
   return 'other'
 }
 
-export function categoryStyle(category: string | null | undefined): CategoryStyle {
+const NAMES: Record<Exclude<CategoryKey, 'other'>, string> = {
+  closure: 'Closure',
+  danger: 'Danger',
+  caution: 'Caution',
+  info: 'Information',
+}
+
+/** NPS's category in one word, for running text. */
+export function categoryName(category: string | null | undefined): string {
   const key = categoryKey(category)
-  if (key === 'other' && category) return { ...STYLES.other, label: category }
-  return STYLES[key]
+  return key === 'other' ? category?.trim() || 'No category' : NAMES[key]
 }

@@ -1,12 +1,13 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import TitleBand from '@/app/components/TitleBand'
-import Timestamp from '@/app/components/Timestamp'
 import DateLookupForm from '@/app/components/DateLookupForm'
-import { categoryStyle } from '@/lib/categories'
-import { getPark } from '@/lib/queries'
+import { Body, COLUMNS, Entry, EntryHeading, Foot } from '@/app/components/Notice'
+import Section from '@/app/components/Section'
+import TitleBand from '@/app/components/TitleBand'
+import { causeOf } from '@/lib/causes'
 import { alertPath, parkPath } from '@/lib/paths'
+import { getPark } from '@/lib/queries'
 import { formatDayKey } from '@/lib/time'
 import { inEffectDuring, isValidDay, RECORD_START_DAY, shiftYears, type InEffect } from '@/lib/timeline'
 import { parkCodeSchema } from '@/lib/validation'
@@ -15,14 +16,6 @@ import { parkCodeSchema } from '@/lib/validation'
 export const dynamic = 'force-dynamic'
 
 const MAX_RANGE_DAYS = 366
-
-const SHORT: Record<string, string> = {
-  closure: 'Closure',
-  danger: 'Danger',
-  caution: 'Caution',
-  info: 'Info',
-  other: 'Other',
-}
 
 type Props = {
   params: Promise<{ code: string; date: string }>
@@ -72,8 +65,6 @@ export default async function DatePage(props: Props) {
   const results = inEffectDuring([...current, ...past], from, to, nowIso())
   const certain = results.filter((r) => r.certain)
   const possible = results.filter((r) => !r.certain)
-  const beforeRecord = to < RECORD_START_DAY
-  const range = to !== from
 
   const lastYear = { from: shiftYears(from, -1), to: shiftYears(to, -1) }
   const nextYear = { from: shiftYears(from, 1), to: shiftYears(to, 1) }
@@ -82,50 +73,46 @@ export default async function DatePage(props: Props) {
   return (
     <>
       <TitleBand
-        size="md"
         title={label(from, to)}
-        kicker={
-          <Link href={parkPath(code)} className="text-ink-muted no-underline hover:text-ink hover:underline">
+        lines={[
+          <Link key="park" href={parkPath(code)} className="text-white">
             {park.name}
-          </Link>
-        }
+          </Link>,
+          lastYear.to >= RECORD_START_DAY ? (
+            <Link key="last" href={href(lastYear.from, lastYear.to)} className="text-white">
+              Same dates in {lastYear.from.slice(0, 4)}
+            </Link>
+          ) : null,
+          nextYear.from <= today ? (
+            <Link key="next" href={href(nextYear.from, nextYear.to)} className="text-white">
+              Same dates in {nextYear.from.slice(0, 4)}
+            </Link>
+          ) : null,
+        ].filter((l) => l !== null)}
       />
 
-      <main id="main" className="mx-auto max-w-6xl px-5 py-6 sm:px-8">
-        <div className="mb-8 border-b border-rule pb-5">
-          <DateLookupForm parkCode={code} from={from} to={range ? to : ''} />
-          {(lastYear.to >= RECORD_START_DAY || nextYear.from <= today) && (
-            <nav aria-label="Other dates" className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
-              {lastYear.to >= RECORD_START_DAY && (
-                <Link href={href(lastYear.from, lastYear.to)} className="text-ink-muted no-underline hover:text-ink hover:underline">
-                  Same dates in {lastYear.from.slice(0, 4)}
-                </Link>
-              )}
-              {nextYear.from <= today && (
-                <Link href={href(nextYear.from, nextYear.to)} className="text-ink-muted no-underline hover:text-ink hover:underline">
-                  Same dates in {nextYear.from.slice(0, 4)}
-                </Link>
-              )}
-            </nav>
-          )}
+      <main id="main" className="mx-auto max-w-[100rem] px-5 pb-6 pt-6 sm:px-8">
+        <div className="mb-8">
+          <DateLookupForm parkCode={code} from={from} to={to !== from ? to : ''} />
         </div>
 
-        {beforeRecord ? (
-          <p className="py-4 text-sm text-ink-muted">
-            Record begins {short(RECORD_START_DAY)}.
-          </p>
+        {to < RECORD_START_DAY ? (
+          <p>The record begins on {short(RECORD_START_DAY)}.</p>
         ) : from > today ? (
-          <p className="py-4 text-sm text-ink-muted">These dates are in the future.</p>
+          <p>These dates are in the future.</p>
         ) : (
           <>
-            <Results heading={`Posted (${certain.length})`} items={certain} code={code} empty="None recorded." />
+            <Section id="posted" title={certain.length === 0 ? 'Nothing recorded as posted' : 'Posted'}>
+              <Results items={certain} code={code} />
+            </Section>
             {possible.length > 0 && (
-              <Results
-                heading={`Possibly still posted (${possible.length})`}
-                note="Posted before these dates and since taken down. Landlog began recording removals on Dec 14, 2026, so it can't say whether these were still up."
-                items={possible}
-                code={code}
-              />
+              <Section
+                id="possible"
+                title="Possibly still posted"
+                note="These went up earlier and have since come down. Landlog began recording removals on December 14, 2026, so it can't say whether they were still up."
+              >
+                <Results items={possible} code={code} />
+              </Section>
             )}
           </>
         )}
@@ -134,45 +121,21 @@ export default async function DatePage(props: Props) {
   )
 }
 
-function Results({ heading, note, items, code, empty }: { heading: string; note?: string; items: InEffect[]; code: string; empty?: string }) {
+function Results({ items, code }: { items: InEffect[]; code: string }) {
+  if (items.length === 0) return null
   return (
-    <section className="mb-10">
-      <h2 className="mb-1 text-xl font-semibold">{heading}</h2>
-      {note && <p className="mb-3 mt-2 max-w-3xl text-xs text-ink-muted">{note}</p>}
-      {items.length === 0 && empty && <p className="py-6 text-sm text-ink-muted">{empty}</p>}
-      {items.length > 0 && (
-        <ol className="divide-y divide-rule border-b border-rule">
-          {items.map(({ alert, wording }) => {
-            const style = categoryStyle(wording.category)
-            return (
-              <li
-                key={alert.npsAlertId}
-                className="py-5 pl-4"
-                style={{ borderLeft: `3px solid var(--cat-${style.key})` }}
-              >
-                <p className="flex flex-wrap items-center gap-x-2 text-xs text-ink-muted tabular">
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
-                    <span
-                      aria-hidden="true"
-                      className="h-2 w-2 shrink-0 rounded-full"
-                      style={{ background: `var(--cat-${style.key})` }}
-                    />
-                    {SHORT[style.key] ?? style.label}
-                  </span>
-                  <Timestamp kind="seen" value={wording.seenAt} label="Seen" />
-                  <span>{alert.isActive ? 'still posted' : 'no longer posted'}</span>
-                </p>
-                <h3 className="mt-1.5 max-w-3xl text-lg font-semibold leading-snug">
-                  <Link href={alertPath(code, alert.npsAlertId, alert.current.title)} className="no-underline hover:underline">
-                    {wording.title}
-                  </Link>
-                </h3>
-                <p className="mt-2 max-w-3xl whitespace-pre-line leading-relaxed">{wording.description}</p>
-              </li>
-            )
-          })}
-        </ol>
-      )}
-    </section>
+    <ul className={COLUMNS}>
+      {items.map(({ alert, wording }) => (
+        <Entry key={alert.npsAlertId}>
+          <EntryHeading cause={causeOf(wording.title, wording.description)}>
+            <Link href={alertPath(code, alert.npsAlertId, alert.current.title)} className="no-underline hover:underline">
+              {wording.title}
+            </Link>
+          </EntryHeading>
+          {wording.description && <Body>{wording.description}</Body>}
+          <Foot category={wording.category}>{alert.isActive ? 'still posted' : null}</Foot>
+        </Entry>
+      ))}
+    </ul>
   )
 }

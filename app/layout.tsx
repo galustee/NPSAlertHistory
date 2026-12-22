@@ -1,21 +1,24 @@
 import type { Metadata } from "next";
-import { Public_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import SiteFooter from "@/app/components/SiteFooter";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
-// Public Sans is the typeface the US government draws for its own sites. One
-// family for everything; numbers line up through tabular figures.
-const publicSans = Public_Sans({
-  variable: "--font-public-sans",
-  subsets: ["latin", "latin-ext"],
+// TeX Gyre Heros, a free cut of Helvetica: the typeface park brochures were set
+// in. Subset, with the Hawaiian okina added (see app/fonts/README.md).
+const heros = localFont({
+  src: [
+    { path: "./fonts/heros-regular.woff2", weight: "400" },
+    { path: "./fonts/heros-bold.woff2", weight: "700" },
+  ],
+  variable: "--font-heros",
   display: "swap",
 });
 
 const description =
-  "Every National Park Service alert since January 2026: what is closed now, and what was posted on any past day.";
+  "Every alert the National Park Service has posted since January 2026, in the parks' own words. Pick a day and read it.";
 
 // Pages set their own title and canonical URL; this is the homepage default.
 export const metadata: Metadata = {
@@ -45,7 +48,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={publicSans.variable}>
+    <html lang="en" className={heros.variable}>
       <body className="flex min-h-screen flex-col">
         <script
           type="application/ld+json"
