@@ -2,6 +2,14 @@ import type { Pool } from 'pg'
 import type { KnownAlert } from './diff-snapshot'
 import type { PollStore } from './poller'
 
+const POLL_STATE =
+  'select alert_id, park_code, nps_alert_id, is_current, missed_at, content_hash from alert_poll_state'
+
+const toKnown = (r: Omit<KnownAlert, 'missed_at'> & { missed_at: Date | null }): KnownAlert => ({
+  ...r,
+  missed_at: r.missed_at ? r.missed_at.toISOString() : null,
+})
+
 /** PollStore over a direct Postgres connection (tests and scripts). */
 export function pgPollStore(pool: Pool): PollStore {
   return {
@@ -26,11 +34,13 @@ export function pgPollStore(pool: Pool): PollStore {
       )
       return rows[0] ? { id: Number(rows[0].id), fetched: rows[0].fetched } : null
     },
-    async loadState() {
-      const { rows } = await pool.query(
-        `select alert_id, park_code, nps_alert_id, is_current, missed_at, content_hash from alert_poll_state`
-      )
-      return rows.map(r => ({ ...r, missed_at: r.missed_at ? r.missed_at.toISOString() : null })) as KnownAlert[]
+    async loadCurrent() {
+      const { rows } = await pool.query(`${POLL_STATE} where is_current`)
+      return rows.map(toKnown)
+    },
+    async loadByNpsId(npsAlertIds) {
+      const { rows } = await pool.query(`${POLL_STATE} where nps_alert_id = any($1)`, [npsAlertIds])
+      return rows.map(toKnown)
     },
     async applyPoll({ runId, baseRunId, diff, parks, npsTotal }) {
       const { rows } = await pool.query(`select apply_poll($1, $2, $3, $4, $5) as r`, [
