@@ -44,10 +44,24 @@ export function supabasePollStore(db: SupabaseClient): PollStore {
       return data
     },
 
-    async loadState() {
+    async loadCurrent() {
       return fetchAllRows<KnownAlert>((from, to) =>
-        db.from('alert_poll_state').select('*').order('alert_id').range(from, to)
+        db.from('alert_poll_state').select('*').eq('is_current', true).order('alert_id').range(from, to)
       )
+    },
+
+    async loadByNpsId(npsAlertIds) {
+      const known: KnownAlert[] = []
+      // Chunked so the id list stays well inside URL length limits.
+      for (let i = 0; i < npsAlertIds.length; i += 100) {
+        const ids = npsAlertIds.slice(i, i + 100)
+        known.push(
+          ...(await fetchAllRows<KnownAlert>((from, to) =>
+            db.from('alert_poll_state').select('*').in('nps_alert_id', ids).order('alert_id').range(from, to)
+          ))
+        )
+      }
+      return known
     },
 
     async applyPoll({ runId, baseRunId, diff, parks, npsTotal }) {

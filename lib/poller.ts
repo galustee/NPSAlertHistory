@@ -1,4 +1,4 @@
-import { diffSnapshot, type KnownAlert, type PollDiff } from './diff-snapshot'
+import { alertKey, diffSnapshot, type KnownAlert, type PollDiff } from './diff-snapshot'
 import type { NPSAlert } from './nps'
 
 /** Storage operations the poller needs. Supabase in production, pg in tests. */
@@ -7,7 +7,10 @@ export interface PollStore {
   /** True if another run is still marked running and started recently. */
   otherRunInProgress(runId: number): Promise<boolean>
   latestOkRun(): Promise<{ id: number; fetched: number | null } | null>
-  loadState(): Promise<KnownAlert[]>
+  /** Alerts currently believed to be live. */
+  loadCurrent(): Promise<KnownAlert[]>
+  /** Everything known about these NPS alert ids, current or not. */
+  loadByNpsId(npsAlertIds: string[]): Promise<KnownAlert[]>
   applyPoll(args: {
     runId: number
     baseRunId: number | null
@@ -44,8 +47,17 @@ export async function runPoll(
 
     // Read the baseline before fetching so the diff is never newer than its base.
     const base = await store.latestOkRun()
-    const known = await store.loadState()
+    const current = await store.loadCurrent()
     const feed = await fetchFeed()
+
+    // Look up past alerts only for feed entries that are not current, instead
+    // of reading every alert ever recorded on each poll. This read is newer
+    // than the baseline, which is safe: apply_poll rejects the diff if another
+    // poll finished in between.
+    const currentKeys = new Set(current.map(k => alertKey(k.park_code, k.nps_alert_id)))
+    const others = feed.alerts.filter(a => !currentKeys.has(alertKey(a.parkCode, a.id))).map(a => a.id)
+    const past = others.length > 0 ? await store.loadByNpsId([...new Set(others)]) : []
+    const known = [...current, ...past.filter(k => !currentKeys.has(alertKey(k.park_code, k.nps_alert_id)))]
 
     const diff = diffSnapshot(known, feed.alerts, { previousFeedSize: base?.fetched ?? null })
     const parks = Array.from(new Set(feed.alerts.map(a => a.parkCode))).map(parkInfo)

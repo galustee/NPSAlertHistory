@@ -10,7 +10,7 @@ import { alertPath, compactAlertId, NON_GEOGRAPHIC_PARK_CODES } from '@/lib/path
 import { dayKey, formatClock, formatInstantDay } from '@/lib/time'
 import { monthsBetween, postedBeforeRecord, RECORD_START_DAY } from '@/lib/timeline'
 
-// Rendered per request; data comes from the five-minute cache in lib/queries.ts.
+// Rendered per request; data comes from the shared copy in lib/archive.ts.
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = { alternates: { canonical: '/' } }
