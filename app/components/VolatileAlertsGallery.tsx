@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import Link from '@/app/components/Link'
 import { useMemo } from 'react'
 import type { VolatileAlertItem } from '@/lib/data-science'
 import { alertPath, parkPath } from '@/lib/paths'

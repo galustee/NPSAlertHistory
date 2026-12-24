@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import Link from '@/app/components/Link'
 import { useMemo, useState } from 'react'
 import { useTrendsFilter } from '@/app/components/TrendsFilterContext'
 import { circularPeakMonth } from '@/lib/data-science'

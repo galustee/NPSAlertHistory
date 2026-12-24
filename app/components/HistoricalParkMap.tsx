@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import Link from '@/app/components/Link'
 import { useEffect, useMemo, useState } from 'react'
 import type { CategoryKey } from '@/lib/categories'
 import { alertPath, parkPath } from '@/lib/paths'

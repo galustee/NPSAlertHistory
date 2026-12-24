@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { cacheHeaders, crawlerRedirects } from "./lib/edge-rules";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -38,7 +39,7 @@ const NON_CANONICAL_HOSTS = ["www.landlog.io", "npsalerthistory.vercel.app"];
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [{ source: "/:path*", headers: securityHeaders }, ...cacheHeaders];
   },
   async redirects() {
     // Old links opened an alert inside the park page; alerts now have their own URL.
@@ -55,7 +56,7 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
     ];
-    return [...legacyAlertLinks, ...NON_CANONICAL_HOSTS.map((host) => ({
+    return [...crawlerRedirects, ...legacyAlertLinks, ...NON_CANONICAL_HOSTS.map((host) => ({
       source: "/:path((?!api/).*)",
       has: [{ type: "host" as const, value: host }],
       destination: "https://landlog.io/:path*",

@@ -29,6 +29,13 @@ Monitoring in place:
    `select * from cron.job_run_details order by start_time desc limit 10;`
    for pg_cron, and Actions > Poll NPS Alerts for the GitHub fallback.
 
+5. `402`: Vercel paused the project for going over a plan limit. Every page
+   shows "This deployment is temporarily paused". Vercel > Usage says which
+   limit. It happened on Dec 22, 2026 (function CPU, 4 hours per 30 days on the
+   free plan). Upgrading or Vercel support lifts it; it does not lift itself.
+   Until then the GitHub workflow polls NPS directly, if the repository has the
+   `DATABASE_URL` and `NPS_API_KEY` secrets.
+
 **Confirm.** The monitor shows a fresh ping; `/api/health` returns 200.
 
 ## 2. NPS changed or broke its API
@@ -77,7 +84,7 @@ or unexpected writes.
 | `SUPABASE_SERVICE_KEY` | Supabase > Project Settings > API Keys | Vercel env, local `.env.local` |
 | `CRON_SECRET` | `openssl rand -hex 32` | Vercel env, GitHub secret `CRON_SECRET` |
 | pg_cron poll token | `delete from vault.secrets where name = 'cron_secret';` then rerun `supabase/migrations/20261213000000_schedule_poll_with_pg_cron.sql` (generates a new one) | Supabase Vault `cron_secret`, checked by `check_poll_token()`; separate from `CRON_SECRET` |
-| `NPS_API_KEY` | nps.gov developer site | Vercel env, local `.env.local` |
+| `NPS_API_KEY` | nps.gov developer site | Vercel env, GitHub secret `NPS_API_KEY` (direct poll), local `.env.local` |
 | `BACKUP_DATABASE_URL` | Supabase > Database > reset password | GitHub secret |
 
 Redeploy on Vercel after changing its environment variables (they apply to

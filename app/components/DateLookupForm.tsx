@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/app/components/Link'
 import { RECORD_START_DAY } from '@/lib/timeline'
 
 function isoDay(d: Date): string {

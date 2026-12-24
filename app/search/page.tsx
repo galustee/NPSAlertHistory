@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import Link from '@/app/components/Link'
 import TitleBand from '@/app/components/TitleBand'
 import { categoryKey, categoryStyle, type CategoryKey } from '@/lib/categories'
 import { searchAlerts, type SearchHit } from '@/lib/queries'

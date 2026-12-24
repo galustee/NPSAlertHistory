@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import Link from '@/app/components/Link'
 import { useMemo, useState } from 'react'
 import ParkCombobox from '@/app/components/ParkCombobox'
 import { CATEGORY_ORDER, type CategoryKey } from '@/lib/categories'
