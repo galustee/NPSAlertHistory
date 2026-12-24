@@ -2,7 +2,7 @@
 // Zero I/O and no server-only imports so every estimator is unit-testable
 // and safe to import in client components.
 
-import type { AlertRecord, AlertVersion } from '@/lib/alert-history'
+import { REMOVALS_TRACKED_SINCE, type AlertRecord, type AlertVersion } from '@/lib/alert-history'
 import { CATEGORY_ORDER, categoryKey, type CategoryKey } from '@/lib/categories'
 import { HAZARDS } from '@/lib/hazards'
 import type { AnalyticsAlertInput, MainCategory, ParkBehaviorPoint, ParkLookupEntry } from '@/lib/analytics'
@@ -967,6 +967,10 @@ export function computePostedSeries(alerts: StockAlertInput[], now: string): Pos
  * either still active now (right-censored) or removed with an exact Era-2
  * `removedAt` timestamp. Unedited Era-1 alerts without removal timestamps are
  * excluded rather than miscounted as lasting `<1d`.
+ *
+ * Alerts posted before removals were tracked are left out altogether: the only
+ * ones with a known end are those that lasted into the tracked period, so
+ * including them would make every category look longer-lived than it is.
  */
 export function computeExactSurvivalCurves(alerts: StockAlertInput[], now: string): SurvivalSummary {
   const nowMs = Date.parse(now)
@@ -994,6 +998,7 @@ export function computeExactSurvivalCurves(alerts: StockAlertInput[], now: strin
       unrecordedEndCount++
       continue
     }
+    if (Date.parse(a.firstSeenAt) < Date.parse(REMOVALS_TRACKED_SINCE)) continue
     const startMs = Date.parse(postedDay(a.firstSeenAt, a.firstNpsDate) + 'T12:00:00Z')
     const endMs = a.isActive ? nowMs : Date.parse(a.removedAt!)
     const event = !a.isActive

@@ -8,7 +8,7 @@ import { segmentSpanByCategory } from '@/lib/data-science'
 import { titleStem } from '@/lib/insights'
 import { alertPath } from '@/lib/paths'
 import { formatInstantDay } from '@/lib/time'
-import { alertSpan, type Span } from '@/lib/timeline'
+import { alertSpan, durationLabel, type Span } from '@/lib/timeline'
 
 const DAY_MS = 86_400_000
 const AFTER_DAYS = 14
@@ -35,6 +35,8 @@ interface Lane {
   latest: AlertRecord
   items: { alert: AlertRecord; span: Span }[]
   durationDays: number
+  /** False when the longest item's removal was never observed. */
+  durationKnown: boolean
   catShifts: number
 }
 
@@ -104,11 +106,15 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
           latest: alert,
           items: [{ alert, span }],
           durationDays: alertDays,
+          durationKnown: span.endKnown,
           catShifts: shifts,
         })
       } else {
         existing.items.push({ alert, span })
-        existing.durationDays = Math.max(existing.durationDays, alertDays)
+        if (alertDays > existing.durationDays) {
+          existing.durationDays = alertDays
+          existing.durationKnown = span.endKnown
+        }
         existing.catShifts += shifts
         if (alert.current.seenAt > existing.latest.current.seenAt) {
           existing.latest = alert
@@ -155,7 +161,7 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
               <span className="flex flex-wrap items-center gap-x-2 text-ink">
                 <strong className="font-sans font-semibold">{inspected.stem}</strong>
                 <span className="text-ink-muted">
-                  {inspected.durationDays}d
+                  {durationLabel(inspected.durationDays, inspected.durationKnown)}
                   {inspected.catShifts > 0 ? ` · ${inspected.catShifts} severity ${inspected.catShifts === 1 ? 'change' : 'changes'}` : ''}
                   {' · '}
                   {formatInstantDay(firstStart(inspected))}
@@ -290,7 +296,7 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
               )}
               <ul className={g.key === 'all' ? 'mt-2' : ''}>
                 {g.lanes.map((lane) => {
-                  const desc = `${lane.stem}: ${lane.items.length} alert${lane.items.length === 1 ? '' : 's'}, ${lane.durationDays}d span, first seen ${formatInstantDay(firstStart(lane))}.`
+                  const desc = `${lane.stem}: ${lane.items.length} alert${lane.items.length === 1 ? '' : 's'}, ${durationLabel(lane.durationDays, lane.durationKnown)} span, first seen ${formatInstantDay(firstStart(lane))}.`
                   const href = alertPath(parkCode, lane.latest.npsAlertId, lane.latest.current.title)
                   const isHov = inspectedStem === lane.stem
                   return (
@@ -310,7 +316,7 @@ export default function ParkTimeline({ records, parkCode, now }: { records: Aler
                           {lane.stem}
                         </Link>
                         <span className="shrink-0 font-mono text-[0.68rem] text-ink-muted tabular">
-                          {lane.durationDays}d
+                          {durationLabel(lane.durationDays, lane.durationKnown)}
                         </span>
                       </div>
                       <Link

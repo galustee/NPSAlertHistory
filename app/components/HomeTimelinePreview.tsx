@@ -7,6 +7,7 @@ import { CATEGORY_ORDER, type CategoryKey } from '@/lib/categories'
 import { titleStem } from '@/lib/insights'
 import { alertPath, parkPath } from '@/lib/paths'
 import { formatInstantDay } from '@/lib/time'
+import { durationLabel } from '@/lib/timeline'
 
 const DAY_MS = 86_400_000
 const AFTER_DAYS = 14
@@ -38,6 +39,8 @@ interface Lane {
   latest: HomeTimelineAlert
   items: HomeTimelineAlert[]
   durationDays: number
+  /** False when the longest item's removal was never observed. */
+  durationKnown: boolean
   firstStart: string
 }
 
@@ -130,11 +133,15 @@ export default function HomeTimelinePreview({
           latest: a,
           items: [a],
           durationDays: days,
+          durationKnown: a.endKnown,
           firstStart: a.start,
         })
       } else {
         existing.items.push(a)
-        existing.durationDays = Math.max(existing.durationDays, days)
+        if (days > existing.durationDays) {
+          existing.durationDays = days
+          existing.durationKnown = a.endKnown
+        }
         if (a.start < existing.firstStart) existing.firstStart = a.start
         if (a.end > existing.latest.end || (a.ongoing && !existing.latest.ongoing)) {
           existing.latest = a
@@ -272,7 +279,7 @@ export default function HomeTimelinePreview({
               />
               <strong className="font-sans font-semibold">{inspected.stem}</strong>
               <span className="text-ink-muted">
-                {inspected.durationDays}d · first seen {formatInstantDay(inspected.firstStart)}
+                {durationLabel(inspected.durationDays, inspected.durationKnown)} · first seen {formatInstantDay(inspected.firstStart)}
                 {inspected.latest.ongoing ? ' · active now' : ''}
               </span>
               <Link
@@ -326,7 +333,7 @@ export default function HomeTimelinePreview({
           {shownLanes.map((lane) => {
             const href = alertPath(activePark.code, lane.latest.id, lane.latest.title)
             const isHov = inspectedStem === lane.stem
-            const desc = `${lane.stem}: ${lane.durationDays}d span, first seen ${formatInstantDay(lane.firstStart)}.`
+            const desc = `${lane.stem}: ${durationLabel(lane.durationDays, lane.durationKnown)} span, first seen ${formatInstantDay(lane.firstStart)}.`
             return (
               <li
                 key={lane.stem}
@@ -351,7 +358,7 @@ export default function HomeTimelinePreview({
                     </Link>
                   </span>
                   <span className="shrink-0 font-mono text-[0.68rem] text-ink-muted tabular">
-                    {lane.durationDays}d
+                    {durationLabel(lane.durationDays, lane.durationKnown)}
                   </span>
                 </div>
 

@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { groupAlerts } from '../lib/alert-history'
 import type { AlertRow } from '../lib/alert-rows'
-import { alertSpan, inEffectDuring, isValidDay, shiftYears, weekOf, weeksBetween, wordingOn } from '../lib/timeline'
+import { alertSpan, durationLabel, inEffectDuring, isValidDay, shiftYears, weekOf, weeksBetween, wordingOn } from '../lib/timeline'
 
 function row(id: string, alert: string, fetched: string, description: string, active: boolean): AlertRow {
   return { id, park_id: 'p', nps_alert_id: alert, title: 't', description, category: 'Caution', url: null, last_updated_by_nps: null, fetched_at: fetched, is_active: active }
@@ -48,4 +48,19 @@ test('weeks and dates', () => {
   assert.ok(isValidDay('2026-02-28'))
   assert.ok(!isValidDay('2026-02-30'))
   assert.ok(!isValidDay('20260228'))
+})
+
+test('an alert closed by the backfill is only possibly in effect months later', () => {
+  // Yosemite's three-day February closure was listed as posted on July 4.
+  const [closure] = groupAlerts([
+    { ...row('9', 'feb', '2026-02-19T15:00:00Z', 'Closed until Saturday', false), removed_at: '2026-12-13T23:45:00+00:00' },
+  ])
+  const july = inEffectDuring([closure], '2026-07-04', '2026-07-04', NOW)
+  assert.deepEqual(july.map((x) => x.certain), [false])
+})
+
+test('durations are minimums until a removal is observed', () => {
+  assert.equal(durationLabel(12, true), '12d')
+  assert.equal(durationLabel(12, false), '12d+')
+  assert.equal(durationLabel(0, false), '?')
 })
