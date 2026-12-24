@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/app/components/Link'
 import type { ParkDossier } from '@/lib/analytics'
 
 const fmt = (n: number) => n.toLocaleString('en-US')

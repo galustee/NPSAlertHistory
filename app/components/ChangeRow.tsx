@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/app/components/Link'
 import DiffText from '@/app/components/DiffText'
 import { categoryStyle } from '@/lib/categories'
 import { alertPath } from '@/lib/paths'

@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/app/components/Link'
 
 /**
  * A small column chart of counts per month with every value printed, so it

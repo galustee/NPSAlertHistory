@@ -6,17 +6,41 @@ on:
     - cron: '*/15 * * * *'
   workflow_dispatch: # Allow manual triggers
 
-# The job only calls an HTTPS endpoint; it needs no repository access.
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
   poll:
     runs-on: ubuntu-latest
+    env:
+      CAN_POLL_DIRECTLY: ${{ secrets.DATABASE_URL != '' && secrets.NPS_API_KEY != '' }}
     steps:
       - name: Poll NPS Alerts API
+        id: site
+        # Without the direct poll's secrets, a failure here fails the run.
+        continue-on-error: ${{ env.CAN_POLL_DIRECTLY == 'true' }}
         run: |
           curl -X GET "${{ secrets.VERCEL_POLL_URL }}" \
             -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
             -H "X-Poll-Trigger: github_actions" \
             --max-time 90 \
             -f -s -o /dev/null -w "Status: %{http_code}\n"
+
+      # The site didn't answer (paused, down or mid-deploy): poll without it.
+      - if: steps.site.outcome == 'failure'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - if: steps.site.outcome == 'failure'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.site.outcome == 'failure'
+        run: npm ci
+      - name: Poll directly
+        if: steps.site.outcome == 'failure'
+        run: npx tsx scripts/poll-direct.ts
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          NPS_API_KEY: ${{ secrets.NPS_API_KEY }}
