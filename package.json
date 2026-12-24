@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "build:edge": "esbuild supabase/functions/poll-backup/index.ts --bundle --format=esm --platform=node --external:npm:* --alias:@supabase/supabase-js=npm:@supabase/supabase-js@2 --outfile=dist/poll-backup.js",
+    "build:edge": "esbuild supabase/functions/poll-backup/index.ts --bundle --charset=ascii --format=esm --platform=node --external:npm:* --alias:@supabase/supabase-js=npm:@supabase/supabase-js@2 --outfile=supabase/functions/poll-backup/bundle.js",
     "lint": "eslint",
     "test": "tsx --test --test-concurrency=1 tests/*.test.ts",
     "typecheck": "tsc --noEmit"

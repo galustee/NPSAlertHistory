@@ -1,5 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { execSync } from 'node:child_process'
+import { mkdtempSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { backupPoll } from '../lib/poll-backup'
 import type { PollStore } from '../lib/poller'
 
@@ -40,4 +44,11 @@ test('takes over once a regular poll has been missed, or if none ever succeeded'
 test('can be forced for a test', async () => {
   const { run } = setup()
   assert.equal((await run(ago(1), true)).status, 'ok')
+})
+
+test('the committed Edge Function bundle is up to date', () => {
+  const out = join(mkdtempSync(join(tmpdir(), 'edge-')), 'bundle.js')
+  const build = JSON.parse(readFileSync('package.json', 'utf8')).scripts['build:edge'] as string
+  execSync(`npx ${build.replace(/--outfile=\S+/, `--outfile=${out}`)}`, { stdio: 'pipe' })
+  assert.equal(readFileSync(out, 'utf8'), readFileSync('supabase/functions/poll-backup/bundle.js', 'utf8'), 'run npm run build:edge')
 })

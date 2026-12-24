@@ -3,7 +3,7 @@
 // when the last successful poll is too old; see
 // supabase/migrations/20261224000000_backup_collector.sql.
 //
-// Deploy: `npm run build:edge`, then paste dist/poll-backup.js into Supabase >
+// Deploy: `npm run build:edge`, commit, then paste bundle.js into Supabase >
 // Edge Functions > poll-backup, with "Verify JWT" off (it checks the Vault
 // token itself). Optional secret: NPS_API_KEY.
 import { createClient } from '@supabase/supabase-js'
