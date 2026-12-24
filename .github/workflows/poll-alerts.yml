@@ -2,31 +2,39 @@ name: Poll NPS Alerts
 
 on:
   schedule:
-    # Run every 15 minutes
+    # Requested every 15 minutes; GitHub runs it a handful of times a day.
     - cron: '*/15 * * * *'
-  workflow_dispatch: # Allow manual triggers
+  workflow_dispatch:
+    inputs:
+      pretend_site_down:
+        description: Skip the site and collect directly, to test the backup and the alarm
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+  issues: write
+
+concurrency: poll-alerts
 
 jobs:
   poll:
     runs-on: ubuntu-latest
-    env:
-      CAN_POLL_DIRECTLY: ${{ secrets.DATABASE_URL != '' && secrets.NPS_API_KEY != '' }}
     steps:
-      - name: Poll NPS Alerts API
+      - name: Poll through the site
         id: site
-        # Without the direct poll's secrets, a failure here fails the run.
-        continue-on-error: ${{ env.CAN_POLL_DIRECTLY == 'true' }}
+        continue-on-error: true
+        env:
+          PRETEND_DOWN: ${{ inputs.pretend_site_down }}
         run: |
+          if [ "$PRETEND_DOWN" = "true" ]; then echo "Pretending the site is down"; exit 1; fi
           curl -X GET "${{ secrets.VERCEL_POLL_URL }}" \
             -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
             -H "X-Poll-Trigger: github_actions" \
             --max-time 90 \
             -f -s -o /dev/null -w "Status: %{http_code}\n"
 
-      # The site didn't answer (paused, down or mid-deploy): poll without it.
+      # The site didn't answer (paused, down or broken): collect without it.
       - if: steps.site.outcome == 'failure'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -38,9 +46,44 @@ jobs:
           cache: npm
       - if: steps.site.outcome == 'failure'
         run: npm ci
-      - name: Poll directly
+      - name: Collect directly
+        id: direct
         if: steps.site.outcome == 'failure'
+        continue-on-error: true
         run: npx tsx scripts/poll-direct.ts
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           NPS_API_KEY: ${{ secrets.NPS_API_KEY }}
+          FORCE_POLL: ${{ inputs.pretend_site_down && '1' || '' }}
+
+      # One open issue per outage. GitHub emails the owner when it opens and closes.
+      - name: Raise or clear the alarm
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          SITE: ${{ steps.site.outcome }}
+          COLLECTED: ${{ steps.direct.outputs.collected }}
+          TEST: ${{ inputs.pretend_site_down }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          open=$(gh issue list --state open --label site-down --json number --jq '.[0].number // empty')
+          if [ "$SITE" = "success" ]; then
+            [ -z "$open" ] || gh issue close "$open" --comment "landlog.io is answering again."
+            exit 0
+          fi
+          if [ "$COLLECTED" = "true" ]; then
+            state="Alerts are still being collected by a backup."
+          else
+            state="**The backup failed too, so alerts are not being recorded right now.**"
+          fi
+          [ "$TEST" = "true" ] && title="TEST: landlog.io is not answering" || title="landlog.io is not answering"
+          if [ -z "$open" ]; then
+            gh label create site-down --color B60205 --description "Opened by the poll workflow" --force
+            gh issue create --title "$title" --label site-down --assignee "$OWNER" \
+              --body "@$OWNER The poll could not reach the site. $state See docs/runbook.md, section 1. [Run]($RUN)"
+          elif [ "$COLLECTED" != "true" ]; then
+            gh issue comment "$open" --body "@$OWNER $state [Run]($RUN)"
+          fi
+          [ "$COLLECTED" = "true" ]
